@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Cabecalho, Markdown } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { relatorioRiscoIA } from "@/lib/ai.functions";
-import { DISTRIBUIDORAS, baixarTexto } from "@/lib/planilha";
+import { DIST_PADRAO, DISTRIBUIDORAS, baixarTexto } from "@/lib/planilha";
 import { useAnalises } from "@/lib/store";
 
 export const Route = createFileRoute("/relatorios")({
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/relatorios")({
 });
 
 function Relatorios() {
-  const [dist, setDist] = useState(DISTRIBUIDORAS[0]);
+  const [dist, setDist] = useState(DIST_PADRAO);
   const [analises] = useAnalises();
   const [texto, setTexto] = useState("");
   const [carregando, setCarregando] = useState(false);

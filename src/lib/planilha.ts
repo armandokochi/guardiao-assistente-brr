@@ -3,12 +3,14 @@ import * as XLSX from "xlsx";
 export type Linha = Record<string, unknown>;
 
 export const TIPOS = ["Obras em Curso", "Obras Encerradas (ODI)", "Incremental 6º Ciclo", "AIS"] as const;
-export const DISTRIBUIDORAS = Array.from({ length: 9 }, (_, i) => `Distribuidora ${i + 1}`);
+export const DIST_PADRAO = "Distribuidora 1";
+export const DISTRIBUIDORAS: string[] = Array.from({ length: 9 }, (_, i) => `Distribuidora ${i + 1}`);
 
 export async function lerPlanilha(file: File): Promise<Linha[]> {
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { cellDates: true });
-  const ws = wb.Sheets[wb.SheetNames[0]];
+  const ws = wb.Sheets[wb.SheetNames[0] ?? ""];
+  if (!ws) return [];
   return XLSX.utils.sheet_to_json<Linha>(ws, { defval: null });
 }
 
@@ -41,7 +43,7 @@ export function normalizarData(v: unknown): string | null {
   const iso = v.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
   const br = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (br) return `${pad(+br[1])}/${pad(+br[2])}/${br[3]}`;
+  if (br) return `${pad(Number(br[1]))}/${pad(Number(br[2]))}/${br[3]}`;
   return null;
 }
 

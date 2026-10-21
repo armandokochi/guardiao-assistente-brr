@@ -16,7 +16,6 @@ export async function perguntarIA(input: Array<{ role: "user" | "assistant"; con
       instructions: instrucoes,
       input,
       reasoning: { effort: "low" },
-      store: false,
     });
     let texto = "";
     for await (const ev of stream as AsyncIterable<{ type: string; delta?: string }>) {

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Cabecalho, Markdown } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { analisarPlanilhaIA } from "@/lib/ai.functions";
-import { DISTRIBUIDORAS, TIPOS, baixarTexto, lerPlanilha, resumoEstatistico, textoParaIA, type Linha } from "@/lib/planilha";
+import { DIST_PADRAO, DISTRIBUIDORAS, TIPOS, baixarTexto, lerPlanilha, resumoEstatistico, textoParaIA, type Linha } from "@/lib/planilha";
 import { regrasParaTexto, useAnalises, useRegras } from "@/lib/store";
 
 export const Route = createFileRoute("/analise")({
@@ -25,8 +25,8 @@ export const Route = createFileRoute("/analise")({
 });
 
 function Analise() {
-  const [tipo, setTipo] = useState<string>(TIPOS[0]);
-  const [dist, setDist] = useState(DISTRIBUIDORAS[0]);
+  const [tipo, setTipo] = useState<string>("Obras em Curso");
+  const [dist, setDist] = useState(DIST_PADRAO);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [resultado, setResultado] = useState("");

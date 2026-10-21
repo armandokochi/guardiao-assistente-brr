@@ -8,6 +8,6 @@ describe("formatação modelo Aneel", () => {
   it("conta duplicadas e vazios", () => {
     const r = resumoEstatistico([{ a: 1, b: null }, { a: 1, b: null }, { a: 2, b: "x" }]);
     expect(r.duplicadas).toBe(1);
-    expect(r.colunas[1].vazios).toBe(2);
+    expect(r.colunas[1]?.vazios).toBe(2);
   });
 });
