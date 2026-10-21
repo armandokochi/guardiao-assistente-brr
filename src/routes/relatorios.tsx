@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,9 @@ import { Card } from "@/components/ui/card";
 import { Cabecalho, Markdown } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { relatorioRiscoIA } from "@/lib/ai.functions";
-import { DIST_PADRAO, DISTRIBUIDORAS, baixarTexto } from "@/lib/planilha";
+import { baixarTexto } from "@/lib/planilha";
 import { useAnalises } from "@/lib/store";
+import { rotuloDist, useDistribuidoras } from "@/lib/store";
 
 export const Route = createFileRoute("/relatorios")({
   head: () => ({
@@ -26,7 +27,11 @@ export const Route = createFileRoute("/relatorios")({
 });
 
 function Relatorios() {
-  const [dist, setDist] = useState(DIST_PADRAO);
+  const [distribuidoras] = useDistribuidoras();
+  const opcoesDist = distribuidoras.map(rotuloDist);
+  const [dist, setDist] = useState("");
+  useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
+  const nomeDist = distribuidoras.find((d) => rotuloDist(d) === dist)?.nome_empresa ?? "";
   const [analises] = useAnalises();
   const [texto, setTexto] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -37,7 +42,7 @@ function Relatorios() {
     setCarregando(true);
     try {
       const corpo = daDist.map((a) => `### ${a.tipo} — ${a.arquivo} (${a.linhas} linhas)\n${a.resultado}`).join("\n\n");
-      setTexto((await gerar({ data: { distribuidora: dist, analises: corpo } })).texto);
+      setTexto((await gerar({ data: { distribuidora: `${dist} (${nomeDist})`, analises: corpo } })).texto);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao gerar relatório");
     } finally {
@@ -49,7 +54,7 @@ function Relatorios() {
     <div className="workspace-page">
       <Cabecalho titulo="Relatório de risco de glosa" subtitulo="Consolida as análises feitas para a distribuidora em um relatório executivo." />
       <section className="work-toolbar">
-        <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={DISTRIBUIDORAS} />
+        <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
         <p className="text-sm text-muted-foreground">{daDist.length} análise(s) disponíveis</p>
         <Button onClick={rodar} disabled={!daDist.length || carregando}>
           {carregando && <Loader2 className="h-4 w-4 animate-spin" />} Gerar relatório

@@ -3,8 +3,6 @@ import * as XLSX from "xlsx";
 export type Linha = Record<string, unknown>;
 
 export const TIPOS = ["Obras em Curso", "Obras Encerradas (ODI)", "Incremental 6º Ciclo", "AIS"] as const;
-export const DIST_PADRAO = "Distribuidora 1";
-export const DISTRIBUIDORAS: string[] = Array.from({ length: 9 }, (_, i) => `Distribuidora ${i + 1}`);
 
 export async function lerPlanilha(file: File): Promise<Linha[]> {
   const buf = await file.arrayBuffer();
