@@ -8,3 +8,11 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+# AGENTS.md
+
+- Access is Lovable workspace identity only (`$getSessionUser` in root loader; server fns re-check with `getSessionUser`) — internal tool, no signup.
+- AI calls go through `src/lib/ai.server.ts` (`@lovable.dev/ai-gateway`, streamed and collected server-side) and are exposed via `src/lib/ai.functions.ts` — keeps prompts/keys on the server.
+- Spreadsheet parsing, Aneel formatting and export run in the browser (`src/lib/planilha.ts`, `xlsx`) — files never leave the user's machine except the summary/sample sent to AI.
+- Pilot stores rules and analysis history in browser localStorage (`src/lib/store.ts`); move to Lovable Cloud when shared history is needed.
+- UI text is Portuguese (pt-BR).
