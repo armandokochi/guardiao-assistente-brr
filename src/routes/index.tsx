@@ -3,7 +3,7 @@ import { FileSearch, Wand2, ListChecks, MessagesSquare, ShieldAlert, ArrowRight,
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Route as RootRoute } from "./__root";
-import { useAnalises, useRegras } from "@/lib/store";
+import { useAnalises, useDistribuidoras, useRegras } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -30,6 +30,7 @@ const ROTINAS = [
 function Painel() {
   const [analises] = useAnalises();
   const [regras] = useRegras();
+  const [distribuidoras] = useDistribuidoras();
   const user = RootRoute.useLoaderData();
   const primeiroNome = user?.displayName?.trim().split(/\s+/)[0];
   return (
@@ -40,7 +41,7 @@ function Painel() {
       </header>
       <h2 className="mb-3 text-sm font-medium">Indicadores do piloto</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="metric"><p className="text-xs text-muted-foreground">Distribuidoras</p><p className="mt-2 text-2xl text-primary">9</p><p className="mt-1 text-xs text-muted-foreground">Escopo de atendimento</p></div>
+        <div className="metric"><p className="text-xs text-muted-foreground">Distribuidoras</p><p className="mt-2 text-2xl text-primary">{distribuidoras.length}</p><p className="mt-1 text-xs text-muted-foreground">Cadastradas</p></div>
         <div className="metric"><p className="text-xs text-muted-foreground">Análises realizadas</p><p className="mt-2 text-2xl text-primary">{analises.length}</p><p className="mt-1 text-xs text-muted-foreground">No histórico deste navegador</p></div>
         <div className="metric"><p className="text-xs text-muted-foreground">Regras cadastradas</p><p className="mt-2 text-2xl text-success">{regras.length}</p><p className="mt-1 text-xs text-muted-foreground">Disponíveis para validação</p></div>
         <div className="metric"><p className="text-xs text-muted-foreground">Regras provisórias</p><p className="mt-2 text-2xl text-warning">{regras.filter((r) => r.provisoria).length}</p><p className="mt-1 text-xs text-muted-foreground">Aguardando regras oficiais</p></div>
