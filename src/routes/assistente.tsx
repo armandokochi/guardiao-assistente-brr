@@ -14,6 +14,8 @@ export const Route = createFileRoute("/assistente")({
     meta: [
       { title: "Assistente | Guardião Auxiliar BRR" },
       { name: "description", content: "Assistente de IA para dúvidas sobre BRR e o processo do Guardião." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Assistente | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Tire dúvidas sobre BRR, MCPSE e regras regulatórias." },
     ],
@@ -51,9 +53,9 @@ function Assistente() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-4xl flex-col">
+    <div className="workspace-page flex min-h-[calc(100dvh-8rem)] flex-col">
       <Cabecalho titulo="Assistente de dúvidas" subtitulo="Pergunte sobre BRR, MCPSE, obras em curso, unitização e riscos de glosa." />
-      <Card className="flex-1 space-y-4 overflow-y-auto p-6">
+      <Card className="min-h-64 flex-1 space-y-4 overflow-y-auto p-5">
         {msgs.length === 0 && <p className="text-sm text-muted-foreground">Ex.: "Quais os principais motivos de glosa em obras em curso?"</p>}
         {msgs.map((m, i) =>
           m.role === "user" ? (
@@ -67,7 +69,7 @@ function Assistente() {
         )}
         {carregando && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Pensando…</div>}
       </Card>
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex items-end gap-2">
         <Textarea
           ref={ref}
           value={texto}

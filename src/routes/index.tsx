@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FileSearch, Wand2, ListChecks, MessagesSquare, ShieldAlert } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { FileSearch, Wand2, ListChecks, MessagesSquare, ShieldAlert, ArrowRight, FileSpreadsheet } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Route as RootRoute } from "./__root";
 import { useAnalises, useRegras } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
@@ -8,6 +10,8 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "Painel | Guardião Auxiliar BRR" },
       { name: "description", content: "Painel das rotinas de apoio com IA do Guardião Informações BRR." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Painel | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Rotinas de apoio com IA para a Contabilidade Patrimonial." },
     ],
@@ -20,49 +24,51 @@ const ROTINAS = [
   { to: "/formatacao", t: "Formatação Aneel", d: "Padronize colunas, datas e valores.", i: Wand2 },
   { to: "/regras", t: "Regras de negócio", d: "Cadastre as regras e conferências.", i: ListChecks },
   { to: "/assistente", t: "Assistente", d: "Tire dúvidas sobre BRR e o processo.", i: MessagesSquare },
-  { to: "/relatorios", t: "Risco de glosa", d: "Relatório executivo por distribuidora.", i: ShieldAlert },
+  { to: "/relatorios", t: "Risco de glosa", d: "Relatório executivo por distribuidora.", i: ShieldAlert, ArrowRight, FileSpreadsheet },
 ] as const;
 
 function Painel() {
   const [analises] = useAnalises();
   const [regras] = useRegras();
+  const user = RootRoute.useLoaderData();
+  const primeiroNome = user?.displayName?.trim().split(/\s+/)[0];
   return (
-    <div className="mx-auto max-w-6xl">
-      <section className="bg-hero rounded-xl p-8 text-primary-foreground">
-        <p className="text-xs uppercase tracking-widest opacity-80">Contabilidade Patrimonial · Piloto</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold">Guardião Auxiliar BRR</h1>
-        <p className="mt-2 max-w-2xl text-sm opacity-90">
-          Rotinas de apoio com IA para reduzir o tempo dos relatórios que ainda não passam pelo Guardião e mitigar riscos de glosa na BRR.
-        </p>
-        <div className="mt-6 grid grid-cols-3 gap-4 text-sm">
-          <div><p className="text-2xl font-semibold">9</p><p className="opacity-80">Distribuidoras</p></div>
-          <div><p className="text-2xl font-semibold">{regras.length}</p><p className="opacity-80">Regras cadastradas</p></div>
-          <div><p className="text-2xl font-semibold">{analises.length}</p><p className="opacity-80">Análises feitas</p></div>
+    <div className="workspace-page">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div><h1 className="text-xl font-semibold">{primeiroNome ? `Olá, ${primeiroNome}!` : "Guardião Auxiliar BRR"}</h1><p className="mt-1.5 text-xs text-muted-foreground">Guardião Auxiliar BRR · Contabilidade Patrimonial</p></div>
+        <Button asChild size="sm"><Link to="/analise"><FileSearch /> Nova análise</Link></Button>
+      </header>
+      <h2 className="mb-3 text-sm font-medium">Indicadores do piloto</h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="metric"><p className="text-xs text-muted-foreground">Distribuidoras</p><p className="mt-2 text-2xl text-primary">9</p><p className="mt-1 text-xs text-muted-foreground">Escopo de atendimento</p></div>
+        <div className="metric"><p className="text-xs text-muted-foreground">Análises realizadas</p><p className="mt-2 text-2xl text-primary">{analises.length}</p><p className="mt-1 text-xs text-muted-foreground">No histórico deste navegador</p></div>
+        <div className="metric"><p className="text-xs text-muted-foreground">Regras cadastradas</p><p className="mt-2 text-2xl text-success">{regras.length}</p><p className="mt-1 text-xs text-muted-foreground">Disponíveis para validação</p></div>
+        <div className="metric"><p className="text-xs text-muted-foreground">Regras provisórias</p><p className="mt-2 text-2xl text-warning">{regras.filter((r) => r.provisoria).length}</p><p className="mt-1 text-xs text-muted-foreground">Aguardando regras oficiais</p></div>
+      </div>
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium">Rotinas de apoio</h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {ROTINAS.map((r) => (
+            <Link key={r.to} to={r.to} className="group flex items-center gap-4 rounded-md border border-border bg-card p-5 transition-colors hover:border-primary/40">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-secondary text-primary"><r.i className="h-5 w-5" /></div>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{r.t}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+            </Link>
+          ))}
         </div>
       </section>
-
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
-        {ROTINAS.map((r) => (
-          <Link key={r.to} to={r.to}>
-            <Card className="h-full p-5 transition-shadow hover:shadow-md">
-              <r.i className="h-5 w-5 text-primary" />
-              <p className="mt-3 font-medium text-foreground">{r.t}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{r.d}</p>
-            </Card>
-          </Link>
-        ))}
-      </div>
-
-      <h2 className="mt-10 font-display text-lg font-semibold">Últimas análises</h2>
-      <Card className="mt-3 divide-y divide-border">
-        {analises.length === 0 && <p className="p-5 text-sm text-muted-foreground">Nenhuma análise ainda.</p>}
-        {analises.slice(0, 8).map((a) => (
-          <div key={a.id} className="flex justify-between p-4 text-sm">
-            <span className="font-medium">{a.arquivo}</span>
-            <span className="text-muted-foreground">{a.tipo} · {a.distribuidora} · {a.linhas} linhas · {new Date(a.data).toLocaleString("pt-BR")}</span>
-          </div>
-        ))}
-      </Card>
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium">Últimas análises</h2>
+        <div className="overflow-hidden rounded-md border border-border bg-card">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4"><span className="text-xs text-muted-foreground">Histórico de arquivos</span><Button asChild variant="ghost" size="sm"><Link to="/analise">Análise de planilhas <ArrowRight /></Link></Button></div>
+          <Table>
+            <TableHeader><TableRow><TableHead className="pl-5">Arquivo</TableHead><TableHead>Tipo de extração</TableHead><TableHead>Distribuidora</TableHead><TableHead className="text-right">Linhas</TableHead><TableHead>Data da análise</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {analises.length === 0 && <TableRow><TableCell colSpan={5} className="h-40 text-center"><FileSpreadsheet className="mx-auto mb-3 h-7 w-7 text-muted-foreground/50" /><span className="text-xs text-muted-foreground">Nenhuma análise realizada.</span></TableCell></TableRow>}
+              {analises.slice(0, 8).map((a) => <TableRow key={a.id}><TableCell className="max-w-64 truncate pl-5 font-medium" title={a.arquivo}>{a.arquivo}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{a.tipo}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{a.distribuidora}</TableCell><TableCell className="text-right">{a.linhas}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{new Date(a.data).toLocaleString("pt-BR")}</TableCell></TableRow>)}
+            </TableBody>
+          </Table>
+        </div>
+      </section>
     </div>
   );
 }

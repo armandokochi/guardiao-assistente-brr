@@ -17,6 +17,8 @@ export const Route = createFileRoute("/analise")({
     meta: [
       { title: "Análise de planilhas | Guardião Auxiliar BRR" },
       { name: "description", content: "Análise de extrações contábeis com IA para encontrar inconsistências." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Análise de planilhas | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Envie extrações e a IA aponta inconsistências e riscos." },
     ],
@@ -63,19 +65,19 @@ function Analise() {
   const resumo = linhas.length ? resumoEstatistico(linhas) : null;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="workspace-page">
       <Cabecalho titulo="Análise de planilhas" subtitulo="Envie uma extração (Excel ou CSV). A IA verifica as regras cadastradas e aponta inconsistências." />
-      <Card className="flex flex-wrap items-end gap-4 p-5">
+      <section className="work-toolbar">
         <Selecao label="Tipo de extração" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
         <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={DISTRIBUIDORAS} />
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Arquivo</p>
-          <Input type="file" accept=".xlsx,.xls,.csv" className="w-72" onChange={(e) => escolher(e.target.files?.[0])} />
+          <Input type="file" accept=".xlsx,.xls,.csv" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files?.[0])} />
         </div>
         <Button onClick={rodar} disabled={!linhas.length || carregando}>
           {carregando && <Loader2 className="h-4 w-4 animate-spin" />} Analisar com IA
         </Button>
-      </Card>
+      </section>
 
       {resumo && (
         <div className="mt-6 grid gap-4 md:grid-cols-3">
