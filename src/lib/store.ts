@@ -32,3 +32,29 @@ export const regrasParaTexto = (regras: Regra[], tipo: string) =>
     .filter((r) => r.tipo === "Todos" || r.tipo === tipo)
     .map((r) => `${r.codigo}: ${r.descricao}`)
     .join("\n");
+
+export type Distribuidora = { id: string; cod_empresa: number; sigla: string; nome_empresa: string };
+
+export const DISTRIBUIDORAS_INICIAIS: Distribuidora[] = [
+  [1, "ENERGISAMR", "ENERGISA MINAS RIO - DISTRIB.ENERGIA SA"],
+  [20, "ENERGISASE", "ENERGISA SERGIPE-DISTRIB.ENERGIA SA"],
+  [27, "ENERGISAPB", "ENERGISA PARAIBA DISTRIBUIDORA DE ENERGIA SA"],
+  [190, "ENERGISATO", "ENERGISA TOCANTINS - DISTRIBUIDORA DE ENERGIA S/A"],
+  [191, "ENERGISAMT", "ENERGISA MATO GROSSO - DISTRIBUIDORA DE ENERGIA S.A."],
+  [193, "ENERGISAMS", "ENERGISA MATO GROSSO DO SUL - DISTRIBUIDORA DE ENERGIA S/A"],
+  [218, "ENERGISASS", "ENERGISA SUL-SUDESTE - DISTRIBUIDORA DE ENERGIA S.A."],
+  [226, "ENERGISAAC", "ENERGISA ACRE - DISTRIBUIDORA DE ENERGIA S.A."],
+  [229, "ENERGISARO", "ENERGISA RONDONIA - DISTRIBUIDORA DE ENERGIA S.A."],
+].map(([c, s, n]) => ({ id: `d${c}`, cod_empresa: c as number, sigla: s as string, nome_empresa: n as string }));
+
+export const useDistribuidoras = () => useLocal<Distribuidora[]>("gab.distribuidoras", DISTRIBUIDORAS_INICIAIS);
+export const rotuloDist = (d: Distribuidora) => `${d.cod_empresa} - ${d.sigla}`;
+
+/** Retorna a mensagem de erro, ou null se válido. */
+export function validarDistribuidora(cod: string, sigla: string, nome: string, lista: Distribuidora[], idEditando?: string): string | null {
+  if (!/^\d+$/.test(cod.trim())) return "O código deve conter somente números.";
+  if (!sigla.trim()) return "Informe a sigla.";
+  if (!nome.trim()) return "Informe o nome da distribuidora.";
+  if (lista.some((d) => d.cod_empresa === Number(cod) && d.id !== idEditando)) return "Já existe uma distribuidora com este código.";
+  return null;
+}

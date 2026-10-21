@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Cabecalho, Markdown } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { analisarPlanilhaIA } from "@/lib/ai.functions";
-import { DIST_PADRAO, DISTRIBUIDORAS, TIPOS, baixarTexto, lerPlanilha, resumoEstatistico, textoParaIA, type Linha } from "@/lib/planilha";
+import { TIPOS, baixarTexto, lerPlanilha, resumoEstatistico, textoParaIA, type Linha } from "@/lib/planilha";
 import { regrasParaTexto, useAnalises, useRegras } from "@/lib/store";
+import { rotuloDist, useDistribuidoras } from "@/lib/store";
 
 export const Route = createFileRoute("/analise")({
   head: () => ({
@@ -28,7 +29,11 @@ export const Route = createFileRoute("/analise")({
 
 function Analise() {
   const [tipo, setTipo] = useState<string>("Obras em Curso");
-  const [dist, setDist] = useState(DIST_PADRAO);
+  const [distribuidoras] = useDistribuidoras();
+  const opcoesDist = distribuidoras.map(rotuloDist);
+  const [dist, setDist] = useState("");
+  useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
+  const nomeDist = distribuidoras.find((d) => rotuloDist(d) === dist)?.nome_empresa ?? "";
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [resultado, setResultado] = useState("");
@@ -52,7 +57,7 @@ function Analise() {
     if (!arquivo || !linhas.length) return;
     setCarregando(true);
     try {
-      const { texto } = await analisar({ data: { tipo, distribuidora: dist, resumo: textoParaIA(linhas), regras: regrasParaTexto(regras, tipo) } });
+      const { texto } = await analisar({ data: { tipo, distribuidora: `${dist} (${nomeDist})`, resumo: textoParaIA(linhas), regras: regrasParaTexto(regras, tipo) } });
       setResultado(texto);
       setAnalises([{ id: crypto.randomUUID(), data: new Date().toISOString(), arquivo: arquivo.name, tipo, distribuidora: dist, linhas: linhas.length, resultado: texto }, ...analises].slice(0, 100));
     } catch (e) {
@@ -69,7 +74,7 @@ function Analise() {
       <Cabecalho titulo="Análise de planilhas" subtitulo="Envie uma extração (Excel ou CSV). A IA verifica as regras cadastradas e aponta inconsistências." />
       <section className="work-toolbar">
         <Selecao label="Tipo de extração" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
-        <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={DISTRIBUIDORAS} />
+        <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Arquivo</p>
           <Input type="file" accept=".xlsx,.xls,.csv" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files?.[0])} />

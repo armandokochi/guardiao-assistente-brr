@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnaliseRouteImport } from './routes/analise'
 import { Route as AssistenteRouteImport } from './routes/assistente'
+import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as FormatacaoRouteImport } from './routes/formatacao'
 import { Route as RegrasRouteImport } from './routes/regras'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
@@ -29,6 +30,11 @@ const AnaliseRoute = AnaliseRouteImport.update({
 const AssistenteRoute = AssistenteRouteImport.update({
   id: '/assistente',
   path: '/assistente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DistribuidorasRoute = DistribuidorasRouteImport.update({
+  id: '/distribuidoras',
+  path: '/distribuidoras',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FormatacaoRoute = FormatacaoRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/distribuidoras': typeof DistribuidorasRoute
   '/formatacao': typeof FormatacaoRoute
   '/regras': typeof RegrasRoute
   '/relatorios': typeof RelatoriosRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/distribuidoras': typeof DistribuidorasRoute
   '/formatacao': typeof FormatacaoRoute
   '/regras': typeof RegrasRoute
   '/relatorios': typeof RelatoriosRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/distribuidoras': typeof DistribuidorasRoute
   '/formatacao': typeof FormatacaoRoute
   '/regras': typeof RegrasRoute
   '/relatorios': typeof RelatoriosRoute
@@ -75,15 +84,28 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/analise' | '/assistente' | '/formatacao' | '/regras' | '/relatorios'
+    | '/'
+    | '/analise'
+    | '/assistente'
+    | '/distribuidoras'
+    | '/formatacao'
+    | '/regras'
+    | '/relatorios'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/analise' | '/assistente' | '/formatacao' | '/regras' | '/relatorios'
+    | '/'
+    | '/analise'
+    | '/assistente'
+    | '/distribuidoras'
+    | '/formatacao'
+    | '/regras'
+    | '/relatorios'
   id:
     | '__root__'
     | '/'
     | '/analise'
     | '/assistente'
+    | '/distribuidoras'
     | '/formatacao'
     | '/regras'
     | '/relatorios'
@@ -93,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnaliseRoute: typeof AnaliseRoute
   AssistenteRoute: typeof AssistenteRoute
+  DistribuidorasRoute: typeof DistribuidorasRoute
   FormatacaoRoute: typeof FormatacaoRoute
   RegrasRoute: typeof RegrasRoute
   RelatoriosRoute: typeof RelatoriosRoute
@@ -119,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/assistente'
       fullPath: '/assistente'
       preLoaderRoute: typeof AssistenteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/distribuidoras': {
+      id: '/distribuidoras'
+      path: '/distribuidoras'
+      fullPath: '/distribuidoras'
+      preLoaderRoute: typeof DistribuidorasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/formatacao': {
@@ -149,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnaliseRoute: AnaliseRoute,
   AssistenteRoute: AssistenteRoute,
+  DistribuidorasRoute: DistribuidorasRoute,
   FormatacaoRoute: FormatacaoRoute,
   RegrasRoute: RegrasRoute,
   RelatoriosRoute: RelatoriosRoute,
