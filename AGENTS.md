@@ -16,3 +16,4 @@
 - Spreadsheet parsing, Aneel formatting and export run in the browser (`src/lib/planilha.ts`, `xlsx`) — files never leave the user's machine except the summary/sample sent to AI.
 - Pilot stores rules and analysis history in browser localStorage (`src/lib/store.ts`); move to Lovable Cloud when shared history is needed.
 - UI text is Portuguese (pt-BR).
+- Shared application chrome belongs in the root route; visual tokens and shared workspace/table styles belong in `src/styles.css` — keeps all work pages consistent without changing domain logic.
