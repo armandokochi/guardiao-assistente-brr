@@ -12,6 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LayoutDashboard, FileSearch, Wand2, ListChecks, MessagesSquare, ShieldAlert, ShieldCheck, PanelLeftClose, PanelLeftOpen, Menu, X, UserRound } from "lucide-react";
 
 import appCss from "../styles.css?url";
+import "../styles.css";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { $getSessionUser } from "../lib/session";
 import { Button } from "@/components/ui/button";
