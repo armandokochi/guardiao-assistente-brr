@@ -14,6 +14,8 @@ export const Route = createFileRoute("/formatacao")({
     meta: [
       { title: "Formatação Aneel | Guardião Auxiliar BRR" },
       { name: "description", content: "Padronize planilhas para atendimento às regras Aneel." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Formatação Aneel | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Colunas, datas e valores padronizados para o modelo Aneel." },
     ],
@@ -37,14 +39,14 @@ function Formatacao() {
 
   const colunas = Object.keys(saida[0] ?? {});
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="workspace-page">
       <Cabecalho titulo="Formatação para o modelo Aneel" subtitulo="Cabeçalhos em maiúsculas sem acento, datas em dd/mm/aaaa e valores em número. O layout final será ajustado quando recebermos o modelo oficial." />
-      <Card className="flex flex-wrap items-end gap-4 p-5">
-        <Input type="file" accept=".xlsx,.xls,.csv" className="w-72" onChange={(e) => escolher(e.target.files?.[0])} />
+      <section className="work-toolbar">
+        <Input type="file" accept=".xlsx,.xls,.csv" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files?.[0])} />
         <Button disabled={!saida.length} onClick={() => baixarPlanilha(saida, `${nome}_ANEEL.xlsx`)}>
           <Download className="h-4 w-4" /> Baixar planilha formatada
         </Button>
-      </Card>
+      </section>
       {saida.length > 0 && (
         <Card className="mt-6 overflow-x-auto p-2">
           <p className="p-3 text-sm text-muted-foreground">Prévia: {Math.min(20, saida.length)} de {saida.length} linhas</p>

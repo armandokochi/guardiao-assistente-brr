@@ -16,6 +16,8 @@ export const Route = createFileRoute("/relatorios")({
     meta: [
       { title: "Risco de glosa | Guardião Auxiliar BRR" },
       { name: "description", content: "Relatório executivo de risco de glosa por distribuidora, gerado com IA." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Risco de glosa | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Resumo de riscos de glosa da BRR por distribuidora." },
     ],
@@ -44,15 +46,15 @@ function Relatorios() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="workspace-page">
       <Cabecalho titulo="Relatório de risco de glosa" subtitulo="Consolida as análises feitas para a distribuidora em um relatório executivo." />
-      <Card className="flex flex-wrap items-end gap-4 p-5">
+      <section className="work-toolbar">
         <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={DISTRIBUIDORAS} />
         <p className="text-sm text-muted-foreground">{daDist.length} análise(s) disponíveis</p>
         <Button onClick={rodar} disabled={!daDist.length || carregando}>
           {carregando && <Loader2 className="h-4 w-4 animate-spin" />} Gerar relatório
         </Button>
-      </Card>
+      </section>
       {texto && (
         <Card className="mt-6 p-6">
           <div className="mb-2 flex justify-end">
