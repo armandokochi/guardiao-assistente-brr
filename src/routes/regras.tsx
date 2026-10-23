@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Cabecalho } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { TIPOS } from "@/lib/planilha";
-import { useRegras } from "@/lib/store";
+import { useRegras, type CategoriaRegra } from "@/lib/store";
 
 export const Route = createFileRoute("/regras")({
   head: () => ({
@@ -31,35 +31,40 @@ function Regras() {
   const [codigo, setCodigo] = useState("");
   const [descricao, setDescricao] = useState("");
   const [tipo, setTipo] = useState<string>("Todos");
+  const [categoria, setCategoria] = useState<string>("Crítica");
+  const [filtro, setFiltro] = useState<string>("Todos");
+  const visiveis = regras.filter((r) => filtro === "Todos" || (r.categoria ?? "Crítica") === filtro);
 
   function adicionar() {
     if (!codigo.trim() || !descricao.trim()) return;
-    setRegras([...regras, { id: crypto.randomUUID(), codigo: codigo.trim(), descricao: descricao.trim(), tipo, provisoria: false }]);
+    setRegras([...regras, { id: crypto.randomUUID(), codigo: codigo.trim(), descricao: descricao.trim(), tipo, categoria: categoria as CategoriaRegra, pendente: false, provisoria: false }]);
     setCodigo("");
     setDescricao("");
   }
 
   return (
     <div className="workspace-page">
-      <Cabecalho titulo="Regras de negócio e conferências" subtitulo="As regras marcadas como exemplo são provisórias, até recebermos as 54 regras e 19 conferências oficiais." />
+      <Cabecalho titulo="Regras de negócio e conferências" subtitulo="Críticas e validações para laudos anuais, prévios e finais. Classificações aguardam confirmação; itens pendentes são não verificáveis." />
       <section className="work-toolbar">
         <Input placeholder="Código (ex.: RN-01)" value={codigo} onChange={(e) => setCodigo(e.target.value)} className="w-40" />
         <Input placeholder="Descrição da regra" value={descricao} onChange={(e) => setDescricao(e.target.value)} className="min-w-0 flex-1 sm:min-w-60" />
         <Selecao label="Aplica-se a" valor={tipo} onChange={setTipo} opcoes={OPCOES} />
+        <Selecao label="Tipo" valor={categoria} onChange={setCategoria} opcoes={["Crítica", "Conferência"]} />
         <Button onClick={adicionar}><Plus className="h-4 w-4" /> Adicionar</Button>
       </section>
       <div className="work-panel mt-6 overflow-x-auto !p-0">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4"><h2 className="text-sm font-medium">Regras cadastradas</h2><span className="text-xs text-muted-foreground">{regras.length} registros</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4"><div><h2 className="text-sm font-medium">Regras cadastradas</h2><span className="text-xs text-muted-foreground">{visiveis.length} de {regras.length} registros</span></div><Selecao label="Filtrar por tipo" valor={filtro} onChange={setFiltro} opcoes={["Todos", "Crítica", "Conferência"]} /></div>
         <Table>
-          <TableHeader><TableRow><TableHead className="pl-5">Código</TableHead><TableHead>Descrição</TableHead><TableHead>Aplica-se a</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Ações</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead className="pl-5">Código</TableHead><TableHead>Descrição</TableHead><TableHead>Tipo</TableHead><TableHead>Aplica-se a</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Ações</TableHead></TableRow></TableHeader>
           <TableBody>
-            {regras.length === 0 && <TableRow><TableCell colSpan={5} className="h-32 text-center text-muted-foreground">Nenhuma regra cadastrada.</TableCell></TableRow>}
-            {regras.map((r) => (
+            {visiveis.length === 0 && <TableRow><TableCell colSpan={6} className="h-32 text-center text-muted-foreground">Nenhuma regra encontrada.</TableCell></TableRow>}
+            {visiveis.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="whitespace-nowrap pl-5 font-medium text-primary">{r.codigo}</TableCell>
                 <TableCell className="min-w-56">{r.descricao}</TableCell>
+                <TableCell className="whitespace-nowrap">{r.categoria ?? "Crítica"}</TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{r.tipo}</TableCell>
-                <TableCell><Badge variant="secondary" className={r.provisoria ? "bg-warning/10 text-warning" : "bg-success/10 text-success"}>{r.provisoria ? "Exemplo" : "Cadastrada"}</Badge></TableCell>
+                <TableCell><Badge variant="secondary" className={r.pendente || r.provisoria ? "bg-warning/10 text-warning" : "bg-success/10 text-success"}>{r.pendente ? "Pendente" : r.provisoria ? "Exemplo" : "Cadastrada"}</Badge></TableCell>
                 <TableCell className="text-right"><Button variant="ghost" size="icon" aria-label="Excluir regra" title="Excluir regra" onClick={() => setRegras(regras.filter((x) => x.id !== r.id))}><Trash2 className="h-4 w-4 text-muted-foreground" /></Button></TableCell>
               </TableRow>
             ))}
