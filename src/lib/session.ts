@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import type { SessionUser } from "./identity-jwt";
+import { localDevelopmentUser } from "./local-access";
 
 export type { SessionUser };
 
@@ -18,6 +19,9 @@ export type { SessionUser };
  *   loader: () => $getSessionUser()
  */
 export const $getSessionUser = createServerFn({ method: "GET" }).handler(async () => {
+  const { getRequest } = await import("@tanstack/react-start/server");
+  const localUser = localDevelopmentUser(import.meta.env.DEV, getRequest()?.url ?? "");
+  if (localUser) return localUser;
   const { getSessionUser } = await import("./auth.server");
   return getSessionUser();
 });
