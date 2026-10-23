@@ -9,4 +9,5 @@
 # Críticas e validações da Gisele
 - [x] Substituir os cinco exemplos pelos 65 itens, preservar nomes e fontes e migrar cadastros anteriores.
 - [x] Adicionar classificação Crítica/Conferência, filtro e status Pendente; impedir conclusão da IA para itens incompletos.
-- [ ] Executar testes do catálogo e conferir a tela quando houver identidade disponível.
+- [x] Executar testes do catálogo, migração no navegador, persistência e pendências.
+- [ ] Conferir a tabela e o filtro com acesso interno — bloqueado pela ausência de identidade Lovable no navegador de testes; página carrega sem erros e acesso restrito preservado.

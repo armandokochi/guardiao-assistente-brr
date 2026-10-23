@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DISTRIBUIDORAS_INICIAIS, validarDistribuidora, REGRAS_INICIAIS, migrarRegras, regrasParaTexto, type Regra } from "./store";
+import { act, renderHook } from "@testing-library/react";
+import { DISTRIBUIDORAS_INICIAIS, validarDistribuidora, REGRAS_INICIAIS, migrarRegras, regrasParaTexto, useRegras, type Regra } from "./store";
 
 describe("cadastro de distribuidoras", () => {
   it("começa com as 9 distribuidoras", () => expect(DISTRIBUIDORAS_INICIAIS).toHaveLength(9));
@@ -10,6 +11,20 @@ describe("cadastro de distribuidoras", () => {
 });
 
 describe("catálogo da Gisele", () => {
+  it("grava a migração no navegador e mantém exclusões ao reabrir", () => {
+    localStorage.clear();
+    localStorage.setItem("gab.regras", JSON.stringify(Array.from({ length: 5 }, (_, i) => ({ id: `r${i + 1}`, codigo: `RN-EX0${i + 1}`, descricao: "Exemplo", tipo: "Todos", provisoria: true }))));
+    const primeira = renderHook(() => useRegras());
+    expect(primeira.result.current[0]).toHaveLength(65);
+    expect(JSON.parse(localStorage.getItem("gab.regras") ?? "[]")).toHaveLength(65);
+    act(() => primeira.result.current[1](primeira.result.current[0].slice(1)));
+    primeira.unmount();
+    const segunda = renderHook(() => useRegras());
+    expect(segunda.result.current[0]).toHaveLength(64);
+    expect(segunda.result.current[0].some((r) => r.codigo === "RN-01")).toBe(false);
+    segunda.unmount();
+    localStorage.clear();
+  });
   it("importa os 65 itens com códigos únicos RN-01 a RN-65", () => {
     expect(REGRAS_INICIAIS).toHaveLength(65);
     expect(REGRAS_INICIAIS.map((r) => r.codigo)).toEqual(Array.from({ length: 65 }, (_, i) => `RN-${String(i + 1).padStart(2, "0")}`));
