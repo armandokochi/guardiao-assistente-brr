@@ -25,4 +25,3 @@ npm i
 npm run dev
 ```
 
-                                                                      #Armando
