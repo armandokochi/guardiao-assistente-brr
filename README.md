@@ -39,3 +39,4 @@ Análises por IA, assistente e relatórios por IA continuam exigindo identidade
 Lovable válida; o acesso local às telas não autoriza essas chamadas.
 O site publicado permanece restrito e não há liberação para endereços da rede local.
 
+Teste de alteração de arquivo
