@@ -15,5 +15,6 @@
 - AI calls go through `src/lib/ai.server.ts` (`@lovable.dev/ai-gateway`, streamed and collected server-side) and are exposed via `src/lib/ai.functions.ts` — keeps prompts/keys on the server.
 - Spreadsheet parsing, Aneel formatting and export run in the browser (`src/lib/planilha.ts`, `xlsx`) — files never leave the user's machine except the summary/sample sent to AI.
 - Pilot stores rules and analysis history in browser localStorage (`src/lib/store.ts`); move to Lovable Cloud when shared history is needed.
+- Rule catalog migrations are versioned in browser storage, replace only known seed examples and preserve custom entries and later deletions; extraction remains `tipo`, classification uses `categoria`, and pending rules carry a non-verifiable instruction in AI context.
 - UI text is Portuguese (pt-BR).
 - Shared application chrome belongs in the root route; visual tokens and shared workspace/table styles belong in `src/styles.css` — keeps all work pages consistent without changing domain logic.

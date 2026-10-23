@@ -5,3 +5,9 @@
 - [ ] Verificar visual interno, recolhimento do menu e exportação de ponta a ponta — bloqueado pela ausência de identidade Lovable no navegador de testes; acesso restrito preservado.
 # Cadastro de distribuidoras
 - [x] Menu, cadastro com código/sigla/nome e uso nas telas.
+
+# Críticas e validações da Gisele
+- [x] Substituir os cinco exemplos pelos 65 itens, preservar nomes e fontes e migrar cadastros anteriores.
+- [x] Adicionar classificação Crítica/Conferência, filtro e status Pendente; impedir conclusão da IA para itens incompletos.
+- [x] Executar testes do catálogo, migração no navegador, persistência e pendências.
+- [ ] Conferir a tabela e o filtro com acesso interno — bloqueado pela ausência de identidade Lovable no navegador de testes; página carrega sem erros e acesso restrito preservado.
