@@ -11,7 +11,7 @@
 
 # AGENTS.md
 
-- Access is Lovable workspace identity only (`$getSessionUser` in root loader; server fns re-check with `getSessionUser`) — internal tool, no signup.
+- Hosted access requires Lovable workspace identity; only the root UI session RPC may return a local placeholder in Vite development on exact loopback hostnames (`src/lib/local-access.ts`). AI/server authorization always re-checks the real `getSessionUser` — enables local UI work without opening hosted access or paid AI calls.
 - AI calls go through `src/lib/ai.server.ts` (`@lovable.dev/ai-gateway`, streamed and collected server-side) and are exposed via `src/lib/ai.functions.ts` — keeps prompts/keys on the server.
 - Spreadsheet parsing, Aneel formatting and export run in the browser (`src/lib/planilha.ts`, `xlsx`) — files never leave the user's machine except the summary/sample sent to AI.
 - Pilot stores rules and analysis history in browser localStorage (`src/lib/store.ts`); move to Lovable Cloud when shared history is needed.
