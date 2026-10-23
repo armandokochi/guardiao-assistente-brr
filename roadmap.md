@@ -1,9 +1,9 @@
-# Adaptação visual Smart Cash Flow
 # Acesso local no VS Code
 - [x] Liberar apenas a sessão de interface em desenvolvimento e endereço loopback, preservando autorização real da IA e do site publicado.
 - [x] Documentar execução e limitações locais no README.
-- [ ] Executar testes e conferir abertura local sem login.
+- [x] Executar 13 testes e conferir abertura local e navegação até Distribuidoras sem login, sem erros de página.
 
+# Adaptação visual Smart Cash Flow
 - [x] Aplicar cores, menu claro e barra superior.
 - [x] Adaptar painel e cinco telas de trabalho, preservando as rotinas.
 - [x] Executar testes existentes: 5 aprovados; páginas e metadados carregam sem erros.
