@@ -1,42 +1,95 @@
-# Guardiao Assistente Brr
+# Guardião Auxiliar BRR
 
-crie um novo projeto chamado Guardião Auxiliar BRR, onde precisaremos criar rotinas de apoio com utilização de IA para um projeto já existente da área contabil chamado Guardião Informações BRR, explicado no ppt a seguir:
+Rotinas de apoio com IA para o **Guardião Informações BRR**, plataforma da Contabilidade Patrimonial que valida as extrações contábeis (Obras Encerradas/ODI, Obras em Curso, Incremental 6º Ciclo e AIS) das 9 distribuidoras, no modelo Aneel, para os laudos anuais, prévios e finais da área Regulatória (BRR, MCPSE, MCSE).
 
-This project was built with [Lovable](https://lovable.dev).
+O objetivo é garantir qualidade e integridade dos dados, reduzir horas de trabalho manual e mitigar riscos de glosa.
 
-**Live app**: https://guardiao-assistente-brr.lovable.app
+- **Site publicado:** https://guardiao-assistente-brr.lovable.app (privado, só para quem está no workspace)
+- **Editor:** https://lovable.dev/projects/83ac308c-516e-47c0-9ea7-fd0650d1ebf5
 
-## Build with Lovable
+## Piloto
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/83ac308c-516e-47c0-9ea7-fd0650d1ebf5).
+O projeto começa por uma etapa do processo, sugerida **Obras em Curso**. Depois de medir o ganho, ele será ampliado para os cerca de 38 a 40 relatórios que hoje não passam pelo Guardião.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+| Pessoa | Papel |
+|---|---|
+| Mauro Celio Ferreira | Área de negócio |
+| Gisele de Brito Ribeiro Barreiros | Área de negócio (autora das críticas e validações) |
+| Willian Tomaz de Souza | Área de negócio |
+| Luis Guilherme Guimarães Pereira Zanovello | Analista de desenvolvimento, responsável pelo sistema |
+| Armando Shiguemi Kochi | Coordenador de desenvolvimento e Product Manager |
 
-## Development
+## Telas
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+| Tela | Função |
+|---|---|
+| **Painel** | Indicadores do piloto (distribuidoras, análises, regras e pendências), atalhos para as rotinas e últimas análises. |
+| **Análise de planilhas** | Envio de Excel/CSV por tipo de extração e distribuidora. A IA aponta campos vazios, valores fora do padrão, duplicidades, o resultado de cada regra e os riscos de glosa. |
+| **Formatação Aneel** | Padroniza cabeçalhos (maiúsculas, sem acento), datas (dd/mm/aaaa) e valores numéricos, e gera a planilha para download. O layout final depende do modelo oficial. |
+| **Regras de negócio** | Os 65 itens de "Críticas e Validações" enviados pela Gisele, classificados como Crítica ou Conferência, com filtro e status Pendente. Itens incompletos são enviados à IA como "não verificáveis". É possível incluir, editar e excluir. |
+| **Distribuidoras** | Cadastro com código (numérico e sem repetição), sigla e nome. Já vem com as 9 distribuidoras Energisa (códigos 1, 20, 27, 190, 191, 193, 218, 226 e 229). |
+| **Assistente** | Chat com IA sobre BRR, MCPSE e o processo. |
+| **Risco de glosa** | Relatório executivo por distribuidora, gerado pela IA a partir das análises salvas, com plano de ação. |
+
+O visual segue o padrão do **Smart Cash Flow (oficial)**: menu lateral claro, barra superior branca, azul-petróleo e grafite, com a fonte IBM Plex Sans. Todos os textos estão em português.
+
+## Acesso
+
+- **Site publicado:** privado. Só abre para membros do workspace conectados ao Lovable; a identidade é conferida pelo próprio Lovable.
+- **IA:** toda chamada confere novamente a identidade Lovable no servidor.
+- **Desenvolvimento local:** as telas abrem sem login somente com `npm run dev` em `localhost`, `127.0.0.1` ou `[::1]`. O cabeçalho mostra "Usuário local", que não é uma conta nem uma sessão autenticada. As funções de IA (análise, assistente e relatórios) continuam exigindo identidade Lovable válida.
+
+## Executar localmente (VS Code)
+
+É preciso ter Node.js e npm ([instalação com nvm](https://github.com/nvm-sh/nvm#installing-and-updating)).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
+git clone <url-do-repositorio>
+cd <pasta-do-repositorio>
 npm i
 npm run dev
 ```
 
-### Acesso local no VS Code
+Abra o endereço `http://localhost:<porta>` indicado pelo Vite. Use `npm run dev`, e não `npm run preview`.
 
-Após atualizar o código, abra a pasta do projeto no VS Code, execute os comandos
-acima no terminal e abra o endereço `http://localhost:<porta>` indicado pelo Vite.
-Use `npm run dev`, não `npm run preview`: somente o modo de desenvolvimento
-em `localhost`, `127.0.0.1` ou `[::1]` libera as telas sem conta Lovable.
-O cabeçalho mostra “Usuário local”; isso não é uma conta nem uma sessão autenticada.
+Cadastros, leitura e formatação de planilhas funcionam localmente. Os dados ficam no navegador desse endereço.
 
-Cadastros de distribuidoras e regras, leitura e formatação de planilhas continuam
-disponíveis localmente. Os dados do piloto permanecem no navegador desse endereço.
-Análises por IA, assistente e relatórios por IA continuam exigindo identidade
-Lovable válida; o acesso local às telas não autoriza essas chamadas.
-O site publicado permanece restrito e não há liberação para endereços da rede local.
+## Dados e privacidade
 
-Teste de alteração de arquivo
+- Regras, distribuidoras e histórico de análises ficam no **navegador de cada usuário** (localStorage). Cada pessoa tem a própria cópia.
+- Leitura, formatação e exportação das planilhas acontecem no navegador. O arquivo não sai do computador; só um resumo estatístico e uma amostra são enviados à IA.
+- As atualizações do catálogo de regras são versionadas: trocam apenas os exemplos antigos e preservam as regras criadas ou excluídas pelo usuário.
+
+## Tecnologia
+
+- TanStack Start (React 19, Vite 7), Tailwind CSS v4 e componentes shadcn/ui.
+- IA pelo Lovable AI Gateway (`@lovable.dev/ai-gateway`), executada só no servidor.
+- `xlsx` para Excel/CSV; `react-markdown` + `remark-gfm` para exibir as respostas da IA.
+
+### Organização
+
+| Caminho | Conteúdo |
+|---|---|
+| `src/routes/` | Telas (`index`, `analise`, `formatacao`, `regras`, `distribuidoras`, `assistente`, `relatorios`) e layout geral (`__root.tsx`). |
+| `src/lib/ai.server.ts` / `ai.functions.ts` | Chamada à IA e funções de análise, chat e relatório, com verificação de usuário. |
+| `src/lib/planilha.ts` | Leitura, resumo, formatação Aneel e download de planilhas. |
+| `src/lib/store.ts` | Regras (65 itens), distribuidoras, histórico e migrações no navegador. |
+| `src/lib/session.ts`, `auth.server.ts`, `identity-jwt.ts`, `local-access.ts` | Identidade Lovable e liberação local de telas. |
+| `src/styles.css` | Cores e estilos compartilhados. |
+| `AGENTS.md` | Decisões técnicas do projeto. |
+
+## Testes
+
+```sh
+npx vitest run
+```
+
+Cobrem a formatação de planilhas, o catálogo e a migração de regras, a validação das distribuidoras e as condições do acesso local.
+
+## Pendências
+
+- Respostas da Gisele: a lista tem 65 itens, e não os 54 + 19 = 73 esperados; algumas descrições estão incompletas.
+- Modelo oficial da Aneel para o layout final da formatação.
+- Logotipo oficial para o menu.
+- Histórico e cadastros compartilhados entre a equipe (futuro, no Lovable Cloud).
+- Amostra real de planilha de Obras em Curso para validar o piloto.
