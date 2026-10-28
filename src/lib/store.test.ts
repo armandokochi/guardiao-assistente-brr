@@ -53,11 +53,11 @@ describe("catálogo da Gisele", () => {
     expect(REGRAS_INICIAIS.filter((r) => r.categoria === "Crítica")).toHaveLength(50);
   });
   it("mantém descrições incompletas não verificáveis para a IA", () => {
-    expect(REGRAS_INICIAIS.filter((r) => r.pendente).map((r) => r.codigo)).toEqual(["RN-09", "RN-13", "RN-45", "RN-62", "RN-63", "RN-64", "RN-65"]);
-    const texto = regrasParaTexto(REGRAS_INICIAIS, "Incremental 6º Ciclo");
-    expect(texto).toContain("RN-13 [Crítica]: PENDENTE — Não verificável.");
-    expect(texto).toContain("RN-09 [Crítica]: PENDENTE — Não verificável.");
-    expect(texto).not.toContain("RN-45");
+    expect(REGRAS_INICIAIS.filter((r) => r.pendente).map((r) => r.codigo)).toEqual(["RN-45", "RN-64", "RN-65"]);
+    const texto = regrasParaTexto(REGRAS_INICIAIS, "AIS");
+    expect(texto).toContain("RN-45 [Crítica]: PENDENTE — Não verificável.");
+    expect(texto).toContain("RN-09 [Crítica]: Mais valia virada");
+    expect(texto).not.toContain("RN-64");
   });
 });
 
