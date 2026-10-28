@@ -40,7 +40,7 @@ describe("catálogo da Gisele", () => {
   });
   it("não restaura itens excluídos depois da migração", () => {
     const restantes = REGRAS_INICIAIS.slice(1);
-    expect(migrarRegras(restantes, "gisele-2026-10")).toEqual(restantes);
+    expect(migrarRegras(restantes, "gisele-2026-10-28")).toEqual(restantes);
   });
   it("preserva os três itens de quantidade fracionada e suas fontes", () => {
     const itens = REGRAS_INICIAIS.filter((r) => r.descricao.startsWith("Qtd fracionada —"));
@@ -53,10 +53,26 @@ describe("catálogo da Gisele", () => {
     expect(REGRAS_INICIAIS.filter((r) => r.categoria === "Crítica")).toHaveLength(50);
   });
   it("mantém descrições incompletas não verificáveis para a IA", () => {
-    expect(REGRAS_INICIAIS.filter((r) => r.pendente).map((r) => r.codigo)).toEqual(["RN-09", "RN-13", "RN-45", "RN-62", "RN-63", "RN-64", "RN-65"]);
-    const texto = regrasParaTexto(REGRAS_INICIAIS, "Incremental 6º Ciclo");
-    expect(texto).toContain("RN-13 [Crítica]: PENDENTE — Não verificável.");
-    expect(texto).toContain("RN-09 [Crítica]: PENDENTE — Não verificável.");
-    expect(texto).not.toContain("RN-45");
+    expect(REGRAS_INICIAIS.filter((r) => r.pendente).map((r) => r.codigo)).toEqual(["RN-45", "RN-64", "RN-65"]);
+    const texto = regrasParaTexto(REGRAS_INICIAIS, "AIS");
+    expect(texto).toContain("RN-45 [Crítica]: PENDENTE — Não verificável.");
+    expect(texto).toContain("RN-09 [Crítica]: Mais valia virada");
+    expect(texto).not.toContain("RN-64");
+  });
+});
+
+describe("planilha atualizada da Gisele (28/10)", () => {
+  it("RN-09, RN-13, RN-62 e RN-63 deixam de ser pendentes", () => {
+    for (const c of ["RN-09", "RN-13", "RN-62", "RN-63"]) expect(REGRAS_INICIAIS.find((r) => r.codigo === c)?.pendente).toBe(false);
+  });
+  it("mantém 50 críticas e 15 conferências", () => {
+    expect(REGRAS_INICIAIS.filter((r) => r.categoria === "Crítica")).toHaveLength(50);
+    expect(REGRAS_INICIAIS.filter((r) => r.categoria === "Conferência")).toHaveLength(15);
+  });
+  it("atualiza descrições salvas sem restaurar regras excluídas", () => {
+    const salvas = REGRAS_INICIAIS.filter((r) => r.id !== "gisele-1").map((r) => (r.id === "gisele-9" ? { ...r, descricao: "antiga", pendente: true } : r));
+    const m = migrarRegras(salvas, "gisele-2026-10");
+    expect(m.find((r) => r.id === "gisele-1")).toBeUndefined();
+    expect(m.find((r) => r.id === "gisele-9")?.pendente).toBe(false);
   });
 });

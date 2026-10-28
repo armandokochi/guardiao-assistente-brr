@@ -80,16 +80,16 @@ export const REGRAS_INICIAIS: Regra[] = [
   {
     "id": "gisele-9",
     "codigo": "RN-09",
-    "descricao": "Mais valia virada — Quantidade e Valores dos bens +B2+B10+A10:B10",
+    "descricao": "Mais valia virada — Etiquetas em que a MV está credora",
     "tipo": "Todos",
     "categoria": "Crítica",
-    "pendente": true,
+    "pendente": false,
     "provisoria": false
   },
   {
     "id": "gisele-10",
     "codigo": "RN-10",
-    "descricao": "Qtd fracionada — Análise quantidade  fracionada para bens com unidade de medida igual a UN/PÇ. (Fonte: Lista de Adições – SICAI/Planilha Excel)",
+    "descricao": "Qtd fracionada — Análise quantidade  fracionada para bens com unidade de medida igual a UN/PÇ. (Fonte: AIS – SICAI/Planilha Excel)",
     "tipo": "Obras Encerradas (ODI)",
     "categoria": "Crítica",
     "pendente": false,
@@ -116,10 +116,10 @@ export const REGRAS_INICIAIS: Regra[] = [
   {
     "id": "gisele-13",
     "codigo": "RN-13",
-    "descricao": "Mutação do Incremental — (Rever docs)",
+    "descricao": "Mutação do Incremental — Adições (-) Baixas do Incremental = AIS Incremental",
     "tipo": "Incremental 6º Ciclo",
     "categoria": "Crítica",
-    "pendente": true,
+    "pendente": false,
     "provisoria": false
   },
   {
@@ -179,7 +179,7 @@ export const REGRAS_INICIAIS: Regra[] = [
   {
     "id": "gisele-20",
     "codigo": "RN-20",
-    "descricao": "TUC Individual Com QTD <>1 — Quantidade individual diferente de 1",
+    "descricao": "TUC Individual Com QTD <>1 — Verifica se, para ativos classificados no MCPSE como \"individual\", a quantidade registrada é igual a 1.",
     "tipo": "Obras Encerradas (ODI)",
     "categoria": "Crítica",
     "pendente": false,
@@ -557,19 +557,19 @@ export const REGRAS_INICIAIS: Regra[] = [
   {
     "id": "gisele-62",
     "codigo": "RN-62",
-    "descricao": "AIC x Balancete por Conta",
+    "descricao": "AIC x Balancete por Conta — Movimento de Obras até a data base (AIC) x Balancete da data base - Por Obra",
     "tipo": "Obras em Curso",
     "categoria": "Conferência",
-    "pendente": true,
+    "pendente": false,
     "provisoria": false
   },
   {
     "id": "gisele-63",
     "codigo": "RN-63",
-    "descricao": "AIC x Balancete Total — (Regra nova)",
+    "descricao": "AIC x Balancete Total — Movimento de Obras até a data base (AIC) x Balancete da data base - Total",
     "tipo": "Obras em Curso",
     "categoria": "Conferência",
-    "pendente": true,
+    "pendente": false,
     "provisoria": false
   },
   {
@@ -592,11 +592,15 @@ export const REGRAS_INICIAIS: Regra[] = [
   }
 ];
 
-const VERSAO_REGRAS = "gisele-2026-10";
+const VERSAO_REGRAS = "gisele-2026-10-28";
 
 /** Substitui somente os cinco exemplos, preservando cadastros próprios e exclusões posteriores. */
 export function migrarRegras(salvas: Regra[], versao: string | null): Regra[] {
   if (versao === VERSAO_REGRAS) return salvas;
+  if (versao === "gisele-2026-10") {
+    const atualizadas = ["gisele-9", "gisele-10", "gisele-13", "gisele-20", "gisele-62", "gisele-63"];
+    return salvas.map((r) => (atualizadas.includes(r.id) ? REGRAS_INICIAIS.find((i) => i.id === r.id)! : r));
+  }
   const proprias = salvas.filter((r) => !(/^r[1-5]$/.test(r.id) && r.codigo === `RN-EX0${r.id.slice(1)}`));
   return [...REGRAS_INICIAIS, ...proprias.filter((r) => !REGRAS_INICIAIS.some((inicial) => inicial.id === r.id))];
 }
