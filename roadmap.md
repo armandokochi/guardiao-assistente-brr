@@ -16,3 +16,5 @@
 - [x] Adicionar classificação Crítica/Conferência, filtro e status Pendente; impedir conclusão da IA para itens incompletos.
 - [x] Executar testes do catálogo, migração no navegador, persistência e pendências.
 - [ ] Conferir a tabela e o filtro com acesso interno — bloqueado pela ausência de identidade Lovable no navegador de testes; página carrega sem erros e acesso restrito preservado.
+
+- [x] Atualizar descrições das regras conforme planilha da Gisele de 28/10

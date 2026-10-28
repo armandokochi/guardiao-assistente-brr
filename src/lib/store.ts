@@ -597,6 +597,10 @@ const VERSAO_REGRAS = "gisele-2026-10-28";
 /** Substitui somente os cinco exemplos, preservando cadastros próprios e exclusões posteriores. */
 export function migrarRegras(salvas: Regra[], versao: string | null): Regra[] {
   if (versao === VERSAO_REGRAS) return salvas;
+  if (versao === "gisele-2026-10") {
+    const atualizadas = ["gisele-9", "gisele-10", "gisele-13", "gisele-20", "gisele-62", "gisele-63"];
+    return salvas.map((r) => (atualizadas.includes(r.id) ? REGRAS_INICIAIS.find((i) => i.id === r.id)! : r));
+  }
   const proprias = salvas.filter((r) => !(/^r[1-5]$/.test(r.id) && r.codigo === `RN-EX0${r.id.slice(1)}`));
   return [...REGRAS_INICIAIS, ...proprias.filter((r) => !REGRAS_INICIAIS.some((inicial) => inicial.id === r.id))];
 }
