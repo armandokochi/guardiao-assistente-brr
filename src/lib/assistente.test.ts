@@ -19,7 +19,9 @@ describe("assistente fundamentado no catálogo atual", () => {
     expect(catalogo.filter((r: { status: string }) => r.status === "Pendente — Não verificável").map((r: { codigo: string }) => r.codigo)).toEqual(["RN-45", "RN-64", "RN-65"]);
   });
   it("preserva edições e regras próprias sem restaurar exclusões", () => {
-    const atual = [{ ...REGRAS_INICIAIS[0], codigo: "CUSTOM-1", descricao: "Critério interno editado", provisoria: true }];
+    const original = REGRAS_INICIAIS[0];
+    if (!original) throw new Error("Catálogo inicial ausente");
+    const atual = [{ ...original, codigo: "CUSTOM-1", descricao: "Critério interno editado", provisoria: true }];
     const catalogo = JSON.parse(contextoRegrasAssistente(atual));
     expect(catalogo).toHaveLength(1);
     expect(catalogo[0]).toMatchObject({ codigo: "CUSTOM-1", descricao: "Critério interno editado", status: "Provisória" });
