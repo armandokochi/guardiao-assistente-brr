@@ -1,3 +1,9 @@
+# Assistente fundamentado nas regras
+- [ ] Conectar o catálogo atual ao LLM com citações, pendências e limites explícitos.
+- [ ] Validar entradas e preservar a pergunta após falhas.
+- [ ] Testar contexto e validação; verificar conversa autenticada quando houver identidade disponível.
+- [ ] Documentar funcionamento e limitações.
+
 # Acesso local no VS Code
 - [x] Liberar apenas a sessão de interface em desenvolvimento e endereço loopback, preservando autorização real da IA e do site publicado.
 - [x] Documentar execução e limitações locais no README.
