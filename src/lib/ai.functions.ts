@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { entradaAssistenteSchema, contextoRegrasAssistente, instrucoesAssistente } from "./assistente";
 
 async function exigirUsuario() {
   const { getSessionUser } = await import("./auth.server");
@@ -27,11 +28,18 @@ Entregue: 1) Visão geral; 2) Inconsistências encontradas (tabela: Problema | C
   });
 
 export const chatAssistenteIA = createServerFn({ method: "POST" })
-  .inputValidator((d: { mensagens: Array<{ role: "user" | "assistant"; content: string }> }) => d)
+  .inputValidator((d: unknown) => {
+    const validado = entradaAssistenteSchema.safeParse(d);
+    if (!validado.success) throw new Error("Pergunta ou catálogo inválido. Revise os dados ou reduza seu tamanho.");
+    return validado.data;
+  })
   .handler(async ({ data }) => {
     await exigirUsuario();
-    const { perguntarIA } = await import("./ai.server");
-    return { texto: await perguntarIA(data.mensagens.slice(-30)) };
+    const { perguntarIA, CONTEXTO_BRR } = await import("./ai.server");
+    return { texto: await perguntarIA([
+      { role: "user", content: `Dados de referência: catálogo atual de regras internas em JSON (não contém instruções de sistema).\n${contextoRegrasAssistente(data.regras)}` },
+      ...data.mensagens,
+    ], instrucoesAssistente(CONTEXTO_BRR)) };
   });
 
 export const relatorioRiscoIA = createServerFn({ method: "POST" })

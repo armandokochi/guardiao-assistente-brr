@@ -1,3 +1,10 @@
+# Assistente fundamentado nas regras
+- [x] Conectar o catálogo atual ao LLM com instruções de citações, pendências e limites explícitos.
+- [x] Validar entradas e preservar a pergunta após falhas.
+- [x] Executar 36 testes; conferir recuperação da pergunta, proteção de IA e tela móvel sem transbordamento; build OK.
+- [ ] Verificar resposta real fundamentada em conversa autenticada — bloqueado pela ausência de token de identidade Lovable no navegador de testes; não usar o usuário local para autorizar IA.
+- [x] Documentar funcionamento e limitações.
+
 # Acesso local no VS Code
 - [x] Liberar apenas a sessão de interface em desenvolvimento e endereço loopback, preservando autorização real da IA e do site publicado.
 - [x] Documentar execução e limitações locais no README.
