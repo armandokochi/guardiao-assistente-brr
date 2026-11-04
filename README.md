@@ -28,10 +28,19 @@ O projeto começa por uma etapa do processo, sugerida **Obras em Curso**. Depois
 | **Formatação Aneel** | Padroniza cabeçalhos (maiúsculas, sem acento), datas (dd/mm/aaaa) e valores numéricos, e gera a planilha para download. O layout final depende do modelo oficial. |
 | **Regras de negócio** | Os 65 itens de "Críticas e Validações" enviados pela Gisele, classificados como Crítica ou Conferência, com filtro e status Pendente. Itens incompletos são enviados à IA como "não verificáveis". É possível incluir, editar e excluir. |
 | **Distribuidoras** | Cadastro com código (numérico e sem repetição), sigla e nome. Já vem com as 9 distribuidoras Energisa (códigos 1, 20, 27, 190, 191, 193, 218, 226 e 229). |
-| **Assistente** | Chat com IA sobre BRR, MCPSE e o processo. |
+| **Assistente** | Chat com IA fundamentado nas regras cadastradas, citando códigos e sinalizando pendências e informações insuficientes. |
 | **Risco de glosa** | Relatório executivo por distribuidora, gerado pela IA a partir das análises salvas, com plano de ação. |
 
 O visual segue o padrão do **Smart Cash Flow (oficial)**: menu lateral claro, barra superior branca, azul-petróleo e grafite, com a fonte IBM Plex Sans. Todos os textos estão em português.
+
+### Assistente fundamentado nas regras
+
+- Usa um LLM com **context grounding**: o catálogo completo atual é enviado junto com cada pergunta, incluindo alterações e regras próprias, sem restaurar regras excluídas. Não há banco vetorial, treinamento próprio ou agente autônomo.
+- As instruções exigem códigos exatos das regras pertinentes, distinção entre orientação geral e regra interna, e reconhecimento de informações insuficientes.
+- Regras pendentes são identificadas como **Não verificável**; regras provisórias são sinalizadas. O assistente não deve completar critérios ausentes nem inventar referências normativas.
+- O servidor valida a estrutura do catálogo e da conversa antes da chamada. As últimas 30 mensagens são usadas como histórico; catálogos excessivos são rejeitados, não cortados silenciosamente.
+- Em caso de falha, a pergunta volta ao campo de texto, sem duplicá-la na conversa ou repetir automaticamente a chamada.
+- **Limitações:** o catálogo vem do navegador e não constitui uma base normativa oficial. Citações e instruções reduzem, mas não eliminam, erros do modelo. Não há garantia automática de correção ou validação contábil; a revisão humana é obrigatória.
 
 ## Acesso
 
@@ -58,6 +67,7 @@ Cadastros, leitura e formatação de planilhas funcionam localmente. Os dados fi
 
 - Regras, distribuidoras e histórico de análises ficam no **navegador de cada usuário** (localStorage). Cada pessoa tem a própria cópia.
 - Leitura, formatação e exportação das planilhas acontecem no navegador. O arquivo não sai do computador; só um resumo estatístico e uma amostra são enviados à IA.
+- No assistente, o catálogo atual de regras e as últimas mensagens da conversa são enviados à IA. A conversa fica apenas na memória da tela e não é salva no histórico de análises.
 - As atualizações do catálogo de regras são versionadas: trocam apenas os exemplos antigos e preservam as regras criadas ou excluídas pelo usuário.
 
 ## Tecnologia
@@ -72,6 +82,7 @@ Cadastros, leitura e formatação de planilhas funcionam localmente. Os dados fi
 |---|---|
 | `src/routes/` | Telas (`index`, `analise`, `formatacao`, `regras`, `distribuidoras`, `assistente`, `relatorios`) e layout geral (`__root.tsx`). |
 | `src/lib/ai.server.ts` / `ai.functions.ts` | Chamada à IA e funções de análise, chat e relatório, com verificação de usuário. |
+| `src/lib/assistente.ts` | Validação dos dados, serialização do catálogo e instruções de fundamentação do assistente. |
 | `src/lib/planilha.ts` | Leitura, resumo, formatação Aneel e download de planilhas. |
 | `src/lib/store.ts` | Regras (65 itens), distribuidoras, histórico e migrações no navegador. |
 | `src/lib/session.ts`, `auth.server.ts`, `identity-jwt.ts`, `local-access.ts` | Identidade Lovable e liberação local de telas. |
@@ -84,7 +95,7 @@ Cadastros, leitura e formatação de planilhas funcionam localmente. Os dados fi
 npx vitest run
 ```
 
-Cobrem a formatação de planilhas, o catálogo e a migração de regras, a validação das distribuidoras e as condições do acesso local.
+Cobrem a formatação de planilhas, o catálogo e a migração de regras, a validação das distribuidoras, as condições do acesso local e o contexto/validação do assistente. Os testes de contexto não comprovam a qualidade de respostas reais do LLM.
 
 ## Pendências
 

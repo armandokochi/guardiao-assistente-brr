@@ -8,16 +8,17 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Cabecalho, Markdown } from "@/components/Markdown";
 import { chatAssistenteIA } from "@/lib/ai.functions";
+import { useRegras } from "@/lib/store";
 
 export const Route = createFileRoute("/assistente")({
   head: () => ({
     meta: [
       { title: "Assistente | Guardião Auxiliar BRR" },
-      { name: "description", content: "Assistente de IA para dúvidas sobre BRR e o processo do Guardião." },
+      { name: "description", content: "Assistente de IA fundamentado nas regras internas da BRR, com referências e indicação de pendências." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Assistente | Guardião Auxiliar BRR" },
-      { property: "og:description", content: "Tire dúvidas sobre BRR, MCPSE e regras regulatórias." },
+      { property: "og:description", content: "Respostas sobre BRR com referências às regras cadastradas e ressalvas para informações insuficientes." },
     ],
   }),
   component: Assistente,
@@ -29,6 +30,7 @@ function Assistente() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [texto, setTexto] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [regras] = useRegras();
   const chat = useServerFn(chatAssistenteIA);
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -38,14 +40,17 @@ function Assistente() {
 
   async function enviar() {
     if (!texto.trim() || carregando) return;
-    const novas = [...msgs, { role: "user" as const, content: texto.trim() }];
+    const pergunta = texto.trim();
+    const novas = [...msgs, { role: "user" as const, content: pergunta }];
     setMsgs(novas);
     setTexto("");
     setCarregando(true);
     try {
-      const r = await chat({ data: { mensagens: novas } });
+      const r = await chat({ data: { mensagens: novas.slice(-30), regras } });
       setMsgs([...novas, { role: "assistant", content: r.texto }]);
     } catch (e) {
+      setMsgs(msgs);
+      setTexto(pergunta);
       toast.error(e instanceof Error ? e.message : "Erro no assistente");
     } finally {
       setCarregando(false);
@@ -59,9 +64,9 @@ function Assistente() {
         {msgs.length === 0 && <p className="text-sm text-muted-foreground">Ex.: "Quais os principais motivos de glosa em obras em curso?"</p>}
         {msgs.map((m, i) =>
           m.role === "user" ? (
-            <div key={i} className="ml-auto max-w-[80%] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">{m.content}</div>
+            <div key={i} className="ml-auto max-w-[80%] break-words rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">{m.content}</div>
           ) : (
-            <div key={i} className="flex gap-3">
+            <div key={i} className="flex min-w-0 gap-3">
               <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-primary" />
               <Markdown>{m.content}</Markdown>
             </div>
@@ -73,6 +78,8 @@ function Assistente() {
         <Textarea
           ref={ref}
           value={texto}
+          disabled={carregando}
+          aria-label="Pergunta ao assistente"
           onChange={(e) => setTexto(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -83,7 +90,7 @@ function Assistente() {
           placeholder="Digite sua pergunta…"
           className="min-h-12 flex-1"
         />
-        <Button onClick={enviar} disabled={carregando} aria-label="Enviar"><Send className="h-4 w-4" /></Button>
+        <Button onClick={enviar} disabled={carregando || !texto.trim()} aria-label="Enviar"><Send className="h-4 w-4" /></Button>
       </div>
     </div>
   );
