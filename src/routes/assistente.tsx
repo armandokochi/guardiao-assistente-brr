@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Cabecalho, Markdown } from "@/components/Markdown";
 import { chatAssistenteIA } from "@/lib/ai.functions";
 import { useRegras } from "@/lib/store";
+import { SeletorDocumentos } from "@/components/SeletorDocumentos";
 
 export const Route = createFileRoute("/assistente")({
   head: () => ({
@@ -31,6 +32,7 @@ function Assistente() {
   const [texto, setTexto] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [regras] = useRegras();
+  const [documentos, setDocumentos] = useState<string[]>([]);
   const chat = useServerFn(chatAssistenteIA);
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -46,7 +48,7 @@ function Assistente() {
     setTexto("");
     setCarregando(true);
     try {
-      const r = await chat({ data: { mensagens: novas.slice(-30), regras } });
+      const r = await chat({ data: { mensagens: novas.slice(-30), regras, documentos } });
       setMsgs([...novas, { role: "assistant", content: r.texto }]);
     } catch (e) {
       setMsgs(msgs);
@@ -74,7 +76,8 @@ function Assistente() {
         )}
         {carregando && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Pensando…</div>}
       </Card>
-      <div className="mt-4 flex items-end gap-2">
+      <div className="mt-4 flex flex-wrap items-end gap-2">
+        <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
         <Textarea
           ref={ref}
           value={texto}

@@ -15,7 +15,10 @@
 - AI calls go through `src/lib/ai.server.ts` (`@lovable.dev/ai-gateway`, streamed and collected server-side) and are exposed via `src/lib/ai.functions.ts` — keeps prompts/keys on the server.
 - Assistant grounding uses the validated current browser rule snapshot and server-owned instructions in `src/lib/assistente.ts`, with no autonomous execution or normative-source claims — preserves user edits while making evidence and uncertainty explicit.
 - Spreadsheet parsing, Aneel formatting and export run in the browser (`src/lib/planilha.ts`, `xlsx`) — files never leave the user's machine except the summary/sample sent to AI.
-- Pilot stores rules and analysis history in browser localStorage (`src/lib/store.ts`); move to Lovable Cloud when shared history is needed.
+- Pilot stores rules and analysis history in browser localStorage (`src/lib/store.ts`); reference documents live in Lovable Cloud (tables `documentos*`, private bucket `documentos`), accessed only by server functions with `supabaseAdmin` after `getSessionUser` — the app uses Lovable identity, not Supabase sessions.
+- Document context (`src/lib/documentos.server.ts`): send full text when the selected total fits `LIMITE_INTEGRAL`, otherwise pgvector top chunks (embeddings: google/gemini-embedding-2, 3072 dims) and tell the model it got excerpts — never claim full reading when it didn't happen.
+- Official version search uses the Firecrawl gateway connection, keeps only results on the chosen official domains, and an LLM only suggests; replacement happens solely on user accept and archives the previous version in `documento_versoes`.
+- Document text is extracted in the browser (`src/lib/extrair-texto.ts`: unpdf, mammoth, xlsx) — avoids server runtime limits for parsing.
 - Rule catalog migrations are versioned in browser storage, replace only known seed examples and preserve custom entries and later deletions; extraction remains `tipo`, classification uses `categoria`, and pending rules carry a non-verifiable instruction in AI context.
 - UI text is Portuguese (pt-BR).
 - Shared application chrome belongs in the root route; visual tokens and shared workspace/table styles belong in `src/styles.css` — keeps all work pages consistent without changing domain logic.

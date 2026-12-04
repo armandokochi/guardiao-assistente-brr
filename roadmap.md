@@ -25,3 +25,9 @@
 - [ ] Conferir a tabela e o filtro com acesso interno — bloqueado pela ausência de identidade Lovable no navegador de testes; página carrega sem erros e acesso restrito preservado.
 
 - [x] Atualizar descrições das regras conforme planilha da Gisele de 28/10
+
+## Documentos contábeis (RAG) — entregue em 04/12/2026
+- [x] Tela de controle de documentos (PDF, Word, Excel, CSV, texto) guardados no Lovable Cloud
+- [x] Assistente e Análise de planilhas usam os documentos escolhidos (inteiros quando cabem; trechos relevantes, com aviso, quando não cabem)
+- [x] Busca de versões em sites oficiais com aceite/recusa e histórico de versões
+- [ ] Validar com um documento real (ex.: REN 1.000/2021) e uma pergunta da Gisele

@@ -12,6 +12,7 @@ import { analisarPlanilhaIA } from "@/lib/ai.functions";
 import { TIPOS, baixarTexto, lerPlanilha, resumoEstatistico, textoParaIA, type Linha } from "@/lib/planilha";
 import { regrasParaTexto, useAnalises, useRegras } from "@/lib/store";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
+import { SeletorDocumentos } from "@/components/SeletorDocumentos";
 
 export const Route = createFileRoute("/analise")({
   head: () => ({
@@ -39,6 +40,7 @@ function Analise() {
   const [resultado, setResultado] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [regras] = useRegras();
+  const [documentos, setDocumentos] = useState<string[]>([]);
   const [analises, setAnalises] = useAnalises();
   const analisar = useServerFn(analisarPlanilhaIA);
 
@@ -57,7 +59,7 @@ function Analise() {
     if (!arquivo || !linhas.length) return;
     setCarregando(true);
     try {
-      const { texto } = await analisar({ data: { tipo, distribuidora: `${dist} (${nomeDist})`, resumo: textoParaIA(linhas), regras: regrasParaTexto(regras, tipo) } });
+      const { texto } = await analisar({ data: { tipo, distribuidora: `${dist} (${nomeDist})`, resumo: textoParaIA(linhas), regras: regrasParaTexto(regras, tipo), documentos } });
       setResultado(texto);
       setAnalises([{ id: crypto.randomUUID(), data: new Date().toISOString(), arquivo: arquivo.name, tipo, distribuidora: dist, linhas: linhas.length, resultado: texto }, ...analises].slice(0, 100));
     } catch (e) {
@@ -79,6 +81,7 @@ function Analise() {
           <p className="text-xs font-medium text-muted-foreground">Arquivo</p>
           <Input type="file" accept=".xlsx,.xls,.csv" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files?.[0])} />
         </div>
+        <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
         <Button onClick={rodar} disabled={!linhas.length || carregando}>
           {carregando && <Loader2 className="h-4 w-4 animate-spin" />} Analisar com IA
         </Button>

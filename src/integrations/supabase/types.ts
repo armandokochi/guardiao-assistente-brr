@@ -14,13 +14,198 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      documento_buscas: {
+        Row: {
+          candidato: Json | null
+          consulta: string
+          created_at: string
+          decidido_em: string | null
+          decidido_por: string | null
+          documento_id: string
+          id: string
+          resultados: NonNullable<Json>
+          sites: string[]
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          candidato?: Json | null
+          consulta: string
+          created_at?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          documento_id: string
+          id?: string
+          resultados?: NonNullable<Json>
+          sites?: string[]
+          status?: string
+        }
+        Update: {
+          candidato?: Json | null
+          consulta?: string
+          created_at?: string
+          decidido_em?: string | null
+          decidido_por?: string | null
+          documento_id?: string
+          id?: string
+          resultados?: NonNullable<Json>
+          sites?: string[]
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documento_buscas_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documento_trechos: {
+        Row: {
+          conteudo: string
+          documento_id: string
+          embedding: string | null
+          id: string
+          ordem: number
+        }
+        ComputedFields: never
+        Insert: {
+          conteudo: string
+          documento_id: string
+          embedding?: string | null
+          id?: string
+          ordem: number
+        }
+        Update: {
+          conteudo?: string
+          documento_id?: string
+          embedding?: string | null
+          id?: string
+          ordem?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documento_trechos_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documento_versoes: {
+        Row: {
+          arquivo_path: string | null
+          created_at: string
+          data_publicacao: string | null
+          documento_id: string
+          id: string
+          substituido_por: string | null
+          texto: string
+          url_origem: string | null
+          versao: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_path?: string | null
+          created_at?: string
+          data_publicacao?: string | null
+          documento_id: string
+          id?: string
+          substituido_por?: string | null
+          texto?: string
+          url_origem?: string | null
+          versao?: string | null
+        }
+        Update: {
+          arquivo_path?: string | null
+          created_at?: string
+          data_publicacao?: string | null
+          documento_id?: string
+          id?: string
+          substituido_por?: string | null
+          texto?: string
+          url_origem?: string | null
+          versao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documento_versoes_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documentos: {
+        Row: {
+          arquivo_nome: string | null
+          arquivo_path: string | null
+          caracteres: number
+          created_at: string
+          criado_por: string | null
+          data_publicacao: string | null
+          id: string
+          nome: string
+          orgao: string | null
+          texto: string
+          tipo: string
+          updated_at: string
+          url_origem: string | null
+          versao: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          caracteres?: number
+          created_at?: string
+          criado_por?: string | null
+          data_publicacao?: string | null
+          id?: string
+          nome: string
+          orgao?: string | null
+          texto?: string
+          tipo?: string
+          updated_at?: string
+          url_origem?: string | null
+          versao?: string | null
+        }
+        Update: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          caracteres?: number
+          created_at?: string
+          criado_por?: string | null
+          data_publicacao?: string | null
+          id?: string
+          nome?: string
+          orgao?: string | null
+          texto?: string
+          tipo?: string
+          updated_at?: string
+          url_origem?: string | null
+          versao?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      buscar_trechos: {
+        Args: { consulta: string; ids: string[]; limite: number }
+        Returns: {
+          conteudo: string
+          documento_id: string
+          ordem: number
+          similaridade: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

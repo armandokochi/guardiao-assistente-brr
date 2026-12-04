@@ -28,7 +28,8 @@ O projeto começa por uma etapa do processo, sugerida **Obras em Curso**. Depois
 | **Formatação Aneel** | Padroniza cabeçalhos (maiúsculas, sem acento), datas (dd/mm/aaaa) e valores numéricos, e gera a planilha para download. O layout final depende do modelo oficial. |
 | **Regras de negócio** | Os 65 itens de "Críticas e Validações" enviados pela Gisele, classificados como Crítica ou Conferência, com filtro e status Pendente. Itens incompletos são enviados à IA como "não verificáveis". É possível incluir, editar e excluir. |
 | **Distribuidoras** | Cadastro com código (numérico e sem repetição), sigla e nome. Já vem com as 9 distribuidoras Energisa (códigos 1, 20, 27, 190, 191, 193, 218, 226 e 229). |
-| **Assistente** | Chat com IA fundamentado nas regras cadastradas, citando códigos e sinalizando pendências e informações insuficientes. |
+| **Documentos contábeis** | Cadastro de leis, resoluções, manuais e planilhas de referência (PDF, Word, Excel, CSV, texto), guardados no Lovable Cloud. Busca versões mais novas em sites oficiais (lista editável), mostra onde buscou e só substitui com **Aceitar**; a versão anterior fica no histórico. |
+| **Assistente** | Chat com IA fundamentado nas regras cadastradas e nos documentos escolhidos, citando códigos e sinalizando pendências e informações insuficientes. |
 | **Risco de glosa** | Relatório executivo por distribuidora, gerado pela IA a partir das análises salvas, com plano de ação. |
 
 O visual segue o padrão do **Smart Cash Flow (oficial)**: menu lateral claro, barra superior branca, azul-petróleo e grafite, com a fonte IBM Plex Sans. Todos os textos estão em português.
@@ -41,6 +42,13 @@ O visual segue o padrão do **Smart Cash Flow (oficial)**: menu lateral claro, b
 - O servidor valida a estrutura do catálogo e da conversa antes da chamada. As últimas 30 mensagens são usadas como histórico; catálogos excessivos são rejeitados, não cortados silenciosamente.
 - Em caso de falha, a pergunta volta ao campo de texto, sem duplicá-la na conversa ou repetir automaticamente a chamada.
 - **Limitações:** o catálogo vem do navegador e não constitui uma base normativa oficial. Citações e instruções reduzem, mas não eliminam, erros do modelo. Não há garantia automática de correção ou validação contábil; a revisão humana é obrigatória.
+
+### Documentos como base de conhecimento (RAG)
+
+- No Assistente e na Análise de planilhas, o botão **Documentos** escolhe quais documentos entram na pergunta.
+- Se o total escolhido couber no limite (300 mil caracteres), os documentos vão **inteiros**. Acima disso, vão os trechos mais relevantes (busca por significado), e a IA avisa que leu só trechos.
+- A busca de versões usa o Firecrawl, restrita aos domínios oficiais informados. A IA apenas sugere; a troca depende do aceite do usuário.
+- PDFs digitalizados como imagem não têm texto legível e não podem ser usados.
 
 ## Acesso
 
@@ -65,6 +73,7 @@ Cadastros, leitura e formatação de planilhas funcionam localmente. Os dados fi
 
 ## Dados e privacidade
 
+- Os **documentos contábeis** ficam no Lovable Cloud, compartilhados pela equipe; só o servidor do app os acessa, após conferir a identidade Lovable.
 - Regras, distribuidoras e histórico de análises ficam no **navegador de cada usuário** (localStorage). Cada pessoa tem a própria cópia.
 - Leitura, formatação e exportação das planilhas acontecem no navegador. O arquivo não sai do computador; só um resumo estatístico e uma amostra são enviados à IA.
 - No assistente, o catálogo atual de regras e as últimas mensagens da conversa são enviados à IA. A conversa fica apenas na memória da tela e não é salva no histórico de análises.
