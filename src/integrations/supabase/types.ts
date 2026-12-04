@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      assistente_conversas: {
+        Row: {
+          documentos: string[]
+          erro: string | null
+          geracao: string
+          mensagens: NonNullable<Json>
+          pendente: string | null
+          revisao: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          documentos?: string[]
+          erro?: string | null
+          geracao?: string
+          mensagens?: NonNullable<Json>
+          pendente?: string | null
+          revisao?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          documentos?: string[]
+          erro?: string | null
+          geracao?: string
+          mensagens?: NonNullable<Json>
+          pendente?: string | null
+          revisao?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       documento_buscas: {
         Row: {
           candidato: Json | null

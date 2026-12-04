@@ -1,3 +1,9 @@
+# Conservação do Assistente — 04/12/2026
+- [ ] Salvar conversa contínua e documentos selecionados por usuário no Cloud, com isolamento e proteção contra sobrescrita.
+- [ ] Reiniciar somente por Novo chat confirmado, sem excluir documentos.
+- [ ] Testar persistência, falhas, concorrência, isolamento e permanência dos documentos.
+- [ ] Documentar e verificar a conversa autenticada de ponta a ponta.
+
 # Assistente fundamentado nas regras
 - [x] Conectar o catálogo atual ao LLM com instruções de citações, pendências e limites explícitos.
 - [x] Validar entradas e preservar a pergunta após falhas.

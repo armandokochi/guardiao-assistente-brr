@@ -8,6 +8,13 @@
       "when": 1796401962479,
       "tag": "0000_documentos_contabeis",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796403690376,
+      "tag": "0001_conversa_assistente_por_usuario",
+      "breakpoints": true
     }
   ]
 }
