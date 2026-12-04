@@ -13,6 +13,7 @@ import { LayoutDashboard, FileSearch, Wand2, ListChecks, MessagesSquare, ShieldA
 
 import appCss from "../styles.css?url";
 import "../styles.css";
+import cssEmbutido from "../styles.css?inline";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { $getSessionUser } from "../lib/session";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,8 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="pt-BR">
       <head>
         <HeadContent />
+        {/* Aparência embutida: não depende de baixar arquivo separado nem some após o carregamento. */}
+        <style id="estilo-embutido" dangerouslySetInnerHTML={{ __html: cssEmbutido }} />
       </head>
       <body className="font-sans">
         {children}
