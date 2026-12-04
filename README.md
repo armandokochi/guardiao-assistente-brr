@@ -40,7 +40,10 @@ O visual segue o padrão do **Smart Cash Flow (oficial)**: menu lateral claro, b
 - As instruções exigem códigos exatos das regras pertinentes, distinção entre orientação geral e regra interna, e reconhecimento de informações insuficientes.
 - Regras pendentes são identificadas como **Não verificável**; regras provisórias são sinalizadas. O assistente não deve completar critérios ausentes nem inventar referências normativas.
 - O servidor valida a estrutura do catálogo e da conversa antes da chamada. As últimas 30 mensagens são usadas como histórico; catálogos excessivos são rejeitados, não cortados silenciosamente.
-- Em caso de falha, a pergunta volta ao campo de texto, sem duplicá-la na conversa ou repetir automaticamente a chamada.
+- A conversa completa e os documentos selecionados ficam no **Lovable Cloud por usuário** e são recuperados ao atualizar, sair da tela ou acessar em outro navegador/computador. Somente as últimas 30 mensagens entram no contexto da IA; mensagens antigas continuam no histórico.
+- **Novo chat** reinicia a conversa após confirmação, sem excluir documentos cadastrados ou desfazer a seleção. Não existe lista de conversas anteriores nesta versão.
+- A pergunta é salva antes da chamada à IA e a resposta depois da conclusão. Falhas preservam a pergunta, sem repetir automaticamente chamadas. Se a resposta ficar em andamento após uma interrupção, não reenvie automaticamente: pode ter ocorrido consumo de créditos; atualize para conferir o resultado ou inicie Novo chat conscientemente.
+- Atualizações simultâneas de abas são recusadas quando a versão mudou, evitando sobrescrever mensagens. Falhas na leitura do histórico bloqueiam o envio e o reinício até a recuperação, em vez de substituir a conversa por uma lista vazia.
 - **Limitações:** o catálogo vem do navegador e não constitui uma base normativa oficial. Citações e instruções reduzem, mas não eliminam, erros do modelo. Não há garantia automática de correção ou validação contábil; a revisão humana é obrigatória.
 
 ### Documentos como base de conhecimento (RAG)
@@ -73,10 +76,10 @@ Cadastros, leitura e formatação de planilhas funcionam localmente. Os dados fi
 
 ## Dados e privacidade
 
-- Os **documentos contábeis** ficam no Lovable Cloud, compartilhados pela equipe; só o servidor do app os acessa, após conferir a identidade Lovable.
+- Os **documentos contábeis** ficam no Lovable Cloud, compartilhados pela equipe; só o servidor do app os acessa, após conferir a identidade Lovable. Permanecem cadastrados ao mudar de tela, atualizar ou iniciar Novo chat; saem da base somente por exclusão explícita. Substituições oficiais continuam dependendo de aceite e preservam a versão anterior.
 - Regras, distribuidoras e histórico de análises ficam no **navegador de cada usuário** (localStorage). Cada pessoa tem a própria cópia.
 - Leitura, formatação e exportação das planilhas acontecem no navegador. O arquivo não sai do computador; só um resumo estatístico e uma amostra são enviados à IA.
-- No assistente, o catálogo atual de regras e as últimas mensagens da conversa são enviados à IA. A conversa fica apenas na memória da tela e não é salva no histórico de análises.
+- No assistente, o catálogo atual de regras e as últimas mensagens da conversa são enviados à IA. O histórico completo é privado por usuário no Cloud, protegido pela identidade Lovable e por políticas de acesso; não integra o histórico de análises. A execução local sem identidade abre as telas, mas não pode ler ou salvar conversas no Cloud.
 - As atualizações do catálogo de regras são versionadas: trocam apenas os exemplos antigos e preservam as regras criadas ou excluídas pelo usuário.
 
 ## Tecnologia
@@ -92,6 +95,8 @@ Cadastros, leitura e formatação de planilhas funcionam localmente. Os dados fi
 | `src/routes/` | Telas (`index`, `analise`, `formatacao`, `regras`, `distribuidoras`, `assistente`, `relatorios`) e layout geral (`__root.tsx`). |
 | `src/lib/ai.server.ts` / `ai.functions.ts` | Chamada à IA e funções de análise, chat e relatório, com verificação de usuário. |
 | `src/lib/assistente.ts` | Validação dos dados, serialização do catálogo e instruções de fundamentação do assistente. |
+| `src/lib/conversa.ts`, `conversa.server.ts`, `conversa.functions.ts` | Histórico contínuo por usuário, gravação com controle de versão e reinício explícito, sem cliente privilegiado. |
+| `src/components/ai-elements/` | Controles de conversa, mensagens e entrada de perguntas. |
 | `src/lib/planilha.ts` | Leitura, resumo, formatação Aneel e download de planilhas. |
 | `src/lib/store.ts` | Regras (65 itens), distribuidoras, histórico e migrações no navegador. |
 | `src/lib/session.ts`, `auth.server.ts`, `identity-jwt.ts`, `local-access.ts` | Identidade Lovable e liberação local de telas. |

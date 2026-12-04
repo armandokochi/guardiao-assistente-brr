@@ -1,8 +1,9 @@
 # Conservação do Assistente — 04/12/2026
-- [ ] Salvar conversa contínua e documentos selecionados por usuário no Cloud, com isolamento e proteção contra sobrescrita.
-- [ ] Reiniciar somente por Novo chat confirmado, sem excluir documentos.
-- [ ] Testar persistência, falhas, concorrência, isolamento e permanência dos documentos.
-- [ ] Documentar e verificar a conversa autenticada de ponta a ponta.
+- [x] Salvar conversa contínua e documentos selecionados por usuário no Cloud, com RLS e proteção contra sobrescrita por geração/revisão.
+- [x] Reiniciar somente por Novo chat confirmado, sem excluir documentos nem desfazer a seleção.
+- [x] Executar 36 testes (persistência, falhas, concorrência, isolamento, documentos e acesso); confirmar políticas no banco e conservação do documento existente; tela móvel sem transbordamento, sem erros de página, build OK.
+- [x] Documentar funcionamento; lint dos arquivos envolvidos sem erros (8 avisos dos controles). Lint global interrompido após 600 segundos.
+- [ ] Verificar conversa real, recuperação entre navegadores e Novo chat em sessão Lovable — a sessão temporária de teste fornecida é de outro tipo e não fornece identidade Lovable; não liberar acesso para contornar isso.
 
 # Assistente fundamentado nas regras
 - [x] Conectar o catálogo atual ao LLM com instruções de citações, pendências e limites explícitos.
