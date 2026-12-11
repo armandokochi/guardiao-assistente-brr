@@ -436,6 +436,7 @@ export type Database = {
           aba: string
           arquivos: string[]
           chaves_complementacao: string[]
+          chaves_por_frente: NonNullable<Json>
           cobertura: Json | null
           created_at: string
           criado_por: string | null
@@ -455,6 +456,7 @@ export type Database = {
           aba: string
           arquivos?: string[]
           chaves_complementacao?: string[]
+          chaves_por_frente?: NonNullable<Json>
           cobertura?: Json | null
           created_at?: string
           criado_por?: string | null
@@ -473,6 +475,7 @@ export type Database = {
           aba?: string
           arquivos?: string[]
           chaves_complementacao?: string[]
+          chaves_por_frente?: NonNullable<Json>
           cobertura?: Json | null
           created_at?: string
           criado_por?: string | null

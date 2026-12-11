@@ -61,14 +61,16 @@ export const detalharEntrega = createServerFn({ method: "POST" })
     // Older processings have no cached coverage. Measure only the chosen ones, one file at a time.
     const { escolherPorAba, medirCobertura } = await import("./entregas");
     const { ler, lerFrentesModelo } = await import("./formatacao.server");
-    let regioes: Record<string, import("./layout-aneel").FrenteLayout[]> | null = null;
+    const regioes = modeloPath ? await lerFrentesModelo(modeloPath, layout) : {};
+    layout = layout.map((a) => ({ ...a, colunas: [...new Map((regioes[a.aba]?.flatMap((f) => f.colunas) ?? a.colunas).map((c) => [c.codigo, c])).values()] }));
     for (const p of escolherPorAba(procs, (e.escolhas ?? {}) as Record<string, string>).values()) {
       const proc = procs.find((x) => x.id === p.id), aba = layout.find((a) => a.aba === p.aba);
-      if (proc && (!proc.cobertura || !proc.cobertura.frentesEsperadas) && proc.dados_path && aba) {
+      const mapaCols = Object.fromEntries((regioes[p.aba] ?? []).map((f) => [f.nome, f.colunas]));
+      const nomes = regioes[p.aba]?.map((f) => f.nome) ?? ["Principal"];
+      const compativel = proc?.cobertura?.frentesEsperadas?.join("\u001f") === nomes.join("\u001f") && Object.entries(mapaCols).every(([f, cs]) => cs.length === proc?.cobertura?.colunasPorFrente?.[f]?.length && cs.every((c, i) => c.codigo === proc?.cobertura?.colunasPorFrente?.[f]?.[i]?.codigo));
+      if (proc && !compativel && proc.dados_path && aba) {
         const anterior = proc.cobertura;
-        if (!regioes && modeloPath) regioes = await lerFrentesModelo(modeloPath, layout);
-        const nomes = regioes?.[aba.aba]?.map((f) => f.nome) ?? ["Principal"];
-        proc.cobertura = medirCobertura(aba, JSON.parse(await ler(proc.dados_path)), nomes);
+        proc.cobertura = medirCobertura(aba, JSON.parse(await ler(proc.dados_path)), nomes, mapaCols);
         let update = supabaseAdmin.from("processamentos_aneel").update({ cobertura: proc.cobertura }).eq("id", proc.id).eq("dados_path", proc.dados_path);
         update = anterior ? update.eq("cobertura", JSON.stringify(anterior)) : update.is("cobertura", null);
         const { data: gravada, error: erroCobertura } = await update.select("id").maybeSingle();
@@ -129,9 +131,14 @@ export const aprovarNaoAplicavel = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: e } = await supabaseAdmin.from("entregas_aneel").select("layout_id,abas").eq("id", data.id).single();
     if (!e || !e.abas.includes(data.aba)) throw new Error("Aba não pertence a esta entrega.");
-    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura").eq("id", e.layout_id ?? "").maybeSingle();
+    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path").eq("id", e.layout_id ?? "").maybeSingle();
     const aba = estruturaSchema.parse(l?.estrutura ?? []).find((a) => a.aba === data.aba);
-    if (!aba || data.coluna && !aba.colunas.some((c) => c.codigo === data.coluna)) throw new Error("Coluna não pertence ao layout desta entrega.");
+    if (!aba) throw new Error("Coluna não pertence ao layout desta entrega.");
+    if (data.coluna && !aba.colunas.some((c) => c.codigo === data.coluna)) {
+      const { lerFrentesModelo } = await import("./formatacao.server");
+      const fs = l?.arquivo_path ? (await lerFrentesModelo(l.arquivo_path, [aba]))[aba.aba] : [];
+      if (!fs?.some((f) => f.colunas.some((c) => c.codigo === data.coluna))) throw new Error("Coluna não pertence ao layout desta entrega.");
+    }
     if (data.revogar) {
       const { error } = await supabaseAdmin.from("entrega_justificativas").delete().eq("entrega_id", data.id).eq("aba", data.aba).eq("coluna", data.coluna);
       if (error) throw new Error("Não foi possível revogar a justificativa.");
@@ -148,13 +155,15 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { link } = await import("./formatacao.server");
+    const { link, lerFrentesModelo } = await import("./formatacao.server");
     const { progressoEntrega } = await import("./entregas");
     const { data: e } = await supabaseAdmin.from("entregas_aneel").select("layout_id,abas,escolhas").eq("id", data.id).single();
     if (!e) throw new Error("Entrega não encontrada.");
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path,quadros_fixos").eq("id", e.layout_id ?? "").single();
     if (!l?.arquivo_path) throw new Error("O arquivo de layout original não está disponível.");
-    const layout = estruturaSchema.parse(l.estrutura);
+    const original = estruturaSchema.parse(l.estrutura);
+    const fs = await lerFrentesModelo(l.arquivo_path, original);
+    const layout = original.map((a) => ({ ...a, colunas: fs[a.aba]?.[0]?.colunas ?? a.colunas }));
     const { data: ps, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,dados_path,layout_id,cobertura").eq("entrega_id", data.id);
     if (error) throw new Error("Não foi possível ler os preenchimentos.");
     const { escolherPorAba } = await import("./entregas");
@@ -165,7 +174,13 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
       const original = ps?.find((x) => x.id === p.id), aba = layout.find((a) => a.aba === p.aba);
       if (!aba || !original?.dados_path || original.layout_id !== e.layout_id) throw new Error("Preenchimento incompatível com o layout da entrega.");
       fontes.push({ aba: p.aba, url: await link(original.dados_path) });
-      procs.push({ ...p, cobertura: original.cobertura as unknown as Cobertura | null });
+      const cobertura = original.cobertura as unknown as Cobertura | null;
+      const esperadas = fs[p.aba]?.map((f) => f.nome) ?? ["Principal"];
+      const compativel = cobertura?.frentesEsperadas?.join("\u001f") === esperadas.join("\u001f") && (fs[p.aba] ?? []).every((f) => {
+        const cs = cobertura?.colunasPorFrente?.[f.nome];
+        return cs?.length === f.colunas.length && cs.every((c, i) => c.codigo === f.colunas[i]?.codigo);
+      });
+      procs.push({ ...p, cobertura: compativel ? cobertura : null });
     }
     const { data: js, error: erroJs } = await supabaseAdmin.from("entrega_justificativas").select("aba,coluna,justificativa,aprovado_por,aprovado_em").eq("entrega_id", data.id);
     if (erroJs) throw new Error("Não foi possível verificar as justificativas.");

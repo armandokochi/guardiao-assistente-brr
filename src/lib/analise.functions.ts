@@ -25,6 +25,8 @@ async function carregar(id: string) {
     const aba = (l?.estrutura as unknown as AbaLayout[] | undefined)?.find((a) => a.aba === p.aba);
     if (aba?.colunas.length) colunas = aba.colunas;
   }
+  const cobertura = p.cobertura as unknown as import("./entregas").Cobertura | null;
+  if (cobertura?.colunasPorFrente && Object.keys(cobertura.colunasPorFrente).length) colunas = [...new Map(Object.values(cobertura.colunasPorFrente).flat().map((c) => [c.codigo, c])).values()];
   return { proc: p, linhas, colunas };
 }
 
@@ -129,7 +131,8 @@ export const decidirAchado = createServerFn({ method: "POST" })
       pathNovo = `processamentos/${proc.id}/${crypto.randomUUID()}.json`;
       await guardar(pathNovo, new TextEncoder().encode(JSON.stringify(linhas)), "application/json");
       const { medirCobertura } = await import("./entregas");
-      cobertura = medirCobertura({ aba: proc.aba, titulo: proc.aba, colunas }, linhas, (proc.cobertura as unknown as import("./entregas").Cobertura | null)?.frentesEsperadas);
+      const anterior = proc.cobertura as unknown as import("./entregas").Cobertura | null;
+      cobertura = medirCobertura({ aba: proc.aba, titulo: proc.aba, colunas }, linhas, anterior?.frentesEsperadas, anterior?.colunasPorFrente);
     }
     const { data: confirmado, error } = await supabaseAdmin.rpc("confirmar_correcao_aneel", { p_achado: data.id, p_path_anterior: pathAnterior, p_path_novo: pathNovo, p_cobertura: cobertura, p_aceitar: data.aceitar, p_valor: final, p_user: user.userId });
     if (error || !confirmado) throw new Error("O processamento ou o achado mudou durante a revisão. Reabra antes de decidir; nenhuma correção anterior foi substituída.");

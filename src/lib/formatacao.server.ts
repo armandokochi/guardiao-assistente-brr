@@ -24,8 +24,10 @@ export async function lerFrentesModelo(path: string, estrutura: import("./layout
   const { data, error } = await supabaseAdmin.storage.from(BUCKET).download(path);
   if (error || !data || data.size > 25_000_000) throw new Error("Não foi possível verificar as frentes do modelo.");
   const XLSX = await import("xlsx");
-  const { frentesLayout } = await import("./layout-aneel");
-  return frentesLayout(XLSX.read(await data.arrayBuffer(), { type: "array" }), estrutura);
+  const { frentesLayout, lerEstrutura } = await import("./layout-aneel");
+  const wb = XLSX.read(await data.arrayBuffer(), { type: "array", cellStyles: true });
+  const atual = lerEstrutura(wb.SheetNames.map((aba) => ({ aba, linhas: XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[aba]!, { header: 1, defval: null, range: 0 }).slice(0, 12) })));
+  return frentesLayout(wb, atual.filter((a) => estrutura.some((s) => s.aba === a.aba)));
 }
 
 /** Extrai o primeiro objeto JSON de um texto da IA. */

@@ -73,7 +73,7 @@ export const listarFrentesLayout = createServerFn({ method: "POST" })
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path").eq("id", data.id).single();
     if (!l?.arquivo_path) throw new Error("Modelo original indisponível.");
     const frentes = await lerFrentesModelo(l.arquivo_path, estruturaSchema.parse(l.estrutura));
-    return Object.fromEntries(Object.entries(frentes).map(([aba, fs]) => [aba, fs.map((f) => f.nome)]));
+    return Object.fromEntries(Object.entries(frentes).map(([aba, fs]) => [aba, fs.map((f) => ({ nome: f.nome, colunas: f.colunas }))]));
   });
 
 export const salvarLayout = createServerFn({ method: "POST" })
@@ -210,42 +210,54 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     const { medirCobertura } = await import("./entregas");
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path,quadros_fixos").eq("id", data.layoutId ?? "").maybeSingle();
     const estrutura = estruturaSchema.parse(l?.estrutura ?? []);
-    const destino = estrutura.find((a) => a.aba === data.aba);
+    let destino = estrutura.find((a) => a.aba === data.aba);
     if (!destino || !l?.arquivo_path) throw new Error("O arquivo de layout original não está disponível.");
     const regioes = (await lerFrentesModelo(l.arquivo_path, estrutura))[data.aba] ?? [];
     const nomesFrentes = regioes.length ? regioes.map((f) => f.nome) : ["Principal"];
     const frente = nomesFrentes[data.frente];
     if (!frente) throw new Error("A frente não pertence ao modelo.");
+    if (regioes[data.frente]) destino = { ...destino, colunas: regioes[data.frente]!.colunas };
     const fixa = l.quadros_fixos.includes(data.aba);
-    const chaves = fixa && regioes[0] ? [regioes[0].chave, "__frente"] : data.chaves.length ? [...data.chaves, "__frente"] : [];
+    const chaves = fixa && regioes[0] ? ["__chave_fixa", "__frente"] : data.chaves.length ? [...data.chaves, "__frente"] : [];
     if (data.chaves.some((c) => !destino.colunas.some((col) => col.codigo === c))) throw new Error("Chave de complementação não pertence à aba Aneel.");
     let linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(JSON.parse(data.dados));
     linhas = linhas.map((linha) => ({ ...linha, __frente: frente }));
     if (fixa && regioes[0]) {
-      const base: Record<string, string | number | boolean | null>[] = regioes.flatMap((f) => f.linhasFixas.map((linha) => ({ ...linha, __frente: f.nome })));
-      const chave = regioes[0].chave;
+      const base: Record<string, string | number | boolean | null>[] = regioes.flatMap((f) => f.linhasFixas.map((linha) => ({ ...linha, __frente: f.nome, __chave_fixa: String(linha[f.chave]) })));
+      const chave = regioes[data.frente]!.chave;
       const novas = linhas.map((linha) => {
-        const padrao = base.find((b) => b["__frente"] === frente && String(b[chave]) === String(linha[chave]));
+        const padrao = base.find((b) => b["__frente"] === frente && b["__chave_fixa"] === String(linha[chave]));
         if (!padrao) throw new Error("A conta/atividade precisa corresponder a uma linha fixa da frente selecionada.");
         return { ...linha, ...padrao };
       });
       linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(base, novas, chaves));
     }
     let anteriorId: string | null = null;
+    let chavesPorFrente: Record<string, string[]> = { [frente]: data.chaves };
     let mapa = data.mapa;
     let arquivos = data.arquivos;
     const { data: entrega } = data.entregaId ? await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,abas,escolhas").eq("id", data.entregaId).single() : { data: null };
     if (data.entregaId && (!entrega || entrega.layout_id !== data.layoutId || entrega.distribuidora !== data.distribuidora || !entrega.abas.includes(data.aba))) throw new Error("A entrega precisa usar a mesma distribuidora, aba e versão de layout.");
     if (entrega) {
       const escolhas = (entrega.escolhas ?? {}) as Record<string, string>;
-      let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_complementacao,arquivos,mapeamento").eq("entrega_id", entrega.id).eq("aba", data.aba);
+      let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_complementacao,chaves_por_frente,arquivos,mapeamento").eq("entrega_id", entrega.id).eq("aba", data.aba);
       if (escolhas[data.aba]) consulta = consulta.eq("id", escolhas[data.aba]!);
       const { data: anterior, error: erroAnterior } = await consulta.order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (erroAnterior) throw new Error("Não foi possível recuperar o preenchimento anterior.");
       if (anterior?.dados_path) {
-        if (anterior.chaves_complementacao.length && JSON.stringify(anterior.chaves_complementacao) !== JSON.stringify(data.chaves)) throw new Error("Use as mesmas chaves de complementação do preenchimento aprovado anterior.");
-        const anteriores = (JSON.parse(await ler(anterior.dados_path)) as Record<string, string | number | boolean | null>[]).map((linha) => ({ ...linha, __frente: linha["__frente"] ?? nomesFrentes[0]! }));
-        linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(anteriores, linhas, chaves));
+        const config = z.record(z.array(z.string())).safeParse(anterior.chaves_por_frente);
+        const anteriores: Record<string, string | number | boolean | null>[] = (JSON.parse(await ler(anterior.dados_path)) as Record<string, string | number | boolean | null>[]).map((linha) => ({ ...linha, __frente: linha["__frente"] ?? nomesFrentes[0]! }));
+        const anterioresDaFrente = anteriores.filter((linha) => linha["__frente"] === frente);
+        const chaveAnterior = config.success ? config.data[frente] : undefined;
+        if (chaveAnterior?.length && JSON.stringify(chaveAnterior) !== JSON.stringify(data.chaves)) throw new Error("Use as mesmas chaves de complementação desta frente no preenchimento aprovado anterior.");
+        chavesPorFrente = { ...(config.success ? config.data : {}), [frente]: data.chaves };
+        if (fixa) {
+          const chaveFixa = (linha: Record<string, string | number | boolean | null>) => { const f = regioes.find((r) => r.nome === linha["__frente"]); return { ...linha, __chave_fixa: linha["__chave_fixa"] ?? String(linha[f?.chave ?? ""] ?? "") }; };
+          linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(anteriores.map(chaveFixa), linhas, chaves));
+        } else {
+          const mesma = complementarLinhas(anterioresDaFrente, linhas, chaves);
+          linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse([...anteriores.filter((linha) => linha["__frente"] !== frente), ...mesma]);
+        }
         anteriorId = anterior.id;
         arquivos = [...new Set([...anterior.arquivos, ...data.arquivos])];
         const mapaAnterior = z.array(itemMapaSchema).safeParse(anterior.mapeamento);
@@ -260,7 +272,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
       id, layout_id: data.layoutId, aba: data.aba, distribuidora: data.distribuidora, nome: data.nome, arquivos,
       juncao: data.juncao, mapeamento: mapa, linhas: linhas.length, dados_path: path, entrega_id: data.entregaId ?? null, criado_por: user.displayName ?? user.userId, processamento_anterior_id: anteriorId,
-      cobertura: medirCobertura(destino, linhas, nomesFrentes), chaves_complementacao: data.chaves,
+      cobertura: medirCobertura(destino, linhas, nomesFrentes, Object.fromEntries(regioes.map((f) => [f.nome, f.colunas]))), chaves_complementacao: data.chaves, chaves_por_frente: chavesPorFrente,
     });
     if (error) throw new Error("Falha ao salvar o processamento.");
     if (entrega) {

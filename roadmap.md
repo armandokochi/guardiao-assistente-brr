@@ -1,9 +1,10 @@
 # Correção do preenchimento Aneel
 - [x] Apenas 5A preserva linhas fixas inicialmente; seleção ajustável por layout na Formatação, sem alterar o arquivo original.
-- [ ] Preencher uma cópia do arquivo de layout original e preservar abas, cabeçalhos e estilos.
-- [ ] Centralizar Planilhas carregadas no DE × PARA e complementar entrega por chaves sem perda de dados aprovados.
-- [ ] Medir preenchimento por abas, colunas e linhas; justificar/revogar não aplicabilidade e proteger exportação final.
-- [ ] Executar testes de regras e conferir na tela a cópia Excel com o layout real e respostas controladas.
+- [x] Cópia do arquivo original com 27 abas, cabeçalhos, estilos e fórmulas preservados; exemplos antigos removidos. 5A mantém contas fixas e permite escolher suas seis frentes.
+- [x] Planilhas carregadas centralizadas no DE × PARA, com origem/busca/cálculo/pendência; complementação por chaves por frente, conflitos recusados e snapshots anteriores preservados.
+- [x] Cobertura por abas/frentes, colunas e linhas; justificativas aprovadas/revogáveis e controle de final no servidor. Correções da Análise usam arquivos imutáveis e confirmação atômica de decisão/cobertura.
+- [x] 171 testes passaram. Navegador com respostas controladas conferiu somatório 12/4, seis frentes 5A, Movimentação 7 e Saldo Inicial 8, contas/fórmulas/cabeçalhos preservados, pendências/dispensa e download final.
+- [ ] Conferir qualidade das propostas e entrega completa com extrações reais em sessão Lovable — sem identidade Lovable disponível no teste; nenhum dado fictício foi gravado no Cloud.
 
 # Ajustes da Formatação
 - [x] DE × PARA: seleção prévia, propostas sequenciais por aba com documentos e histórico compatível; cálculos/somatórios estruturados, pendências e campos revisados preservados. 138 testes passaram; tela com respostas controladas conferiu junção, soma 12/4, nova extração, falha sem repetição e download. Qualidade das propostas com arquivos/documentos reais em sessão Lovable ainda não exercitada.

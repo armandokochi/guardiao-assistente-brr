@@ -34,6 +34,12 @@ describe("preenchimento e conclusão da entrega", () => {
   });
 });
 describe("frentes dentro da aba", () => {
+  it("conta as colunas e linhas próprias de cada frente, sem exigir campos de outro bloco", () => {
+    const saldo = [{ codigo: "CONTA", nome: "Conta" }, { codigo: "SALDO", nome: "Saldo" }, { codigo: "DATA", nome: "Data" }];
+    const c = medirCobertura(aba, [{ ID: 1, VALOR: 7, __frente: "Movimentação" }, { CONTA: 10, SALDO: 8, DATA: "2026-12-01", __frente: "Saldo" }], ["Movimentação", "Saldo"], { Movimentação: aba.colunas, Saldo: saldo });
+    const r = progressoEntrega(["AIS"], [{ ...proc, cobertura: c }], {}, []);
+    expect(c).toMatchObject({ total: 5, preenchidas: 5, colunas: 5 }); expect(r.completa).toBe(true); expect(r.itens[0]).toMatchObject({ colunasCompletas: 5, linhasCompletas: 2, frentesConcluidas: 2 });
+  });
   it("uma frente preenchida não conclui a aba quando outra continua sem dados", () => {
     const c = medirCobertura(aba, [{ ID: 1, VALOR: 2, __frente: "Movimentação" }], ["Movimentação", "Amortização"]);
     const r = progressoEntrega(["AIS"], [{ ...proc, cobertura: c }], {}, []); expect(r.completa).toBe(false); expect(r.percentual).toBe(50); expect(r.itens[0]?.frentesFaltando).toEqual(["Amortização"]);

@@ -1,0 +1,1 @@
+ALTER TABLE public.processamentos_aneel ADD COLUMN chaves_por_frente jsonb NOT NULL DEFAULT '{}';

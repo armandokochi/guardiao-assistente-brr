@@ -4,21 +4,30 @@ import type { AbaLayout } from "./layout-aneel";
 export type SituacaoAba = "Falta fazer" | "Consolidada" | "Analisada" | "Concluída";
 export type ProcEntrega = { id: string; aba: string; created_at: string; achados: number; pendentes: number };
 
-export type Cobertura = { linhas: number; colunas: number; total: number; preenchidas: number; porColuna: Record<string, number>; linhasCompletas: number; padroesVazios: Record<string, number>; frentesEsperadas?: string[]; frentesPresentes?: string[] };
+export type Cobertura = { linhas: number; colunas: number; total: number; preenchidas: number; porColuna: Record<string, number>; linhasCompletas: number; padroesVazios: Record<string, number>; frentesEsperadas?: string[]; frentesPresentes?: string[]; colunasPorFrente?: Record<string, AbaLayout["colunas"]>; linhasPorColuna?: Record<string, number> };
 export type Justificativa = { aba: string; coluna: string; justificativa: string; aprovado_por: string; aprovado_em: string };
-export function medirCobertura(layout: AbaLayout, linhas: Record<string, unknown>[], frentesEsperadas: string[] = ["Principal"]): Cobertura {
-  const porColuna: Record<string, number> = Object.fromEntries(layout.colunas.map((c) => [c.codigo, 0]));
+export function medirCobertura(layout: AbaLayout, linhas: Record<string, unknown>[], frentesEsperadas: string[] = ["Principal"], colunasPorFrente: Record<string, AbaLayout["colunas"]> = {}): Cobertura {
+    const porColuna: Record<string, number> = frentesEsperadas.length > 1 ? {} : Object.fromEntries(layout.colunas.map((c) => [c.codigo, 0]));
   let preenchidas = 0;
+  let total = 0;
+  const linhasPorColuna: Record<string, number> = {};
   const padroesVazios: Record<string, number> = {};
   for (const l of linhas) {
-    const vazias = layout.colunas.filter((c) => {
+    const frente = typeof l["__frente"] === "string" ? l["__frente"] : frentesEsperadas[0] ?? "Principal";
+    const cs = colunasPorFrente[frente] ?? layout.colunas;
+    total += cs.length;
+    const prefixo = frentesEsperadas.length > 1 ? `${frente}\u001f` : "";
+    const vazias = cs.filter((c) => {
+    const codigo = `${prefixo}${c.codigo}`;
+    linhasPorColuna[codigo] = (linhasPorColuna[codigo] ?? 0) + 1;
     const v = l[c.codigo];
-    if (v != null && String(v).trim() !== "") { preenchidas++; porColuna[c.codigo] = (porColuna[c.codigo] ?? 0) + 1; return false; }
+    if (v != null && String(v).trim() !== "") { preenchidas++; porColuna[codigo] = (porColuna[codigo] ?? 0) + 1; return false; }
     return true;
-    }).map((c) => c.codigo);
+    }).map((c) => `${prefixo}${c.codigo}`);
     const k = JSON.stringify(vazias); padroesVazios[k] = (padroesVazios[k] ?? 0) + 1;
   }
-  return { linhas: linhas.length, colunas: layout.colunas.length, total: linhas.length * layout.colunas.length, preenchidas, porColuna, linhasCompletas: padroesVazios["[]"] ?? 0, padroesVazios, frentesEsperadas, frentesPresentes: [...new Set(linhas.map((l) => typeof l["__frente"] === "string" ? l["__frente"] : frentesEsperadas[0] ?? "Principal"))] };
+  const colunas = frentesEsperadas.length > 1 ? frentesEsperadas.reduce((n, f) => n + (colunasPorFrente[f] ?? layout.colunas).length, 0) : (colunasPorFrente[frentesEsperadas[0] ?? "Principal"] ?? layout.colunas).length;
+  return { linhas: linhas.length, colunas, total, preenchidas, porColuna, linhasCompletas: padroesVazios["[]"] ?? 0, padroesVazios, frentesEsperadas, frentesPresentes: [...new Set(linhas.map((l) => typeof l["__frente"] === "string" ? l["__frente"] : frentesEsperadas[0] ?? "Principal"))], colunasPorFrente, linhasPorColuna };
 }
 
 /** Unknown rows never produce a fabricated percentage; waivers resolve blanks but do not fill them. */
@@ -30,14 +39,16 @@ export function progressoEntrega(abas: string[], procs: (ProcEntrega & { cobertu
     const js = justificativas.filter((j) => j.aba === aba);
     const dispensada = js.some((j) => !j.coluna);
     const colunas = new Set(js.map((j) => j.coluna));
+    const dispensarColuna = (c: string) => dispensada || colunas.has(c.split("\u001f").at(-1) ?? c);
     const padroes = Object.entries(c?.padroesVazios ?? {}).map(([k, n]) => ({ colunas: JSON.parse(k) as string[], n }));
-    const dispensadas = padroes.reduce((n, p) => n + p.n * p.colunas.filter((col) => dispensada || colunas.has(col)).length, 0);
+    const dispensadas = padroes.reduce((n, p) => n + p.n * p.colunas.filter(dispensarColuna).length, 0);
     const pendentes = c ? c.total - c.preenchidas - dispensadas : null;
     const frentesFaltando = (c?.frentesEsperadas ?? ["Principal"]).filter((f) => !(c?.frentesPresentes ?? (c?.linhas ? ["Principal"] : [])).includes(f));
+    const frentesConcluidas = (c?.frentesEsperadas ?? ["Principal"]).filter((f) => !frentesFaltando.includes(f) && padroes.filter((p) => (c?.frentesEsperadas?.length ?? 1) <= 1 || p.colunas.some((col) => col.startsWith(`${f}\u001f`))).every((p) => p.colunas.every(dispensarColuna))).length;
     const completa = dispensada || !!(c && c.total > 0 && pendentes === 0 && !frentesFaltando.length);
-    return { aba, proc, cobertura: c ?? null, dispensadas, pendentes, completa, dispensada, frentesFaltando,
-      colunasCompletas: c && c.linhas > 0 ? Object.entries(c.porColuna).filter(([col, n]) => n === c.linhas || dispensada || colunas.has(col)).length : 0,
-      linhasCompletas: padroes.filter((p) => p.colunas.every((col) => dispensada || colunas.has(col))).reduce((n, p) => n + p.n, 0),
+    return { aba, proc, cobertura: c ?? null, dispensadas, pendentes, completa, dispensada, frentesFaltando, frentesConcluidas,
+      colunasCompletas: c && c.linhas > 0 ? Object.entries(c.linhasPorColuna ?? c.porColuna).filter(([col, n]) => (c.porColuna[col] ?? 0) === (c.linhasPorColuna ? n : c.linhas) || dispensarColuna(col)).length : 0,
+      linhasCompletas: padroes.filter((p) => p.colunas.every(dispensarColuna)).reduce((n, p) => n + p.n, 0),
       percentual: dispensada ? 100 : c && c.total > 0 ? Math.floor((c.preenchidas + dispensadas) / c.total * (1 - frentesFaltando.length / (c.frentesEsperadas?.length || 1)) * 10000) / 100 : null };
   });
   const feitas = itens.filter((i) => i.completa).length;

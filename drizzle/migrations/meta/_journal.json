@@ -64,6 +64,13 @@
       "when": 1797023713123,
       "tag": "0008_quadros_fixos_layout_aneel",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797024939873,
+      "tag": "0009_chaves_por_frente_aneel",
+      "breakpoints": true
     }
   ]
 }

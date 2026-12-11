@@ -185,7 +185,7 @@ function Entregas() {
                     <TableRow key={i.aba}>
                       <TableCell className="font-medium">{nomeAba(i.aba)}</TableCell>
                       <TableCell><Badge variant={i.completa ? "default" : "secondary"}>{i.dispensada ? "Não aplicável aprovado" : i.completa ? "Completa" : i.proc ? "Parcial" : "Falta fazer"}</Badge><p className="mt-1 text-xs">{i.percentual === null ? "Sem quantidade de linhas definida" : `${i.percentual}% de cobertura`}</p>{i.cobertura && <p className="mt-1 text-xs text-muted-foreground">{i.cobertura.preenchidas} preenchidas · {i.dispensadas} dispensadas · {i.pendentes} pendentes</p>}{i.frentesFaltando.length > 0 && i.proc && <p className="mt-1 text-xs text-destructive">Frentes ainda sem dados: {i.frentesFaltando.join("; ")}</p>}</TableCell>
-                      <TableCell className="text-xs">{i.cobertura ? <>{i.colunasCompletas} de {i.cobertura.colunas} colunas<br />{i.linhasCompletas} de {i.cobertura.linhas} linhas</> : "Ainda sem registros"}</TableCell>
+                      <TableCell className="text-xs">{i.cobertura ? <>{i.frentesConcluidas} de {i.cobertura.frentesEsperadas?.length ?? 1} frentes<br />{i.colunasCompletas} de {i.cobertura.colunas} colunas<br />{i.linhasCompletas} de {i.cobertura.linhas} linhas</> : "Ainda sem registros"}</TableCell>
                       <TableCell>
                         {opcoes.length > 1 ? (
                           <select aria-label={`Processamento de ${i.aba}`} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={i.proc?.id} onChange={(e) => trocar.mutate({ aba: i.aba, processamento: e.target.value })}>

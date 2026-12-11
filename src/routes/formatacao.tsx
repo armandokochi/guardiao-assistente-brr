@@ -68,7 +68,10 @@ function Formatacao() {
   const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
   const abas = layout?.estrutura.filter((a) => a.colunas.length) ?? [];
   const [abaNome, setAbaNome] = useState("");
-  const destino = abas.find((a) => a.aba === abaNome);
+  const destinoBase = abas.find((a) => a.aba === abaNome);
+  const frenteAtual = frentes.data?.[abaNome]?.[frentePorAba[abaNome] ?? 0];
+  const destino = destinoBase && frenteAtual ? { ...destinoBase, colunas: frenteAtual.colunas } : destinoBase;
+  const estruturaModelo = layout?.estrutura.map((a) => ({ ...a, colunas: frentes.data?.[a.aba]?.[0]?.colunas ?? a.colunas })) ?? [];
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
 
   const [distribuidoras] = useDistribuidoras();
@@ -101,7 +104,8 @@ function Formatacao() {
     setEstadosFrentes(guardados); setFrentePorAba({ ...frentePorAba, [abaNome]: indice });
     const e = guardados[`${abaNome}/${indice}`];
     setJuncao(e ? ajustarJuncao(e.juncao, fontes) : { base: fontes[0]?.id ?? "", ligacoes: [] });
-    setMapa(destino ? validarMapa(e?.mapa ?? [], fontes, destino) : []); setSaida(e?.saida ?? null); setObservacoes(e?.observacoes ?? "Frente diferente: use Sugerir com IA para propor seu DE × PARA com os documentos."); setCopiaPronta(null);
+    const proxima = destinoBase ? { ...destinoBase, colunas: frentes.data?.[abaNome]?.[indice]?.colunas ?? destinoBase.colunas } : null;
+    setMapa(proxima ? validarMapa(e?.mapa ?? [], fontes, proxima) : []); setSaida(e?.saida ?? null); setObservacoes(e?.observacoes ?? "Frente diferente: use Sugerir com IA para propor seu DE × PARA com os documentos."); setCopiaPronta(null); setChavesPorAba({ ...chavesPorAba, [abaNome]: [] });
   }
   const sugestoes = useMemo(() => sugerirAbas(fontes, abas), [fontes, layout?.id]);
 
@@ -226,12 +230,13 @@ function Formatacao() {
     try {
       const resumo = resumirFontes(lista);
       for (const [indice, nome] of selecionadas.entries()) {
-        const d = abas.find((a) => a.aba === nome);
+        const baseDestino = abas.find((a) => a.aba === nome);
+        const infoFrente = frentes.data?.[nome]?.[frentePorAba[nome] ?? 0];
+        const d = baseDestino && infoFrente ? { ...baseDestino, colunas: infoFrente.colunas } : baseDestino;
         if (!d) continue;
         setProgressoIA(`Propondo DE × PARA: ${indice + 1} de ${selecionadas.length} · ${nomeAba(nome)}`);
         try {
-          const frenteNome = frentes.data?.[nome]?.[frentePorAba[nome] ?? 0];
-          const r = await sugerir({ data: { destino: frenteNome && frenteNome !== "Principal" ? { ...d, titulo: `${d.titulo} — ${frenteNome}` } : d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist } });
+          const r = await sugerir({ data: { destino: infoFrente && infoFrente.nome !== "Principal" ? { ...d, titulo: `${d.titulo} — ${infoFrente.nome}` } : d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist } });
           if (!montado.current) return;
           const anterior = guardados[nome];
           const revisados = validarMapa(anterior?.mapa ?? [], lista, d).filter((m) => m.revisado);
@@ -303,7 +308,7 @@ function Formatacao() {
         const resultado = await recuperar({ data: { id: salvo.id } });
         dados[destino.aba] = resultado.linhas;
       }
-      const bytes = preencherLayout(modelo, preparado?.layout ?? layout!.estrutura, dados, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"]);
+      const bytes = preencherLayout(modelo, preparado?.layout ?? estruturaModelo, dados, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"]);
       const baixar = () => baixarBytesLayout(bytes, `${nome.replace(/[^\w-]+/g, "_")}_ANEEL.xlsx`);
       setCopiaPronta(() => baixar);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
@@ -362,7 +367,7 @@ function Formatacao() {
         </label>
         <div className="w-full min-w-0 space-y-1.5 sm:w-72">
           <label htmlFor="extracoes-formatacao" className="block text-xs font-medium text-muted-foreground">Extrações (várias)</label>
-          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={!selecionadas.length || documentosDisponiveis.isPending || lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
+          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={!selecionadas.length || documentosDisponiveis.isPending || frentes.isPending || frentes.isError || lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
           <p id="orientacao-txt" className="text-xs text-muted-foreground">{!selecionadas.length && "Selecione ao menos uma aba Aneel antes de enviar arquivos. "}Ao concluir a leitura, a IA propõe o DE × PARA (consome créditos). TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
         </div>
         </div>
@@ -375,6 +380,7 @@ function Formatacao() {
         </div>
       </section>
       {progressoIA && <p role="status" className="mt-3 text-sm text-primary">{ocupado === "ia" && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}{progressoIA}</p>}
+      {frentes.isError && <p className="mt-3 text-sm text-destructive">Não foi possível conferir as frentes do modelo original. Reabra a Formatação em uma sessão autenticada antes de enviar extrações.</p>}
       {layout && <details className="mt-4 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Linhas fixas do modelo · configuração</summary><p className="my-3 text-xs text-muted-foreground">Inicialmente apenas 5A preserva contas e atividades. Quadros desmarcados têm seus registros de exemplo removidos da cópia, sem alterar cabeçalhos, fórmulas ou o original. A mudança vale para as próximas cópias deste layout.</p><div className="flex flex-wrap gap-4">{layout.estrutura.map((a) => <label key={a.aba} className="flex items-center gap-2 text-xs"><input type="checkbox" aria-label={`Preservar linhas fixas de ${a.aba}`} checked={(layout.quadros_fixos ?? ["5A"]).includes(a.aba)} disabled={fixos.isPending || !!ocupado} onChange={(e) => { const atuais = layout.quadros_fixos ?? ["5A"]; fixos.mutate(e.target.checked ? [...atuais, a.aba] : atuais.filter((q) => q !== a.aba)); }} />{nomeAba(a.aba)}</label>)}</div></details>}
 
       {arquivosLeitura.length > 0 && (
@@ -409,7 +415,7 @@ function Formatacao() {
         <Card className="mt-6 overflow-x-auto p-4">
           <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm font-medium"><span>Planilhas carregadas ({fontes.length} abas) · DE × PARA</span><span className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
           <p className="mt-3 text-xs text-muted-foreground">Destino: {nomeAba(destino.aba)} · modelo {layout?.nome}. A revisão abaixo determina como cada campo da cópia do layout será preenchido. Campos pendentes permanecem vazios.</p>
-          {(frentes.data?.[destino.aba]?.length ?? 0) > 1 && <label className="my-3 block space-y-2 text-xs"><span>Frente de destino dentro da aba</span><select aria-label="Frente de destino" className={sel} disabled={lendo || !!ocupado} value={frentePorAba[destino.aba] ?? 0} onChange={(e) => abrirFrente(Number(e.target.value))}>{frentes.data?.[destino.aba]?.map((f, i) => <option key={f} value={i}>{f}</option>)}</select><p className="text-muted-foreground">Cada frente tem seu DE × PARA. Aprovar complementa a mesma aba, preservando as outras frentes; contas fixas são localizadas por chave, não pela posição do arquivo.</p></label>}
+          {(frentes.data?.[destino.aba]?.length ?? 0) > 1 && <label className="my-3 block space-y-2 text-xs"><span>Frente de destino dentro da aba</span><select aria-label="Frente de destino" className={sel} disabled={lendo || !!ocupado} value={frentePorAba[destino.aba] ?? 0} onChange={(e) => abrirFrente(Number(e.target.value))}>{frentes.data?.[destino.aba]?.map((f, i) => <option key={f.nome} value={i}>{f.nome}</option>)}</select><p className="text-muted-foreground">Cada frente tem seu DE × PARA. Aprovar complementa a mesma aba, preservando as outras frentes; contas fixas são localizadas por chave, não pela posição do arquivo.</p></label>}
           <div className="my-3 flex flex-wrap gap-2">{fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}</div>
           <div className="flex justify-end"><Button size="sm" variant="ghost" disabled={lendo || !!ocupado} onClick={() => { setFontes([]); setArquivosLeitura([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button></div>
           <p className="p-3 text-sm font-medium">DE × PARA · {preenchidas} de {destino.colunas.length} com proposta · {destino.colunas.length - preenchidas} pendentes</p>

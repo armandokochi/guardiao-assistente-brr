@@ -11,7 +11,19 @@ export const estruturaSchema = z.array(abaLayoutSchema).max(200);
 export type ColunaLayout = z.infer<typeof colunaLayoutSchema>;
 export type AbaLayout = z.infer<typeof abaLayoutSchema>;
 
-export type FrenteLayout = { nome: string; cabecalho: number; inicio: number; fim: number; chave: string; colunasFixas: string[]; linhasFixas: Record<string, string | number>[] };
+export type FrenteLayout = { nome: string; cabecalho: number; inicio: number; fim: number; chave: string; colunas: ColunaLayout[]; indices: number[]; colunasFixas: string[]; linhasFixas: Record<string, string | number>[] };
+/** Resolve only fixed dimension formulas made of a cell reference and optional integer offset. */
+export function valorFixoModelo(ws: XLSX.WorkSheet, ref: string, profundidade = 0): string | number | null {
+  if (profundidade > 16) return null;
+  const c = ws[ref]; if (!c) return null;
+  if (c.f) {
+    const m = /^([A-Z]+\d+)(?:\s*([+-])\s*(\d+))?$/.exec(c.f);
+    if (!m?.[1]) return null;
+    const v = valorFixoModelo(ws, m[1], profundidade + 1);
+    return m[2] ? v != null && Number.isFinite(Number(v)) ? Number(v) + (m[2] === "+" ? 1 : -1) * Number(m[3]) : null : v;
+  }
+  return typeof c.v === "number" || typeof c.v === "string" ? c.v : null;
+}
 /** Locate repeated table headers as independent fronts; template dimensions are not invented records. */
 export function frentesLayout(wb: XLSX.WorkBook, estrutura: AbaLayout[]): Record<string, FrenteLayout[]> {
   const out: Record<string, FrenteLayout[]> = {};
@@ -20,25 +32,37 @@ export function frentesLayout(wb: XLSX.WorkBook, estrutura: AbaLayout[]): Record
     const linhas = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: null, range: 0 }).slice(0, 200);
     const norm = (v: unknown) => texto(v).replace(/\s+/g, "").toUpperCase();
     const headers: number[] = [];
-    linhas.forEach((r, i) => { if (a.colunas.every((c) => r.some((v) => norm(v) === norm(c.nome))) && i > (headers.at(-1) ?? -2) + 1) headers.push(i); });
-    const key = a.colunas.find((c) => /conta|atividade/i.test(c.nome)) ?? a.colunas[0]!;
-    const fixas = a.colunas.filter((c) => /conta|atividade|identificador.*linha/i.test(c.nome) || c.codigo === key.codigo);
+    const assinatura = a.colunas.filter((c) => /identificador.*linha|conta.*cont[aá]bil/i.test(c.nome));
+    const fill = (ref: string) => (ws[ref]?.s as { fgColor?: { rgb?: string } } | undefined)?.fgColor?.rgb;
+    const primeiro = linhas.findIndex((r) => a.colunas.every((c) => r.some((v) => norm(v) === norm(c.nome))));
+    const cor = primeiro >= 0 ? fill(XLSX.utils.encode_cell({ r: primeiro, c: (linhas[primeiro] ?? []).findIndex((v) => texto(v)) })) : undefined;
+    linhas.forEach((r, i) => {
+      const valores = r.map((v, c) => ({ v, c })).filter(({ v }) => texto(v));
+      const textos = valores.filter(({ v }) => typeof v === "string" && !TIPOS_DADO.test(texto(v)) && !/^\d+$/.test(texto(v)));
+      const colorido = cor && textos.length >= 2 && valores.filter(({ c }) => fill(XLSX.utils.encode_cell({ r: i, c })) === cor).length >= valores.length * 0.7;
+      if ((a.colunas.every((c) => r.some((v) => norm(v) === norm(c.nome))) || assinatura.length >= 2 && assinatura.every((c) => r.some((v) => norm(v) === norm(c.nome))) || colorido) && i > (headers.at(-1) ?? -2) + 1) headers.push(i);
+    });
     out[a.aba] = headers.map((h, n) => {
       const row = linhas[h] ?? [];
-      const indices = a.colunas.map((c) => row.findIndex((v) => norm(v) === norm(c.nome)));
+      const local = lerEstrutura([{ aba: a.aba, linhas: [[a.titulo], [], row, linhas[h + 1] ?? [], linhas[h + 2] ?? []] }])[0]!;
+      const colunas = local.colunas;
+      const key = colunas.find((c) => /conta|atividade/i.test(c.nome)) ?? colunas[0]!;
+      const fixas = colunas.filter((c) => /conta|atividade|identificador.*linha/i.test(c.nome) || c.codigo === key.codigo);
+      let cursor = -1;
+      const indices = colunas.map((c) => { const i = row.findIndex((v, j) => j > cursor && norm(v) === norm(c.nome)); cursor = i; return i; });
       const proxima = (linhas[h + 1] ?? []).filter((v) => texto(v));
       let inicio = h + 1;
       if (proxima.length && proxima.every((v) => TIPOS_DADO.test(texto(v)))) inicio += 2;
-      else if (a.colunas.filter((c, j) => norm(linhas[h + 1]?.[indices[j] ?? -1]) === norm(c.codigo)).length >= a.colunas.length * 0.7) inicio++;
+      else if (colunas.filter((c, j) => norm(linhas[h + 1]?.[indices[j] ?? -1]) === norm(c.codigo)).length >= colunas.length * 0.7) inicio++;
       const fim = headers[n + 1] ?? linhas.length;
-      const chaveIndice = indices[a.colunas.indexOf(key)] ?? -1;
-      const linhasFixas = linhas.slice(inicio, fim).flatMap((r) => {
-        const valor = r[chaveIndice];
+      const chaveIndice = indices[colunas.indexOf(key)] ?? -1;
+      const linhasFixas = linhas.slice(inicio, fim).flatMap((r, i) => {
+        const valor = valorFixoModelo(ws, XLSX.utils.encode_cell({ r: inicio + i, c: chaveIndice }));
         if (valor == null || !texto(valor) || a.aba === "5A" && !/^\d+$/.test(texto(valor))) return [];
-        return [Object.fromEntries(fixas.map((c) => { const i = indices[a.colunas.indexOf(c)] ?? -1; const v = r[i]; return [c.codigo, typeof v === "number" ? v : texto(v)]; }))];
+        return [Object.fromEntries(fixas.map((c) => { const col = indices[colunas.indexOf(c)] ?? -1; const v = valorFixoModelo(ws, XLSX.utils.encode_cell({ r: inicio + i, c: col })); return [c.codigo, typeof v === "number" ? v : texto(v)]; }))];
       });
       const titulo = linhas.slice(Math.max(0, h - 3), h).reverse().find((r) => r.filter((v) => texto(v)).length === 1)?.find((v) => texto(v));
-      return { nome: headers.length > 1 ? `Frente ${n + 1} · ${texto(titulo) || a.aba}` : "Principal", cabecalho: h, inicio, fim, chave: key.codigo, colunasFixas: fixas.map((c) => c.codigo), linhasFixas };
+      return { nome: headers.length > 1 ? `Frente ${n + 1} · ${texto(titulo) || a.aba}` : "Principal", cabecalho: h, inicio, fim, chave: key.codigo, colunas, indices, colunasFixas: fixas.map((c) => c.codigo), linhasFixas };
     });
   }
   return out;

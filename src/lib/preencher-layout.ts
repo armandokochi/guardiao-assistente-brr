@@ -1,7 +1,7 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import * as XLSX from "xlsx";
 import type { AbaLayout } from "./layout-aneel";
-import { lerEstrutura, frentesLayout } from "./layout-aneel";
+import { lerEstrutura, frentesLayout, valorFixoModelo } from "./layout-aneel";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const norm = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, "").toUpperCase();
@@ -17,7 +17,7 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
   const zip = unzipSync(modelo);
   const workbook = zip["xl/workbook.xml"], rels = zip["xl/_rels/workbook.xml.rels"];
   if (!workbook || !rels) throw new Error("O layout deve ser um arquivo XLSX válido.");
-  const wb = XLSX.read(modelo, { type: "array" });
+  const wb = XLSX.read(modelo, { type: "array", cellStyles: true });
   const styles = zip["xl/styles.xml"] ? xml(zip["xl/styles.xml"]!) : null;
   const fonts = styles ? elems(elems(styles, "fonts")[0]!, "font") : [];
   const xfs = styles ? elems(elems(styles, "cellXfs")[0]!, "xf") : [];
@@ -94,7 +94,7 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
     for (const [numero, row] of originais) if (numero >= inicio + 1 && !protegidas.has(numero)) {
       if (fixa && a.aba === "5A") {
         const id = ws[XLSX.utils.encode_cell({ r: numero - 1, c: cols[0] ?? 0 })]?.v;
-        const conta = ws[XLSX.utils.encode_cell({ r: numero - 1, c: chaveColuna })]?.v;
+        const conta = valorFixoModelo(ws, XLSX.utils.encode_cell({ r: numero - 1, c: chaveColuna }));
         if (!/^\d+$/.test(String(id ?? "")) || !/^\d+$/.test(String(conta ?? ""))) continue;
       }
       for (const cell of elems(row, "c")) {
@@ -114,8 +114,9 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
       const indice = porFrente.get(nomeFrente) ?? 0; porFrente.set(nomeFrente, indice + 1);
       let numero = (area?.inicio ?? inicio) + indice + 1;
       if (fixa) {
-        const chave = linha[campos.colunas[chaveIndice]?.codigo ?? ""];
-        const matches = originais.filter(([n]) => n >= (area?.inicio ?? inicio) + 1 && n < (area ? area.fim + 1 : fimPrimeiraArea) && !protegidas.has(n) && norm(ws[XLSX.utils.encode_cell({ r: n - 1, c: chaveColuna })]?.v) === norm(chave));
+        const chave = linha[area?.chave ?? campos.colunas[chaveIndice]?.codigo ?? ""];
+        const colChaveArea = area?.indices[area.colunas.findIndex((c) => c.codigo === area.chave)] ?? chaveColuna;
+        const matches = originais.filter(([n]) => n >= (area?.inicio ?? inicio) + 1 && n < (area ? area.fim + 1 : fimPrimeiraArea) && !protegidas.has(n) && norm(valorFixoModelo(ws, XLSX.utils.encode_cell({ r: n - 1, c: colChaveArea }))) === norm(chave));
         if (chave == null || norm(chave) === "" || matches.length !== 1) throw new Error(`A conta/atividade de ${a.aba} precisa corresponder a uma única linha fixa do modelo. Revise o DE × PARA.`);
         numero = matches[0]![0];
       }
@@ -127,10 +128,10 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
         const next = originais.find(([r]) => r > numero)?.[1];
         sheetData.insertBefore(row, next ?? null); rows.set(numero, row);
       }
-      a.colunas.forEach((c, j) => {
+      (area?.colunas ?? a.colunas).forEach((c, j) => {
         const valor = linha[c.codigo];
-        const col = cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
-        if (fixa && colunasFixas.has(col)) return;
+        const col = area?.indices[j] ?? cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
+        if (fixa && (area ? area.colunasFixas.includes(c.codigo) : colunasFixas.has(col))) return;
         const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
         let cell = elems(row!, "c").find((e) => e.getAttribute("r") === ref);
         if (cell && elems(cell, "f").length) {

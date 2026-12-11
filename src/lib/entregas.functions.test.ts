@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { usuario, from, chamadas } = vi.hoisted(() => ({ usuario: vi.fn(), from: vi.fn(), chamadas: [] as string[] }));
 vi.mock("./auth.server", () => ({ getSessionUser: usuario }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from } }));
-vi.mock("./formatacao.server", () => ({ link: async (p: string) => `https://example.org/${p}` }));
+vi.mock("./formatacao.server", () => ({ link: async (p: string) => `https://example.org/${p}`, lerFrentesModelo: async () => ({ AIS: [{ nome: "Principal", colunas: [{ nome: "ID", codigo: "ID" }, { nome: "Valor", codigo: "VALOR" }] }] }) }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   let validar: (d: unknown) => unknown = (d) => d;
   const builder = { inputValidator: (v: (d: unknown) => unknown) => { validar = v; return builder; }, handler: (h: (a: { data: unknown }) => Promise<unknown>) => async (a: { data: unknown }) => h({ data: validar(a.data) }) };
@@ -18,7 +18,7 @@ beforeEach(() => {
   usuario.mockResolvedValue({ userId: id, displayName: "Equipe" }); chamadas.length = 0; js = [];
   from.mockImplementation((t: string) => {
     chamadas.push(t);
-    const result = () => ({ data: t === "entregas_aneel" ? { layout_id: id, abas: ["AIS"], escolhas: {} } : t === "layouts_aneel" ? { estrutura: layout, arquivo_path: "modelo.xlsx" } : t === "processamentos_aneel" ? [{ id, aba: "AIS", created_at: "2026-12-01", dados_path: "dados.json", layout_id: id, cobertura: medirCobertura(layout[0]!, [{ ID: 1, VALOR: null }]) }] : js, error: null });
+    const result = () => ({ data: t === "entregas_aneel" ? { layout_id: id, abas: ["AIS"], escolhas: {} } : t === "layouts_aneel" ? { estrutura: layout, arquivo_path: "modelo.xlsx" } : t === "processamentos_aneel" ? [{ id, aba: "AIS", created_at: "2026-12-01", dados_path: "dados.json", layout_id: id, cobertura: medirCobertura(layout[0]!, [{ ID: 1, VALOR: null }], ["Principal"], { Principal: layout[0]!.colunas }) }] : js, error: null });
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "delete", "upsert"]) q[m] = vi.fn(() => q);
     q["single"] = q["maybeSingle"] = async () => result(); q["then"] = (resolve: (v: unknown) => unknown) => Promise.resolve(result()).then(resolve);
