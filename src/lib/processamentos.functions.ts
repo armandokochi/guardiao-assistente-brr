@@ -20,8 +20,9 @@ export const detalharProcessamento = createServerFn({ method: "POST" })
     const { data: ach } = await supabaseAdmin.from("analise_achados").select("*").eq("processamento_id", p.id).order("created_at", { ascending: false }).limit(20000);
     return {
       proc: { id: p.id, nome: p.nome, aba: p.aba, distribuidora: p.distribuidora, linhas: p.linhas, arquivos: p.arquivos, criado_por: p.criado_por, created_at: p.created_at },
-      juncao: p.juncao as unknown as Juncao,
-      mapa: p.mapeamento as unknown as ItemMapa[],
+      // Dados incompletos não podem derrubar a tela: normaliza junção e mapeamento.
+      juncao: { base: String((p.juncao as { base?: unknown } | null)?.base ?? ""), ligacoes: Array.isArray((p.juncao as { ligacoes?: unknown } | null)?.ligacoes) ? (p.juncao as unknown as Juncao).ligacoes : [] } as Juncao,
+      mapa: (Array.isArray(p.mapeamento) ? p.mapeamento : []) as unknown as ItemMapa[],
       layout,
       achados: JSON.parse(JSON.stringify(ach ?? [])) as Achado[],
     };

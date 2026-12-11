@@ -74,7 +74,7 @@ function Processamentos() {
           </Passo>
           <Passo n={2} titulo="Fontes e junção">
             <p className="text-sm">Arquivos: {d.proc.arquivos.join(", ") || "—"}</p>
-            <p className="text-sm">Base: <strong>{d.juncao.base}</strong></p>
+            <p className="text-sm">Base: <strong>{d.juncao.base || "sem junção registrada"}</strong></p>
             {d.juncao.ligacoes.length ? (
               <Table>
                 <TableHeader><TableRow><TableHead>Fonte ligada</TableHead><TableHead>Chave na base</TableHead><TableHead>Chave na fonte</TableHead></TableRow></TableHeader>
