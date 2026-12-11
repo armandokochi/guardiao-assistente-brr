@@ -1,4 +1,5 @@
 # Importação TXT na Formatação Aneel
+- [x] Identificar o nome do arquivo e o motivo em falhas de leitura; 17 testes passaram e a seleção múltipla foi conferida na tela com um TXT inválido.
 - [x] Aceitar TXT tabular na Formatação e na comparação de novas extrações, preservando os demais formatos.
 - [x] Executar testes de separadores, acentos, valores e arquivos inválidos; 13 testes passaram e a verificação do código ficou sem erros.
 

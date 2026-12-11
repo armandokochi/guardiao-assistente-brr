@@ -12,6 +12,16 @@ function arquivoTexto(texto: string, nome = "extracao.txt"): File {
 }
 
 describe("extrações TXT", () => {
+  it.each([new Error("Arquivo inacessível"), "Arquivo inacessível", undefined])("identifica o arquivo quando a leitura falha (%j)", async (erro) => {
+    const arquivo = { name: "extracao-com-falha.xlsx", arrayBuffer: async () => { throw erro; } } as unknown as File;
+    await expect(lerFontes(arquivo)).rejects.toThrow(`Não foi possível ler o arquivo "extracao-com-falha.xlsx": ${erro === undefined ? "Falha de leitura sem detalhes disponíveis." : "Arquivo inacessível"}`);
+  });
+  it("identifica o TXT inválido entre vários arquivos", async () => {
+    await expect(Promise.all([
+      lerFontes(arquivoTexto("ODI;Descrição\n100;Rede", "valido.txt")),
+      lerFontes(arquivoTexto("Texto livre", "invalido.txt")),
+    ])).rejects.toThrow('Não foi possível ler o arquivo "invalido.txt":');
+  });
   it.each(["\t", ";", ","])("lê cabeçalhos e dados separados por %j", async (sep) => {
     const fontes = await lerFontes(arquivoTexto(`ODI${sep}Descrição\r\n00100${sep}Rede elétrica\r\n00200${sep}Obra`));
     expect(fontes).toHaveLength(1);

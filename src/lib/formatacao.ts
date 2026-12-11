@@ -20,6 +20,15 @@ export type Juncao = z.infer<typeof juncaoSchema>;
 export const idFonte = (arquivo: string, aba: string) => `${arquivo} › ${aba}`;
 
 export async function lerFontes(file: File): Promise<Fonte[]> {
+  try {
+    return await lerConteudoFonte(file);
+  } catch (erro) {
+    const motivo = erro instanceof Error ? erro.message : typeof erro === "string" ? erro : "Falha de leitura sem detalhes disponíveis.";
+    throw new Error(`Não foi possível ler o arquivo "${file.name}": ${motivo || "Falha de leitura sem detalhes disponíveis."}`);
+  }
+}
+
+async function lerConteudoFonte(file: File): Promise<Fonte[]> {
   const buf = await file.arrayBuffer();
   const txt = /\.txt$/i.test(file.name);
   let texto = "";
