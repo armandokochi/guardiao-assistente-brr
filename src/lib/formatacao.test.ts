@@ -1,10 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { consolidar, reaproveitarMapa, validarMapa, type Fonte } from "./formatacao";
+import { consolidar, lerFontes, reaproveitarMapa, validarMapa, type Fonte } from "./formatacao";
 import { lerEstrutura } from "./layout-aneel";
 
 const destino = { aba: "AIS", titulo: "AIS", colunas: [{ nome: "Nº ODI", codigo: "Cd_ODI" }, { nome: "Valor", codigo: "Vl_VOC" }, { nome: "Descrição", codigo: "txt_Desc" }] };
 const a: Fonte = { id: "a.xlsx › bens", arquivo: "a.xlsx", aba: "bens", colunas: ["ODI", "VALOR"], linhas: [{ ODI: "100", VALOR: "1.234,50" }, { ODI: "200", VALOR: 10 }] };
 const b: Fonte = { id: "b.xlsx › obras", arquivo: "b.xlsx", aba: "obras", colunas: ["NUM_ODI", "DESC"], linhas: [{ NUM_ODI: 100, DESC: " Rede " }] };
+
+function arquivoTexto(texto: string, nome = "extracao.txt"): File {
+  const bytes = new TextEncoder().encode(texto);
+  return { name: nome, arrayBuffer: async () => bytes.buffer } as File;
+}
+
+describe("extrações TXT", () => {
+  it.each(["\t", ";", ","])("lê cabeçalhos e dados separados por %j", async (sep) => {
+    const fontes = await lerFontes(arquivoTexto(`ODI${sep}Descrição\r\n00100${sep}Rede elétrica\r\n00200${sep}Obra`));
+    expect(fontes).toHaveLength(1);
+    expect(fontes[0]?.arquivo).toBe("extracao.txt");
+    expect(fontes[0]?.colunas).toEqual(["ODI", "Descrição"]);
+    expect(fontes[0]?.linhas).toEqual([{ ODI: "00100", Descrição: "Rede elétrica" }, { ODI: "00200", Descrição: "Obra" }]);
+  });
+  it("preserva decimais brasileiros e separador dentro de aspas", async () => {
+    const [fonte] = await lerFontes(arquivoTexto('\uFEFFODI;VALOR;DESC\n00100;1.234,50;"Rede; elétrica"', "EXTRACAO.TXT"));
+    expect(fonte?.linhas).toEqual([{ ODI: "00100", VALOR: "1.234,50", DESC: "Rede; elétrica" }]);
+    const r = consolidar([fonte!], { base: fonte!.id, ligacoes: [] }, [{ codigo: "Vl_VOC", origem: { fonte: fonte!.id, coluna: "VALOR" } }], destino);
+    expect(r.linhas[0]?.["Vl_VOC"]).toBe(1234.5);
+  });
+  it("lê acentos em Windows-1252", async () => {
+    const bytes = Uint8Array.from([..."ODI;Descri"].map((c) => c.charCodeAt(0)).concat([0xe7, 0xe3], [..."o\n100;Rede"].map((c) => c.charCodeAt(0))));
+    const [fonte] = await lerFontes({ name: "legado.txt", arrayBuffer: async () => bytes.buffer } as File);
+    expect(fonte?.colunas).toEqual(["ODI", "Descrição"]);
+  });
+  it("recusa TXT vazio", async () => {
+    await expect(lerFontes(arquivoTexto(" \n"))).rejects.toThrow("está vazio");
+  });
+  it("recusa texto livre sem colunas", async () => {
+    await expect(lerFontes(arquivoTexto("Uma descrição\nSem dados tabulares"))).rejects.toThrow("deve ter cabeçalhos");
+  });
+});
 
 describe("formatação Aneel", () => {
   it("junta pela chave e normaliza valores", () => {

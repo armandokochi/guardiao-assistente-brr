@@ -1,3 +1,7 @@
+# Importação TXT na Formatação Aneel
+- [x] Aceitar TXT tabular na Formatação e na comparação de novas extrações, preservando os demais formatos.
+- [x] Executar testes de separadores, acentos, valores e arquivos inválidos; 13 testes passaram e a verificação do código ficou sem erros.
+
 # Conservação do Assistente — 04/12/2026
 - [x] Salvar conversa contínua e documentos selecionados por usuário no Cloud, com RLS e proteção contra sobrescrita por geração/revisão.
 - [x] Reiniciar somente por Novo chat confirmado, sem excluir documentos nem desfazer a seleção.

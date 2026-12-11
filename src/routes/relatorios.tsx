@@ -120,7 +120,7 @@ function Relatorios() {
           <p className="text-sm font-medium">Comparar com nova extração</p>
           <p className="mb-3 text-xs text-muted-foreground">Envie as extrações reextraídas do banco. O sistema aplica a mesma junção e o mesmo mapeamento aprovados neste processamento e compara linha a linha pela coluna-chave.</p>
           <div className="flex flex-wrap items-end gap-3">
-            <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv" className="w-full sm:w-72" onChange={(e) => setArquivos([...(e.target.files ?? [])])} />
+            <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full sm:w-72" onChange={(e) => setArquivos([...(e.target.files ?? [])])} />
             <label className="space-y-1 text-xs">
               <span className="text-muted-foreground">Coluna-chave</span>
               <select className="h-9 w-56 rounded-md border border-input bg-background px-2 text-sm" value={chave} onChange={(e) => setChave(e.target.value)}>

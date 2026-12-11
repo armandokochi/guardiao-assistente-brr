@@ -20,12 +20,27 @@ export type Juncao = z.infer<typeof juncaoSchema>;
 export const idFonte = (arquivo: string, aba: string) => `${arquivo} › ${aba}`;
 
 export async function lerFontes(file: File): Promise<Fonte[]> {
-  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
-  return wb.SheetNames.map((aba) => {
+  const buf = await file.arrayBuffer();
+  const txt = /\.txt$/i.test(file.name);
+  let texto = "";
+  if (txt) {
+    try { texto = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch { texto = new TextDecoder("windows-1252").decode(buf); }
+    texto = texto.replace(/^\uFEFF/, "");
+    if (!texto.trim()) throw new Error(`O arquivo "${file.name}" está vazio.`);
+  }
+  const wb = txt
+    ? XLSX.read(texto, { type: "string", raw: true })
+    : XLSX.read(buf, { cellDates: true });
+  const fontes = wb.SheetNames.map((aba) => {
     const linhas = XLSX.utils.sheet_to_json<Linha>(wb.Sheets[aba]!, { defval: null });
     const colunas = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
     return { id: idFonte(file.name, aba), arquivo: file.name, aba, colunas, linhas };
   }).filter((f) => f.linhas.length > 0);
+  if (txt && (!fontes.length || fontes.some((f) => f.colunas.length < 2))) {
+    throw new Error(`O TXT "${file.name}" deve ter cabeçalhos na primeira linha e dados em colunas separados por tabulação, ponto e vírgula ou vírgula.`);
+  }
+  return fontes;
 }
 
 const chave = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim().toUpperCase());

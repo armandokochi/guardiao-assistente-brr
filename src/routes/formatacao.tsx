@@ -108,8 +108,8 @@ function Formatacao() {
       setJuncao((j) => ({ base: j.base || todas[0]?.id || "", ligacoes: j.ligacoes }));
       if (destino) setMapa((m) => validarMapa(m, todas, destino));
       setSaida(null);
-    } catch {
-      toast.error("Não foi possível ler um dos arquivos.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível ler um dos arquivos.");
     }
   }
 
@@ -189,7 +189,8 @@ function Formatacao() {
         </label>
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Extrações (várias)</p>
-          <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files)} />
+          <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files)} />
+          <p className="text-xs text-muted-foreground">TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
         </div>
         <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
         <Button onClick={sugerirIA} disabled={!destino || !fontes.length || !!ocupado}>
