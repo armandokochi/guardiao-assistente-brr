@@ -1,0 +1,65 @@
+import type { ComponentType } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Fonte } from "@/lib/formatacao";
+
+vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(async () => []), listarProcessamentos: vi.fn(async () => []), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
+vi.mock("@/lib/entregas.functions", () => ({ listarEntregas: vi.fn(async () => []) }));
+vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
+vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () => "" }));
+vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
+
+import { carregarFontes } from "@/lib/carregar-fontes";
+import { Route } from "@/routes/formatacao";
+const Formatacao = Route.options.component as ComponentType;
+const fonte: Fonte = { id: "valido.txt › Sheet1", arquivo: "valido.txt", aba: "Sheet1", colunas: ["ODI", "VALOR"], linhas: [{ ODI: "1", VALOR: "10" }] };
+function abrir() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  for (const key of ["documentos", "layouts-aneel", "processamentos-aneel", "entregas-aneel"]) client.setQueryData([key], []);
+  return render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+}
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
+
+describe("carregamento de arquivos na Formatação", () => {
+  it("bloqueia nova seleção enquanto lê e inclui só arquivos com registros", async () => {
+    let concluir!: (fontes: Fonte[]) => void;
+    vi.mocked(carregarFontes).mockImplementation((_arquivos, atualizar) => {
+      atualizar(0, { situacao: "Ignorado", detalhe: "Sem registros" });
+      atualizar(1, { situacao: "Lendo", detalhe: "" });
+      return new Promise((resolve) => { concluir = resolve; });
+    });
+    abrir();
+    const campo = screen.getByLabelText("Extrações (várias)");
+    fireEvent.change(campo, { target: { files: [new File([""], "vazio.txt"), new File(["ODI;VALOR\n1;10"], "valido.txt")] } });
+    expect(campo).toBeDisabled();
+    await act(async () => { concluir([fonte]); });
+    await waitFor(() => expect(campo).toBeEnabled());
+    expect(screen.getByRole("combobox", { name: "Planilha base (uma linha de saída por linha dela)" })).toHaveValue(fonte.id);
+    expect(screen.queryByRole("option", { name: /vazio.txt/ })).not.toBeInTheDocument();
+  });
+  it("conserva as fontes anteriores se o próximo lote falhar", async () => {
+    vi.mocked(carregarFontes).mockResolvedValueOnce([fonte]).mockImplementationOnce(async (_arquivos, atualizar) => {
+      atualizar(0, { situacao: "Erro", detalhe: "Arquivo inválido" });
+      throw new Error("Arquivo inválido");
+    });
+    abrir();
+    const campo = screen.getByLabelText("Extrações (várias)");
+    fireEvent.change(campo, { target: { files: [new File(["dados"], "valido.txt")] } });
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Planilha base (uma linha de saída por linha dela)" })).toHaveValue(fonte.id));
+    fireEvent.change(campo, { target: { files: [new File(["texto"], "invalido.txt")] } });
+    await waitFor(() => expect(campo).toBeEnabled());
+    expect(screen.getByRole("combobox", { name: "Planilha base (uma linha de saída por linha dela)" })).toHaveValue(fonte.id);
+  });
+  it("cancela a leitura ao sair da tela", () => {
+    let signal: AbortSignal | undefined;
+    vi.mocked(carregarFontes).mockImplementation((_arquivos, _atualizar, controle) => { signal = controle; return new Promise(() => {}); });
+    const tela = abrir();
+    fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "valido.txt")] } });
+    expect(signal?.aborted).toBe(false);
+    tela.unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+});

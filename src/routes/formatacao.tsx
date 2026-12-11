@@ -2,7 +2,7 @@ import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, History, Loader2, Sparkles, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,8 @@ import { Selecao } from "@/components/Selecao";
 import { SeletorDocumentos, useDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import type { Linha } from "@/lib/planilha";
-import { ajustarJuncao, baixarAneel, consolidar, lerFontes, reaproveitarMapa, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
+import { ajustarJuncao, baixarAneel, consolidar, reaproveitarMapa, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
+import { carregarFontes, type ArquivoLeitura } from "@/lib/carregar-fontes";
 import { listarEntregas } from "@/lib/entregas.functions";
 import { listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
@@ -59,6 +60,10 @@ function Formatacao() {
   useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
 
   const [fontes, setFontes] = useState<Fonte[]>([]);
+  const [arquivosLeitura, setArquivosLeitura] = useState<ArquivoLeitura[]>([]);
+  const [lendo, setLendo] = useState(false);
+  const leitura = useRef<AbortController | null>(null);
+  useEffect(() => () => { leitura.current?.abort(); }, []);
   const documentosDisponiveis = useDocumentos();
   const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(null);
   const documentos = selecaoDocumentos ?? (documentosDisponiveis.data ?? []).map((d) => d.id);
@@ -104,13 +109,20 @@ function Formatacao() {
   }
 
   async function escolher(files: FileList | null) {
-    if (!files?.length) return;
+    if (!files?.length || leitura.current) return;
+    const arquivos = [...files];
+    const controle = new AbortController();
+    leitura.current = controle;
+    setLendo(true);
+    setArquivosLeitura(arquivos.map((arquivo) => ({ nome: arquivo.name, tamanho: arquivo.size, situacao: "Aguardando", detalhe: "" })));
     try {
-      const novas = (await Promise.all([...files].map(async (arquivo) => {
-        const resultado = await lerFontes(arquivo);
-        if (!resultado.length) toast.info(`Arquivo "${arquivo.name}" ignorado: sem registros de dados (vazio ou só com cabeçalho).`);
-        return resultado;
-      }))).flat();
+      const novas = await carregarFontes(arquivos, (indice, estado) => {
+        if (controle.signal.aborted) return;
+        setArquivosLeitura((lista) => lista.map((item, i) => i === indice ? { ...item, ...estado } : item));
+        if (estado.situacao === "Ignorado") toast.info(`Arquivo "${arquivos[indice]?.name}" ignorado: sem registros de dados (vazio ou só com cabeçalho).`);
+      }, controle.signal);
+      if (controle.signal.aborted) return;
+      setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Lido" ? { ...item, situacao: "Carregado" } : item));
       if (!novas.length) return;
       const todas = [...fontes.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
       setFontes(todas);
@@ -118,7 +130,14 @@ function Formatacao() {
       if (destino) setMapa((m) => validarMapa(m, todas, destino));
       setSaida(null);
     } catch (e) {
+      if (controle.signal.aborted) return;
+      setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Aguardando" || item.situacao === "Lendo"
+        ? { ...item, situacao: "Não lido", detalhe: "Lote interrompido por falha de leitura." }
+        : item.situacao === "Lido" ? { ...item, detalhe: `${item.detalhe} · Não incluído: corrija o erro e reenvie o lote.` } : item));
       toast.error(e instanceof Error ? e.message : "Não foi possível ler um dos arquivos.");
+    } finally {
+      leitura.current = null;
+      if (!controle.signal.aborted) setLendo(false);
     }
   }
 
@@ -199,18 +218,40 @@ function Formatacao() {
         </label>
         <div className="w-full min-w-0 space-y-1.5 sm:w-72">
           <label htmlFor="extracoes-formatacao" className="block text-xs font-medium text-muted-foreground">Extrações (várias)</label>
-          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => escolher(e.target.files)} />
+          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
           <p id="orientacao-txt" className="text-xs text-muted-foreground">TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
         </div>
         </div>
         <div className="flex w-full flex-wrap items-center gap-4">
         <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={sugerirIA} disabled={!destino || !fontes.length || !!ocupado || documentosDisponiveis.isPending}>
+        <Button onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending}>
           {ocupado === "ia" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Sugerir com IA
         </Button>
-        <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length}><History className="h-4 w-4" /> Usar último aprovado</Button>
+        <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length || lendo}><History className="h-4 w-4" /> Usar último aprovado</Button>
         </div>
       </section>
+
+      {arquivosLeitura.length > 0 && (
+        <Card role="region" className="mt-6 p-4" aria-label="Arquivos selecionados" aria-busy={lendo}>
+          <p className="text-sm font-medium">Arquivos selecionados ({arquivosLeitura.length})</p>
+          <p role="status" className="my-2 flex items-center gap-2 text-xs text-muted-foreground">
+            {lendo && <Loader2 className="h-4 w-4 animate-spin" />}
+            {lendo ? `Lendo arquivos: ${arquivosLeitura.filter((a) => ["Lido", "Ignorado", "Erro"].includes(a.situacao)).length} de ${arquivosLeitura.length} finalizados.` : `Leitura finalizada: ${arquivosLeitura.filter((a) => a.situacao === "Carregado").length} arquivo(s) carregado(s), ${arquivosLeitura.filter((a) => a.situacao === "Ignorado").length} ignorado(s).`}
+          </p>
+          <ul className="max-h-72 space-y-2 overflow-y-auto" aria-label="Lista de arquivos selecionados">
+            {arquivosLeitura.map((arquivo, i) => (
+              <li key={`${i}-${arquivo.nome}`} className="rounded-md border border-border p-2 text-xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <span className="min-w-0 break-all font-medium">{arquivo.nome}</span>
+                  <span className={arquivo.situacao === "Erro" ? "text-destructive" : "text-muted-foreground"}>{arquivo.situacao} · {(arquivo.tamanho / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} KB</span>
+                </div>
+                {arquivo.detalhe && <p className="mt-1 break-words text-muted-foreground">{arquivo.detalhe}</p>}
+              </li>
+            ))}
+          </ul>
+          {!lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido") && <p className="mt-2 text-xs text-destructive">O lote não foi incluído. Corrija a falha e selecione os arquivos novamente; as extrações anteriores foram preservadas.</p>}
+        </Card>
+      )}
 
       <Card className="mt-6 p-4">
         <p className="text-sm font-medium">Abas Aneel de destino</p>
@@ -244,7 +285,7 @@ function Formatacao() {
         <Card className="mt-6 p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium">Planilhas carregadas ({fontes.length} abas)</p>
-            <Button size="sm" variant="ghost" onClick={() => { setFontes([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button>
+            <Button size="sm" variant="ghost" disabled={lendo} onClick={() => { setFontes([]); setArquivosLeitura([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button>
           </div>
           <div className="flex flex-wrap gap-2">
             {fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}
@@ -313,8 +354,8 @@ function Formatacao() {
             </TableBody>
           </Table>
           <div className="flex flex-wrap gap-2 p-3">
-            <Button variant="outline" onClick={gerar} disabled={!juncao.base}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
-            <Button onClick={aprovar} disabled={!saida || !!ocupado}>
+            <Button variant="outline" onClick={gerar} disabled={!juncao.base || lendo}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
+            <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado}>
               {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar, salvar e baixar
             </Button>
           </div>

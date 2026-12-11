@@ -48,7 +48,9 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
     : XLSX.read(buf, { cellDates: true });
   const fontes = wb.SheetNames.map((aba) => {
     const linhas = XLSX.utils.sheet_to_json<Linha>(wb.Sheets[aba]!, { defval: null });
-    const colunas = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
+    const nomes = new Set<string>();
+    for (const linha of linhas) for (const nome of Object.keys(linha)) nomes.add(nome);
+    const colunas = [...nomes];
     return { id: idFonte(file.name, aba), arquivo: file.name, aba, colunas, linhas };
   }).filter((f) => f.linhas.length > 0);
   if (txt && !fontes.length) {

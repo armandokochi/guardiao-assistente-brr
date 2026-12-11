@@ -31,4 +31,5 @@
 - Learning between processings is retrieval, not model training: decided findings are aggregated by rule+column (`src/lib/aprendizado.server.ts`) and fed to the Análise prompt, the Assistente context and per-finding hints; repeated refusals flag the rule for review — keeps it auditable.
 - The Processamentos screen is a read-only review of each processing step (layout, join, approved mapping, findings, comparisons) via `src/lib/processamentos.functions.ts` — edits stay in their own screens.
 - Formatação supports several destination tabs at once: per-tab join/mapping state, one processing per approved tab; tab suggestions are deterministic column-name coverage (`sugerirAbas`), not AI — free and explainable.
+- Extraction batches use one browser worker sequentially (`carregar-fontes.ts`), terminated on completion or unmount; commit sources only after the whole batch succeeds — avoids blocking the UI and preserves atomic imports.
 - Entregas Aneel (`src/lib/entregas.ts`): require all layout tabs; chosen-or-latest processing per tab; final download only when none missing — partial monthly consolidation.

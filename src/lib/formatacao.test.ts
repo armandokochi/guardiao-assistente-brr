@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { carregarFontes } from "./carregar-fontes";
 import { consolidar, lerFontes, reaproveitarMapa, validarMapa, type Fonte } from "./formatacao";
 import { lerEstrutura } from "./layout-aneel";
 
@@ -20,6 +21,11 @@ function arquivoUtf16(texto: string, bigEndian = false): File {
 }
 
 describe("extrações TXT", () => {
+  it("mantém todas as colunas encontradas nas linhas sem duplicar nomes", async () => {
+    const [fonte] = await lerFontes(arquivoTexto("ODI;Descrição;Valor\n001;Rede;10\n002;;20"));
+    expect(fonte?.colunas).toEqual(["ODI", "Descrição", "Valor"]);
+    expect(fonte?.linhas).toHaveLength(2);
+  });
   it.each([false, true])("lê UTF-16 com BOM preservando nomes e valores (bigEndian=%j)", async (bigEndian) => {
     const [fonte] = await lerFontes(arquivoUtf16("gerencia,Descrição,vallct_lct\r\n001,Rede elétrica,10\r\n", bigEndian));
     expect(fonte?.colunas).toEqual(["gerencia", "Descrição", "vallct_lct"]);
@@ -73,6 +79,57 @@ describe("extrações TXT", () => {
   });
   it("recusa texto livre sem colunas", async () => {
     await expect(lerFontes(arquivoTexto("Uma descrição\nSem dados tabulares"))).rejects.toThrow("deve ter cabeçalhos");
+  });
+});
+
+describe("leitura sequencial em worker", () => {
+  function preparar(respostas: ({ fontes: Fonte[] } | { erro: string })[]) {
+    const postMessage = vi.fn();
+    const terminate = vi.fn();
+    class Leitor {
+      onmessage: ((evento: { data: unknown }) => void) | null = null;
+      onerror: unknown = null;
+      terminate = terminate;
+      postMessage(arquivo: File) {
+        postMessage(arquivo);
+        const resposta = respostas.shift();
+        if (resposta) queueMicrotask(() => this.onmessage?.({ data: resposta }));
+      }
+    }
+    vi.stubGlobal("Worker", Leitor);
+    return { postMessage, terminate };
+  }
+  it("ignora vazio e continua sequencialmente com o válido", async () => {
+    const worker = preparar([{ fontes: [] }, { fontes: [a] }]);
+    const atualizar = vi.fn();
+    try {
+      const arquivos = [arquivoTexto("", "vazio.txt"), arquivoTexto("ODI;Valor\n001;10")];
+      const resultado = await carregarFontes(arquivos, atualizar, new AbortController().signal);
+      expect(resultado).toEqual([a]);
+      expect(worker.postMessage.mock.calls.map(([f]) => f.name)).toEqual(["vazio.txt", "extracao.txt"]);
+      expect(atualizar.mock.calls.map(([i, estado]) => [i, estado.situacao])).toEqual([[0, "Lendo"], [0, "Ignorado"], [1, "Lendo"], [1, "Lido"]]);
+      expect(worker.terminate).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("interrompe no erro sem devolver um lote parcial", async () => {
+    const worker = preparar([{ fontes: [a] }, { erro: 'Não foi possível ler o arquivo "invalido.txt".' }]);
+    const atualizar = vi.fn();
+    try {
+      await expect(carregarFontes([arquivoTexto("", "valido.txt"), arquivoTexto("", "invalido.txt"), arquivoTexto("", "posterior.txt")], atualizar, new AbortController().signal)).rejects.toThrow('"invalido.txt"');
+      expect(worker.postMessage).toHaveBeenCalledTimes(2);
+      expect(atualizar).toHaveBeenLastCalledWith(1, { situacao: "Erro", detalhe: 'Não foi possível ler o arquivo "invalido.txt".' });
+      expect(worker.terminate).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("termina o worker quando a página cancela a leitura", async () => {
+    const worker = preparar([]);
+    const controle = new AbortController();
+    try {
+      const pendente = carregarFontes([arquivoTexto("ODI;Valor\n1;2")], vi.fn(), controle.signal);
+      controle.abort();
+      await expect(pendente).rejects.toMatchObject({ name: "AbortError" });
+      expect(worker.terminate).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
   });
 });
 
