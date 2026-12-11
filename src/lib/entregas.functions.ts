@@ -79,3 +79,18 @@ export const dadosProcessamentos = createServerFn({ method: "POST" })
     for (const p of ps ?? []) if (p.dados_path) out[p.aba] = JSON.parse(await ler(p.dados_path));
     return out;
   });
+
+/** Resumo de todas as entregas (para acompanhamento sem abrir cada uma). */
+export const resumirEntregas = createServerFn({ method: "GET" }).handler(async () => {
+  await exigirUsuario();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { resumoEntrega } = await import("./entregas");
+  const { data: es } = await supabaseAdmin.from("entregas_aneel").select("id,distribuidora,referencia,tipo_laudo,abas,escolhas,created_at").order("created_at", { ascending: false }).limit(200);
+  const ids = (es ?? []).map((e) => e.id);
+  const { data: ps } = ids.length ? await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,entrega_id").in("entrega_id", ids) : { data: [] };
+  return (es ?? []).map((e) => {
+    const procs = (ps ?? []).filter((p) => p.entrega_id === e.id).map((p) => ({ id: p.id, aba: p.aba, created_at: p.created_at, achados: 0, pendentes: 0 }));
+    const r = resumoEntrega(e.abas, procs, (e.escolhas ?? {}) as Record<string, string>);
+    return { id: e.id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, total: e.abas.length, feitas: r.feitas, faltam: r.faltam, completa: r.completa };
+  });
+});

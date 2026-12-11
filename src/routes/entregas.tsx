@@ -14,7 +14,7 @@ import { Selecao } from "@/components/Selecao";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { baixarEntrega, resumoEntrega, type SituacaoAba } from "@/lib/entregas";
-import { criarEntrega, dadosProcessamentos, detalharEntrega, escolherProcessamento, listarEntregas } from "@/lib/entregas.functions";
+import { criarEntrega, dadosProcessamentos, detalharEntrega, escolherProcessamento, listarEntregas, resumirEntregas } from "@/lib/entregas.functions";
 
 export const Route = createFileRoute("/entregas")({
   head: () => ({
@@ -37,6 +37,8 @@ function Entregas() {
   const escolher = useServerFn(escolherProcessamento);
   const dadosFn = useServerFn(dadosProcessamentos);
   const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listar(), retry: false });
+  const resumirFn = useServerFn(resumirEntregas);
+  const resumos = useQuery({ queryKey: ["entregas-aneel", "resumo"], queryFn: () => resumirFn(), retry: false });
   const [id, setId] = useState("");
   useEffect(() => { if (!id && entregas.data?.[0]) setId(entregas.data[0].id); }, [entregas.data]);
   const det = useQuery({ queryKey: ["entrega", id], queryFn: () => detalhar({ data: { id } }), enabled: !!id, retry: false });
@@ -54,7 +56,7 @@ function Entregas() {
   });
   const trocar = useMutation({
     mutationFn: (v: { aba: string; processamento: string }) => escolher({ data: { id, ...v } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["entrega", id] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["entrega", id] }); qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); },
   });
   const [baixando, setBaixando] = useState(false);
 
@@ -88,6 +90,30 @@ function Entregas() {
         <Selecao label="Tipo de laudo" valor={tipo} onChange={(v) => setTipo(v as typeof tipo)} opcoes={["Anual", "Prévio", "Final"]} />
         <Button onClick={() => nova.mutate()} disabled={!dist || !ref || nova.isPending}><Plus className="h-4 w-4" /> Abrir entrega</Button>
       </section>
+
+      {!!resumos.data?.length && (
+        <Card className="mt-6 p-2">
+          <p className="px-2 pt-2 text-sm font-semibold">Acompanhamento das entregas</p>
+          <Table>
+            <TableHeader><TableRow><TableHead>Distribuidora</TableHead><TableHead>Mês</TableHead><TableHead>Laudo</TableHead><TableHead>Progresso</TableHead><TableHead>Abas faltando</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {resumos.data.map((e) => (
+                <TableRow key={e.id} className={`cursor-pointer ${e.id === id ? "bg-muted/60" : ""}`} onClick={() => setId(e.id)}>
+                  <TableCell className="font-medium">{e.distribuidora}</TableCell>
+                  <TableCell>{mes(e.referencia)}</TableCell>
+                  <TableCell>{e.tipo_laudo}</TableCell>
+                  <TableCell>
+                    <span className="text-xs">{e.feitas} de {e.total}</span>
+                    <div className="mt-1 h-1.5 w-24 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${e.total ? (e.feitas / e.total) * 100 : 0}%` }} /></div>
+                  </TableCell>
+                  <TableCell><div className="flex max-w-md flex-wrap gap-1">{e.faltam.slice(0, 6).map((a) => <Badge key={a} variant="outline" className="text-[10px]">{a}</Badge>)}{e.faltam.length > 6 && <Badge variant="secondary" className="text-[10px]">+{e.faltam.length - 6}</Badge>}</div></TableCell>
+                  <TableCell><Badge variant={e.completa ? "default" : "secondary"}>{e.completa ? "Pronta para baixar" : "Em andamento"}</Badge></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
 
       {entregas.isError && <p className="mt-4 text-sm text-destructive">Não foi possível carregar as entregas.</p>}
       {entregas.data && !entregas.data.length && <p className="mt-4 text-sm text-muted-foreground">Nenhuma entrega aberta ainda.</p>}

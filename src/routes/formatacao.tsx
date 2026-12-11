@@ -158,6 +158,7 @@ function Formatacao() {
       baixarAneel(destino, saida.linhas, `${nome.replace(/[^\w-]+/g, "_")}_ANEEL.xlsx`);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
+      qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
       toast.success("Processamento salvo. Ele ficará disponível para a Análise.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao salvar.");

@@ -48,3 +48,4 @@
 - [x] Sigla + nome por extenso das abas Aneel (5A e OE aguardam confirmação)
 - [x] Formatação: várias abas de destino com sugestão automática
 - [x] Tela Entregas Aneel: controle por aba (28 do layout), o que falta, baixar parcial/final; Formatação vincula à entrega; Análise aplica em toda a entrega.
+- [x] Cartão Acompanhamento das entregas (lista com progresso e abas faltando).
