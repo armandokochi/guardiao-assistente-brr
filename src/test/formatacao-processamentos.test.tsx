@@ -9,13 +9,14 @@ vi.mock("@/lib/entregas.functions", () => ({ listarEntregas: vi.fn(async () => [
 vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
 vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () => "" }));
 vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
-import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, salvarProcessamento } from "@/lib/formatacao.functions";
+import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, salvarProcessamento, sugerirMapeamentoIA } from "@/lib/formatacao.functions";
 import { carregarFontes } from "@/lib/carregar-fontes";
 import { Route } from "@/routes/formatacao";
 const Formatacao = Route.options.component as ComponentType;
 const destino = { aba: "AIS", titulo: "AIS", colunas: [{ codigo: "Cd_ODI", nome: "ODI" }] };
 const antigo = { id: "00000000-0000-4000-8000-000000000001", nome: "Antigo AIS", distribuidora: "Empresa", arquivos: ["origem.xlsx"], created_at: "2026-12-01", layoutNome: "Layout anterior", destino, linhas: [{ Cd_ODI: 100 }], juncao: { base: "origem.xlsx › bens", ligacoes: [] }, mapa: [{ codigo: "Cd_ODI", origem: { fonte: "origem.xlsx › bens", coluna: "ODI" } }] };
 function abrir() {
+ vi.mocked(sugerirMapeamentoIA).mockResolvedValue({ juncao: { base: "novo.xlsx › bens", ligacoes: [] }, mapa: [], observacoes: "Teste" });
  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
  client.setQueryData(["layouts-aneel"], [{ id: "layout", atual: true, estrutura: [destino, { ...destino, aba: "ROD" }] }]);
  client.setQueryData(["processamentos-aneel"], [{ ...antigo, aba: "AIS", linhas: 1, criado_por: "Equipe" }]);
@@ -33,16 +34,19 @@ describe("revisão de processamento antigo", () => {
   expect(salvarProcessamento).not.toHaveBeenCalled();
  });
  it("permite reaproveitar configurações após reenvio e preserva o registro antigo", async () => {
+  const confirmacao = vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
   vi.mocked(carregarFontes).mockResolvedValue([{ id: "novo.xlsx › bens", arquivo: "novo.xlsx", aba: "bens", colunas: ["ODI"], linhas: [{ ODI: 200 }] }]);
   abrir(); fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" }));
   fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "novo.xlsx")] } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Reaproveitar configurações" }));
   expect(screen.getByRole("combobox", { name: "Origem de Cd_ODI" })).toHaveValue("novo.xlsx › bens|||ODI");
   expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeDisabled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
+  confirmacao.mockRestore();
  });
  it("recusar confirmação mantém a revisão anterior", async () => {
   vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
@@ -57,6 +61,7 @@ describe("revisão de processamento antigo", () => {
 });
 
 async function enviarExtracoes() {
+ fireEvent.click(screen.getByRole("button", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" }));
  vi.mocked(carregarFontes).mockResolvedValue([{ id: "novo.xlsx › bens", arquivo: "novo.xlsx", aba: "bens", colunas: ["ODI"], linhas: [{ ODI: 200 }] }]);
  fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "novo.xlsx")] } });
  await waitFor(() => expect(screen.getByRole("button", { name: "Carregar só configurações" })).toBeEnabled());
@@ -80,7 +85,6 @@ describe("carregar apenas configurações", () => {
  it("preserva o trabalho da outra aba, inclusive a prévia", async () => {
   vi.mocked(carregarConfiguracoesProcessamento).mockResolvedValue({ ...antigo, aba: "AIS" });
   abrir(); await enviarExtracoes();
-  fireEvent.click(screen.getByRole("button", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" }));
   fireEvent.change(screen.getByRole("combobox", { name: "Origem de Cd_ODI" }), { target: { value: "novo.xlsx › bens|||ODI" } });
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
   expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeEnabled();

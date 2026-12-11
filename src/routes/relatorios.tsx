@@ -73,6 +73,7 @@ function Relatorios() {
       if (!fontes.length) return;
       const destino = { aba: d.proc.aba, titulo: d.proc.aba, colunas: d.colunas };
       const nova = consolidar(fontes, ajustarJuncao(d.proc.juncao, fontes), reaproveitarMapa(d.proc.mapa, fontes, destino), destino);
+      if (nova.avisos.length) throw new Error(`Revise os cálculos/ligação antes de comparar: ${nova.avisos.join(" ")}`);
       const r = compararExtracao(d.linhas, nova.linhas, d.colunas.map((c) => c.codigo), chave, itens);
       await registrar({ data: { id: procId, itens: r.atualizacoes } });
       setComp(r);

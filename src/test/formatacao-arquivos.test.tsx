@@ -13,13 +13,18 @@ vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () =>
 vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
 
 import { carregarFontes } from "@/lib/carregar-fontes";
+import { sugerirMapeamentoIA } from "@/lib/formatacao.functions";
 import { Route } from "@/routes/formatacao";
 const Formatacao = Route.options.component as ComponentType;
 const fonte: Fonte = { id: "valido.txt › Sheet1", arquivo: "valido.txt", aba: "Sheet1", colunas: ["ODI", "VALOR"], linhas: [{ ODI: "1", VALOR: "10" }] };
 function abrir() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   for (const key of ["documentos", "layouts-aneel", "processamentos-aneel", "entregas-aneel"]) client.setQueryData([key], []);
-  return render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+  client.setQueryData(["layouts-aneel"], [{ id: "00000000-0000-4000-8000-000000000002", atual: true, estrutura: [{ aba: "AIS", titulo: "AIS", colunas: [{ codigo: "ODI", nome: "ODI" }] }] }]);
+  vi.mocked(sugerirMapeamentoIA).mockResolvedValue({ juncao: { base: fonte.id, ligacoes: [] }, mapa: [], observacoes: "Teste" });
+  const tela = render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" }));
+  return tela;
 }
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
 

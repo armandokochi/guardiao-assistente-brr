@@ -1,3 +1,5 @@
+import { descreverCalculo } from "@/lib/calculos-formatacao";
+import { temPreenchimento } from "@/lib/formatacao";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,6 +17,10 @@ export const Route = createFileRoute("/processamentos")({
     meta: [
       { title: "Processamentos | Guardião Auxiliar BRR" },
       { name: "description", content: "Revisão passo a passo de cada processamento Aneel." },
+      { property: "og:title", content: "Processamentos | Guardião Auxiliar BRR" },
+      { property: "og:description", content: "Revise junções, cálculos, mapeamentos aprovados e comparações." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Processamentos,
@@ -74,6 +80,7 @@ function Processamentos() {
           </Passo>
           <Passo n={2} titulo="Fontes e junção">
             <p className="text-sm">Arquivos: {d.proc.arquivos.join(", ") || "—"}</p>
+            {d.juncao.agrupamento?.length ? <p className="text-sm">Agrupamento: {d.juncao.agrupamento.join(", ")}</p> : null}
             <p className="text-sm">Base: <strong>{d.juncao.base || "sem junção registrada"}</strong></p>
             {d.juncao.ligacoes.length ? (
               <Table>
@@ -82,11 +89,11 @@ function Processamentos() {
               </Table>
             ) : <p className="text-sm text-muted-foreground">Sem ligações: somente a base.</p>}
           </Passo>
-          <Passo n={3} titulo={`Mapeamento aprovado (${d.mapa.filter((m) => m.origem).length} de ${d.mapa.length} colunas preenchidas)`}>
+          <Passo n={3} titulo={`Mapeamento aprovado (${d.mapa.filter(temPreenchimento).length} de ${d.mapa.length} colunas preenchidas)`}>
             <div className="max-h-96 overflow-auto">
               <Table>
                 <TableHeader><TableRow><TableHead>Coluna Aneel</TableHead><TableHead>Origem</TableHead><TableHead>Justificativa</TableHead></TableRow></TableHeader>
-                <TableBody>{d.mapa.map((m) => <TableRow key={m.codigo}><TableCell className="font-medium">{m.codigo}</TableCell><TableCell>{m.origem ? `${m.origem.fonte} › ${m.origem.coluna}` : <span className="text-muted-foreground">Sem origem</span>}</TableCell><TableCell className="text-xs">{mostrar(m.justificativa)}</TableCell></TableRow>)}</TableBody>
+                <TableBody>{d.mapa.map((m) => <TableRow key={m.codigo}><TableCell className="font-medium">{m.codigo}</TableCell><TableCell>{m.calculo ? descreverCalculo(m.calculo) : m.origem ? `${m.origem.fonte} › ${m.origem.coluna}` : <span className="text-muted-foreground">Sem origem</span>}</TableCell><TableCell className="text-xs">{mostrar(m.justificativa)}</TableCell></TableRow>)}</TableBody>
               </Table>
             </div>
           </Passo>

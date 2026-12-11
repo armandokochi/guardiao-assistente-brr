@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import { z } from "zod";
 import { normalizarData, normalizarNumero, type Linha } from "./planilha";
+import { calculoSchema, executarCalculo, somarRegistros, chaveCalculo, type Calculo } from "./calculos-formatacao";
 import type { AbaLayout } from "./layout-aneel";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
@@ -11,9 +12,11 @@ export const itemMapaSchema = z.object({
   codigo: z.string().max(120),
   origem: origemSchema.nullable(),
   justificativa: z.string().max(1000).optional(),
+  calculo: calculoSchema.nullable().optional(),
+  revisado: z.boolean().optional(),
 });
 export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300) });
-export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50) });
+export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50), agrupamento: z.array(z.string().max(300)).max(10).optional() });
 export type ItemMapa = z.infer<typeof itemMapaSchema>;
 export type Juncao = z.infer<typeof juncaoSchema>;
 
@@ -77,43 +80,71 @@ function normalizar(v: unknown) {
   return typeof v === "string" ? v.trim() : v;
 }
 
-/**
- * Junta as fontes a partir da base (uma linha de saída por linha da base) e
- * preenche cada coluna Aneel pela origem aprovada. Ligação: 1ª linha da fonte com a mesma chave.
- */
+/** Every input row participates in keyed indexes; ambiguous direct values stay blank with a warning. */
 export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], destino: AbaLayout) {
   const porId = new Map(fontes.map((f) => [f.id, f]));
   const base = porId.get(juncao.base);
   if (!base) throw new Error("Escolha a planilha base da junção.");
-  const indices = new Map<string, { lig: Juncao["ligacoes"][number]; idx: Map<string, Linha> }>();
+  const agrupamento = juncao.agrupamento ?? [];
+  if (agrupamento.some((c) => !base.colunas.includes(c))) throw new Error("Agrupamento contém coluna ausente na base.");
+  const indices = new Map<string, { lig: Juncao["ligacoes"][number]; idx: Map<string, Linha[]> }>();
   for (const lig of juncao.ligacoes) {
     const f = porId.get(lig.fonte);
     if (!f || f.id === base.id) continue;
-    const idx = new Map<string, Linha>();
-    for (const l of f.linhas) {
-      const k = chave(l[lig.chaveFonte]);
-      if (k && !idx.has(k)) idx.set(k, l);
-    }
+    const idx = new Map<string, Linha[]>();
+    for (const l of f.linhas) { const k = chave(l[lig.chaveFonte]); if (k) { const grupo = idx.get(k); if (grupo) grupo.push(l); else idx.set(k, [l]); } }
     indices.set(f.id, { lig, idx });
   }
+  const grupos = new Map<string, Linha[]>();
+  if (agrupamento.length) for (const l of base.linhas) {
+    const k = JSON.stringify(agrupamento.map((c) => chave(l[c])));
+    const g = grupos.get(k); if (g) g.push(l); else grupos.set(k, [l]);
+  }
+  const entradas = agrupamento.length ? [...grupos.values()] : base.linhas.map((l) => [l]);
   const porCodigo = new Map(mapa.map((m) => [m.codigo, m]));
+  const avisos = new Set<string>();
+  const cache = new Map<string, number | null>();
   let semLigacao = 0;
-  const linhas = base.linhas.map((lb) => {
-    const out: Linha = {};
-    let faltou = false;
+  const linhas = entradas.map((grupo) => {
+    const lb = grupo[0]!; const out: Linha = {}; let faltou = false;
+    const registros = (fonte: string, total = false): Linha[] => {
+      if (total) return porId.get(fonte)?.linhas ?? [];
+      if (fonte === base.id) return grupo;
+      const ix = indices.get(fonte);
+      // A grouped base must have a single join key per group.
+      const chaves = ix ? new Set(grupo.map((l) => chave(l[ix.lig.chaveBase]))) : new Set<string>();
+      if (!ix || chaves.size !== 1) { faltou = true; return []; }
+      const r = ix.idx.get(chave(lb[ix.lig.chaveBase])) ?? [];
+      if (!r.length) faltou = true;
+      return r;
+    };
+    const direto = (rs: Linha[], coluna: string): Linha[string] => {
+      if (!rs.length) return null;
+      const valores = rs.map((r) => normalizar(r[coluna]));
+      if (new Set(valores.map((v) => JSON.stringify(v))).size > 1) { avisos.add(`Valores diferentes em "${coluna}" para a mesma chave/grupo: campo deixado em branco. Use somatório ou revise a ligação.`); return null; }
+      return valores[0] ?? null;
+    };
     for (const c of destino.colunas) {
-      const o = porCodigo.get(c.codigo)?.origem;
-      if (!o) { out[c.codigo] = null; continue; }
-      if (o.fonte === base.id) { out[c.codigo] = normalizar(lb[o.coluna]); continue; }
-      const ix = indices.get(o.fonte);
-      const par = ix ? ix.idx.get(chave(lb[ix.lig.chaveBase])) : undefined;
-      if (!par) faltou = true;
-      out[c.codigo] = par ? normalizar(par[o.coluna]) : null;
+      const m = porCodigo.get(c.codigo);
+      if (m?.calculo) {
+        out[c.codigo] = executarCalculo(m.calculo, (o) => {
+          const ix = indices.get(o.fonte);
+          const chaveUnica = ix && new Set(grupo.map((l) => chave(l[ix.lig.chaveBase]))).size === 1;
+          const cacheKey = o.escopo === "total" ? JSON.stringify(o) : o.fonte !== base.id && ix && chaveUnica ? `${JSON.stringify(o)}:${chave(lb[ix.lig.chaveBase])}` : null;
+          if (cacheKey && cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
+          const rs = registros(o.fonte, o.escopo === "total").filter((r) => o.filtros.every((f) => chaveCalculo(r[f.coluna]) === chaveCalculo(f.valor)));
+          const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : normalizarNumero(direto(rs, o.coluna));
+          if (cacheKey) cache.set(cacheKey, resultado);
+          return resultado;
+        });
+        if (out[c.codigo] === null) avisos.add(`Cálculo de ${c.codigo} sem dados suficientes, com valor inválido ou divisão por zero: deixado em branco.`);
+      } else if (m?.origem) out[c.codigo] = direto(registros(m.origem.fonte), m.origem.coluna);
+      else out[c.codigo] = null;
     }
     if (faltou) semLigacao++;
     return out;
   });
-  return { linhas, semLigacao };
+  return { linhas, semLigacao, avisos: [...avisos] };
 }
 
 /** Remove do mapeamento sugerido origens que não existem nas fontes enviadas. */
@@ -123,13 +154,31 @@ export function validarMapa(mapa: ItemMapa[], fontes: Fonte[], destino: AbaLayou
   return destino.colunas.map((c) => {
     const m = sugerido.get(c.codigo);
     const ok = m?.origem && cols.get(m.origem.fonte)?.has(m.origem.coluna);
-    return { codigo: c.codigo, origem: ok ? m!.origem : null, justificativa: ok ? m?.justificativa : undefined };
+    const calculo = m?.calculo && calculoValido(m.calculo, fontes) ? m.calculo : null;
+    const invalidado = !!((m?.origem && !ok) || (m?.calculo && !calculo));
+    return { codigo: c.codigo, origem: calculo ? null : ok ? m!.origem : null,
+      justificativa: invalidado ? `Pendente: origem ou cálculo não disponível nas extrações atuais. ${m?.justificativa ?? ""}` : m?.justificativa ?? "Pendente: sem informação suficiente para preencher.",
+      ...(m?.calculo ? { calculo } : {}), ...(m?.revisado !== undefined ? { revisado: invalidado ? false : m.revisado } : {}) };
   });
 }
+
+export function calculoValido(calculo: Calculo, fontes: Pick<Fonte, "id" | "colunas">[]): boolean {
+  return calculo.operandos.every((o) => "constante" in o || fontes.some((f) => f.id === o.fonte && f.colunas.includes(o.coluna) && o.filtros.every((x) => f.colunas.includes(x.coluna))));
+}
+export const temPreenchimento = (m: ItemMapa) => !!(m.origem || m.calculo);
 
 /** Reaproveita um mapeamento aprovado antes, trocando o nome do arquivo pelo atual quando a aba e a coluna existem. */
 export function reaproveitarMapa(anterior: ItemMapa[], fontes: Fonte[], destino: AbaLayout): ItemMapa[] {
   const ajustado = anterior.map((m) => {
+    if (m.calculo) {
+      const operandos = m.calculo.operandos.map((o) => {
+        if ("constante" in o) return o;
+        const aba = o.fonte.split(" › ").pop();
+        const f = fontes.find((x) => x.id === o.fonte) ?? fontes.find((x) => x.aba === aba && x.colunas.includes(o.coluna));
+        return { ...o, fonte: f?.id ?? o.fonte };
+      });
+      return { ...m, calculo: { ...m.calculo, operandos } };
+    }
     if (!m.origem) return m;
     const aba = m.origem.fonte.split(" › ").pop();
     const f = fontes.find((x) => x.id === m.origem!.fonte) ?? fontes.find((x) => x.aba === aba && x.colunas.includes(m.origem!.coluna));
@@ -154,6 +203,7 @@ export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
 
 /** Mantém só ligações válidas para as planilhas carregadas. */
 export function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
+  if (!j.base) return { base: "", ligacoes: [], ...(j.agrupamento ? { agrupamento: j.agrupamento } : {}) };
   const porId = new Map(fontes.map((f) => [f.id, f]));
   const baseId = porId.has(j.base) ? j.base : fontes.find((f) => f.aba === j.base.split(" › ").pop())?.id ?? fontes[0]?.id ?? "";
   const base = porId.get(baseId);
@@ -161,7 +211,7 @@ export function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
     const f = porId.get(l.fonte) ?? fontes.find((x) => x.aba === l.fonte.split(" › ").pop());
     return f && f.id !== baseId && base?.colunas.includes(l.chaveBase) && f.colunas.includes(l.chaveFonte) ? [{ ...l, fonte: f.id }] : [];
   });
-  return { base: baseId, ligacoes };
+  return { base: baseId, ligacoes, ...(j.agrupamento ? { agrupamento: j.agrupamento.filter((c) => base?.colunas.includes(c)) } : {}) };
 }
 
 const normCol = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -175,4 +225,14 @@ export function sugerirAbas(fontes: Pick<Fonte, "colunas">[], abas: AbaLayout[],
     .filter((s) => s.cobertura >= minimo)
     .sort((x, y) => y.cobertura - x.cobertura)
     .slice(0, max);
+}
+
+/** Bounded key profiling on the browser; samples are not proof of full-file uniqueness. */
+export function resumirFontes(fontes: Fonte[]) {
+  return fontes.map((f) => ({ id: f.id, colunas: f.colunas.slice(0, 400), registros: f.linhas.length,
+    amostra: f.linhas.slice(0, 3).map((l) => JSON.parse(JSON.stringify(l)) as Record<string, unknown>),
+    chaves: f.colunas.filter((c) => /(^id|cod|cd_|odi|odd|ods|obra|etiqueta|empresa)/i.test(c)).slice(0, 15).map((coluna) => {
+      const valores = f.linhas.slice(0, 2000).map((l) => chave(l[coluna])).filter(Boolean);
+      return { coluna, amostrados: Math.min(f.linhas.length, 2000), preenchidos: valores.length, distintos: new Set(valores).size };
+    }) }));
 }

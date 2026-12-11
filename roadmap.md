@@ -1,4 +1,5 @@
 # Ajustes da Formatação
+- [x] DE × PARA: seleção prévia, propostas sequenciais por aba com documentos e histórico compatível; cálculos/somatórios estruturados, pendências e campos revisados preservados. 138 testes passaram; tela com respostas controladas conferiu junção, soma 12/4, nova extração, falha sem repetição e download. Qualidade das propostas com arquivos/documentos reais em sessão Lovable ainda não exercitada.
 - [x] Incluir Carregar só configurações: 45 testes passaram; tela com respostas controladas confirmou aplicação sem resultado antigo e conservação de outra aba com prévia, distribuidora e entrega. Recuperação real em sessão Lovable não exercitada.
 - [x] Destacar Expandir/Recolher à direita nas quatro áreas; alternância, posição e conservação de dados conferidas na tela com respostas controladas, sem erros de página.
 - [x] Recolher quatro áreas e carregar resultado/configurações antigos sem sobrescrever o registro; 40 testes passaram. Revisão, reenvio, reaproveitamento e download Excel conferidos na tela com respostas controladas; recuperação com sessão Lovable real não exercitada.
