@@ -25,6 +25,8 @@ export const Route = createFileRoute("/relatorios")({
       { name: "description", content: "Auditoria de cada crítica apontada na análise e relatório executivo de risco de glosa." },
       { property: "og:title", content: "Risco de glosa | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Status, valor original, decisão e valor final de cada apontamento." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Relatorios,
@@ -63,7 +65,12 @@ function Relatorios() {
     if (!d || !arquivos.length || !chave) return;
     setComparando(true);
     try {
-      const fontes = (await Promise.all(arquivos.map(lerFontes))).flat();
+      const fontes = (await Promise.all(arquivos.map(async (arquivo) => {
+        const resultado = await lerFontes(arquivo);
+        if (!resultado.length) toast.info(`Arquivo "${arquivo.name}" ignorado: sem registros de dados (vazio ou só com cabeçalho).`);
+        return resultado;
+      }))).flat();
+      if (!fontes.length) return;
       const destino = { aba: d.proc.aba, titulo: d.proc.aba, colunas: d.colunas };
       const nova = consolidar(fontes, ajustarJuncao(d.proc.juncao, fontes), reaproveitarMapa(d.proc.mapa, fontes, destino), destino);
       const r = compararExtracao(d.linhas, nova.linhas, d.colunas.map((c) => c.codigo), chave, itens);

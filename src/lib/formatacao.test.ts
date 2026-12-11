@@ -25,10 +25,20 @@ describe("extrações TXT", () => {
     expect(fonte?.colunas).toEqual(["gerencia", "Descrição", "vallct_lct"]);
     expect(fonte?.linhas).toEqual([{ gerencia: "001", Descrição: "Rede elétrica", vallct_lct: "10" }]);
   });
-  it.each(["utf8", "utf16le", "utf16be"])("recusa arquivo com apenas cabeçalhos em %s", async (encoding) => {
+  it.each(["utf8", "utf16le", "utf16be"])("ignora arquivo com apenas cabeçalhos em %s", async (encoding) => {
     const texto = "gerencia,anoctz_lct,mesctz_lct\r\n";
     const arquivo = encoding === "utf8" ? arquivoTexto(texto) : arquivoUtf16(texto, encoding === "utf16be");
-    await expect(lerFontes(arquivo)).rejects.toThrow("contém apenas cabeçalhos, sem registros de dados");
+    await expect(lerFontes(arquivo)).resolves.toEqual([]);
+  });
+  it("continua com o arquivo válido ao ignorar TXT vazio e só com cabeçalhos", async () => {
+    const fontes = (await Promise.all([
+      lerFontes(arquivoTexto("", "vazio.txt")),
+      lerFontes(arquivoUtf16("gerencia,anoctz_lct\r\n")),
+      lerFontes(arquivoTexto("gerencia,anoctz_lct\n001,2026", "valido.txt")),
+    ])).flat();
+    expect(fontes).toHaveLength(1);
+    expect(fontes[0]?.arquivo).toBe("valido.txt");
+    expect(fontes[0]?.linhas).toEqual([{ gerencia: "001", anoctz_lct: "2026" }]);
   });
   it.each([new Error("Arquivo inacessível"), "Arquivo inacessível", undefined])("identifica o arquivo quando a leitura falha (%j)", async (erro) => {
     const arquivo = { name: "extracao-com-falha.xlsx", arrayBuffer: async () => { throw erro; } } as unknown as File;
@@ -58,8 +68,8 @@ describe("extrações TXT", () => {
     const [fonte] = await lerFontes({ name: "legado.txt", arrayBuffer: async () => bytes.buffer } as File);
     expect(fonte?.colunas).toEqual(["ODI", "Descrição"]);
   });
-  it("recusa TXT vazio", async () => {
-    await expect(lerFontes(arquivoTexto(" \n"))).rejects.toThrow("está vazio");
+  it.each(["", " \n"])("ignora TXT vazio ou só com espaços (%j)", async (texto) => {
+    await expect(lerFontes(arquivoTexto(texto))).resolves.toEqual([]);
   });
   it("recusa texto livre sem colunas", async () => {
     await expect(lerFontes(arquivoTexto("Uma descrição\nSem dados tabulares"))).rejects.toThrow("deve ter cabeçalhos");

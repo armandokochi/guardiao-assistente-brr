@@ -25,6 +25,8 @@ export const Route = createFileRoute("/formatacao")({
       { name: "description", content: "Junte várias extrações e gere a planilha no layout oficial Aneel." },
       { property: "og:title", content: "Formatação Aneel | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Junção de extrações e mapeamento de colunas com apoio da IA." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Formatacao,
@@ -102,7 +104,12 @@ function Formatacao() {
   async function escolher(files: FileList | null) {
     if (!files?.length) return;
     try {
-      const novas = (await Promise.all([...files].map(lerFontes))).flat();
+      const novas = (await Promise.all([...files].map(async (arquivo) => {
+        const resultado = await lerFontes(arquivo);
+        if (!resultado.length) toast.info(`Arquivo "${arquivo.name}" ignorado: sem registros de dados (vazio ou só com cabeçalho).`);
+        return resultado;
+      }))).flat();
+      if (!novas.length) return;
       const todas = [...fontes.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
       setFontes(todas);
       setJuncao((j) => ({ base: j.base || todas[0]?.id || "", ligacoes: j.ligacoes }));

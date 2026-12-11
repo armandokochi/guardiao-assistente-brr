@@ -41,7 +41,7 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
       catch { texto = new TextDecoder("windows-1252").decode(buf); }
     }
     texto = texto.replace(/^\uFEFF/, "");
-    if (!texto.trim()) throw new Error(`O arquivo "${file.name}" está vazio.`);
+    if (!texto.trim()) return [];
   }
   const wb = txt
     ? XLSX.read(texto, { type: "string", raw: true })
@@ -56,7 +56,7 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
       const [cabecalho] = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[aba]!, { header: 1 });
       return cabecalho && cabecalho.filter((c) => c != null && String(c).trim()).length >= 2;
     });
-    if (temCabecalhos) throw new Error("O TXT contém apenas cabeçalhos, sem registros de dados. Envie uma extração com registros para continuar.");
+    if (temCabecalhos) return [];
   }
   if (txt && (!fontes.length || fontes.some((f) => f.colunas.length < 2))) {
     throw new Error(`O TXT "${file.name}" deve ter cabeçalhos na primeira linha e dados em colunas separados por tabulação, ponto e vírgula ou vírgula.`);
