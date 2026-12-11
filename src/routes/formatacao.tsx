@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Cabecalho } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
-import { SeletorDocumentos } from "@/components/SeletorDocumentos";
+import { SeletorDocumentos, useDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import type { Linha } from "@/lib/planilha";
 import { ajustarJuncao, baixarAneel, consolidar, lerFontes, reaproveitarMapa, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
@@ -59,7 +59,9 @@ function Formatacao() {
   useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
 
   const [fontes, setFontes] = useState<Fonte[]>([]);
-  const [documentos, setDocumentos] = useState<string[]>([]);
+  const documentosDisponiveis = useDocumentos();
+  const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(null);
+  const documentos = selecaoDocumentos ?? (documentosDisponiveis.data ?? []).map((d) => d.id);
   const [juncao, setJuncao] = useState<Juncao>({ base: "", ligacoes: [] });
   const [mapa, setMapa] = useState<ItemMapa[]>([]);
   const [observacoes, setObservacoes] = useState("");
@@ -185,25 +187,29 @@ function Formatacao() {
       {layouts.isError && <p className="text-sm text-destructive">Não foi possível carregar o layout Aneel.</p>}
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
 
-      <section className="work-toolbar">
+      <section className="work-toolbar flex-col items-stretch">
+        <div className="flex w-full flex-wrap items-start gap-4">
         <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
         <label className="w-full space-y-1.5 sm:w-64">
-          <span className="text-xs font-medium text-muted-foreground">Entrega Aneel</span>
+          <span className="block text-xs font-medium text-muted-foreground">Entrega Aneel</span>
           <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} onChange={(e) => setEntregaId(e.target.value)}>
             <option value="">Sem entrega</option>
             {entregas.data?.filter((e) => e.distribuidora === dist).map((e) => <option key={e.id} value={e.id}>{e.referencia.split("-").reverse().join("/")} · {e.tipo_laudo}</option>)}
           </select>
         </label>
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Extrações (várias)</p>
-          <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files)} />
-          <p className="text-xs text-muted-foreground">TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
+        <div className="w-full min-w-0 space-y-1.5 sm:w-72">
+          <label htmlFor="extracoes-formatacao" className="block text-xs font-medium text-muted-foreground">Extrações (várias)</label>
+          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => escolher(e.target.files)} />
+          <p id="orientacao-txt" className="text-xs text-muted-foreground">TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
         </div>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-4">
         <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={sugerirIA} disabled={!destino || !fontes.length || !!ocupado}>
+        <Button onClick={sugerirIA} disabled={!destino || !fontes.length || !!ocupado || documentosDisponiveis.isPending}>
           {ocupado === "ia" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Sugerir com IA
         </Button>
         <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length}><History className="h-4 w-4" /> Usar último aprovado</Button>
+        </div>
       </section>
 
       <Card className="mt-6 p-4">

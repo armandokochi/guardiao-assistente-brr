@@ -1,3 +1,7 @@
+# Ajustes da Formatação
+- [x] Alinhar Distribuidora, Entrega Aneel e Extrações pelo topo; orientação TXT sob o arquivo e ações alinhadas em linha separada abaixo, conferidas no navegador.
+- [x] Selecionar todos os documentos por padrão e conservar desmarcação manual; 8 testes de Formatação e Análise passaram. Documentos reais não conferidos em sessão autenticada.
+
 # Documentos na Análise
 - [x] Selecionar todos por padrão na Análise, inclusive após carregamento; testes de seleção e conservação da desmarcação manual passaram.
 

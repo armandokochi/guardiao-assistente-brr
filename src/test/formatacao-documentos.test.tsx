@@ -1,0 +1,62 @@
+import type { ComponentType } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (options: unknown) => ({ options }), Link: () => null,
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/formatacao.functions", () => ({
+  listarLayouts: vi.fn(async () => []), listarProcessamentos: vi.fn(async () => []),
+  salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn(),
+}));
+vi.mock("@/lib/entregas.functions", () => ({ listarEntregas: vi.fn(async () => []) }));
+vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
+vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () => "" }));
+
+import { Route } from "@/routes/formatacao";
+const Formatacao = Route.options.component as ComponentType;
+const docs = [
+  { id: "doc-1", nome: "Documento A", tipo: "Manual" },
+  { id: "doc-2", nome: "Documento B", tipo: "Manual" },
+];
+afterEach(cleanup);
+
+function abrir(documentos = docs) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  client.setQueryData(["documentos"], documentos);
+  for (const key of ["layouts-aneel", "processamentos-aneel", "entregas-aneel"]) client.setQueryData([key], []);
+  render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+  return client;
+}
+
+describe("Documentos na Formatação", () => {
+  it("seleciona todos por padrão", () => {
+    abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (2)" }));
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).toBeChecked();
+  });
+  it("seleciona os documentos quando são carregados depois da abertura", async () => {
+    const client = abrir([]);
+    await act(async () => { client.setQueryData(["documentos"], docs); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Documentos (2)" })).toBeInTheDocument());
+  });
+  it("conserva a desmarcação individual ao atualizar a lista", async () => {
+    const client = abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (2)" }));
+    fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+    await act(async () => { client.setQueryData(["documentos"], [...docs]); });
+    expect(screen.getByRole("button", { name: "Documentos (1)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")[0]).not.toBeChecked();
+  });
+  it("respeita Nenhum mesmo quando aparece um novo documento", async () => {
+    const client = abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nenhum" }));
+    await act(async () => { client.setQueryData(["documentos"], [...docs, { id: "doc-3", nome: "Documento C", tipo: "Manual" }]); });
+    expect(screen.getByRole("button", { name: "Documentos (0)" })).toBeInTheDocument();
+    for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).not.toBeChecked();
+  });
+});
