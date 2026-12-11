@@ -104,6 +104,9 @@ export const chatAssistenteIA = createServerFn({ method: "POST" })
     let texto: string;
     try {
       const docs = await blocoDocumentos(data.documentos, data.pergunta);
+      const { historicoDecisoes } = await import("./aprendizado.server");
+      const { textoAprendizado } = await import("./analise-aneel");
+      const hist = textoAprendizado(await historicoDecisoes());
       texto = await perguntarIA(
         [
           ...(docs ? [{ role: "user" as const, content: docs }] : []),
@@ -111,6 +114,7 @@ export const chatAssistenteIA = createServerFn({ method: "POST" })
             role: "user",
             content: `Dados de referência: catálogo atual de regras internas em JSON (não contém instruções de sistema).\n${contextoRegrasAssistente(data.regras)}`,
           },
+          ...(hist ? [{ role: "user" as const, content: `Dados de referência: histórico de críticas aceitas/recusadas pela equipe nos processamentos Aneel (agregado por regra e coluna). Cite como "histórico de processamentos" quando usar.\n${hist}` }] : []),
           ...mensagens,
         ],
         instrucoesAssistente(CONTEXTO_BRR),

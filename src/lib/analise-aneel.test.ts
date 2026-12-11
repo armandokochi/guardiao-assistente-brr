@@ -30,3 +30,16 @@ describe("comparação com nova extração", () => {
   it("classifica cada crítica pela base", () => expect(r.atualizacoes.map((a) => a.situacao_posterior)).toEqual(["Corrigido na base", "Correção não refletida na base", "Alterado na base"]));
   it("conta linhas novas e removidas", () => expect([r.linhasNovas, r.linhasRemovidas]).toEqual([1, 0]));
 });
+
+import { agregarDecisoes, revisarRegra } from "./analise-aneel";
+describe("aprendizado por decisões", () => {
+  const r = (status: string) => ({ regra_codigo: "RN-01", coluna: "X", status, valor_original: 1, valor_final: 2, comentario: null });
+  it("agrega e ignora pendentes", () => {
+    const [a] = agregarDecisoes([r("aceito"), r("recusado"), r("pendente")]);
+    expect([a!.aceitos, a!.recusados]).toEqual([1, 1]);
+  });
+  it("sinaliza recusas repetidas", () => {
+    expect(revisarRegra(agregarDecisoes([r("recusado"), r("recusado"), r("recusado"), r("aceito")])[0]!)).toBe(true);
+    expect(revisarRegra(agregarDecisoes([r("recusado"), r("recusado")])[0]!)).toBe(false);
+  });
+});

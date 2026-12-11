@@ -118,3 +118,26 @@ export function compararExtracao(anterior: Linha[], nova: Linha[], colunas: stri
   });
   return { atualizacoes, outrasMudancas, linhasNovas: [...idxNova.keys()].filter((x) => !chavesAnt.has(x)).length, linhasRemovidas: [...chavesAnt].filter((x) => !idxNova.has(x)).length };
 }
+
+export type Aprendizado = { regra: string; coluna: string; aceitos: number; recusados: number; exemplos: string[] };
+
+/** Agrega decisões anteriores por regra+coluna: base do aprendizado processamento a processamento (sem treino de modelo). */
+export function agregarDecisoes(rows: { regra_codigo: string; coluna: string; status: string; valor_original: Valor; valor_final: Valor; comentario: string | null }[]): Aprendizado[] {
+  const m = new Map<string, Aprendizado>();
+  for (const r of rows) {
+    if (r.status !== "aceito" && r.status !== "recusado") continue;
+    const k = `${r.regra_codigo}|${r.coluna}`;
+    const a = m.get(k) ?? { regra: r.regra_codigo, coluna: r.coluna, aceitos: 0, recusados: 0, exemplos: [] };
+    if (r.status === "aceito") a.aceitos++; else a.recusados++;
+    if (a.exemplos.length < 3) a.exemplos.push(r.status === "aceito" ? `"${r.valor_original ?? ""}" corrigido para "${r.valor_final ?? ""}"` : `recusada (valor "${r.valor_original ?? ""}" mantido)`);
+    m.set(k, a);
+  }
+  return [...m.values()].sort((x, y) => y.aceitos + y.recusados - (x.aceitos + x.recusados));
+}
+
+/** Recusas repetidas indicam que a regra (ou sua aplicação) precisa de revisão. */
+export const revisarRegra = (a: Aprendizado) => a.recusados >= 3 && a.recusados > a.aceitos;
+
+export function textoAprendizado(lista: Aprendizado[], max = 80): string {
+  return lista.slice(0, max).map((a) => `${a.regra} em ${a.coluna}: ${a.aceitos} aceitas, ${a.recusados} recusadas${revisarRegra(a) ? " (recusas repetidas: provável falso positivo)" : ""}; ex.: ${a.exemplos.join("; ")}`).join("\n");
+}

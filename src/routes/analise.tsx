@@ -15,7 +15,8 @@ import { TIPOS } from "@/lib/planilha";
 import { regrasParaTexto, useRegras } from "@/lib/store";
 import { checagensAutomaticas, type Achado } from "@/lib/analise-aneel";
 import { listarProcessamentos } from "@/lib/formatacao.functions";
-import { decidirAchado, executarAnalise, listarAchados, obterProcessamento } from "@/lib/analise.functions";
+import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento } from "@/lib/analise.functions";
+import { revisarRegra } from "@/lib/analise-aneel";
 
 export const Route = createFileRoute("/analise")({
   head: () => ({
@@ -40,12 +41,15 @@ function Analise() {
   const executar = useServerFn(executarAnalise);
   const listarA = useServerFn(listarAchados);
   const decidir = useServerFn(decidirAchado);
+  const historico = useServerFn(historicoAprendizado);
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
   useEffect(() => { if (!procId && processamentos.data?.[0]) setProcId(processamentos.data[0].id); }, [processamentos.data]);
   const proc = useQuery({ queryKey: ["processamento", procId], queryFn: () => obter({ data: { id: procId } }), enabled: !!procId, retry: false });
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
 
+  const aprendizado = useQuery({ queryKey: ["aprendizado", procId, proc.data?.proc.aba], queryFn: () => historico({ data: { aba: proc.data!.proc.aba, excluir: procId } }), enabled: !!proc.data, retry: false });
+  const memoria = new Map((aprendizado.data ?? []).map((a) => [`${a.regra}|${a.coluna}`, a]));
   const [tipo, setTipo] = useState<string>("Obras em Curso");
   const [regras] = useRegras();
   const [documentos, setDocumentos] = useState<string[]>([]);
@@ -181,6 +185,16 @@ function Analise() {
                   </div>
                   <p className="mt-1">{a.comentario}</p>
                   {a.regra_texto && <p className="mt-1 text-xs text-muted-foreground">{a.regra_texto}</p>}
+                  {(() => {
+                    const h = memoria.get(`${a.regra_codigo}|${a.coluna}`);
+                    if (!h) return null;
+                    return (
+                      <p className={`mt-1 text-xs ${revisarRegra(h) ? "text-destructive" : "text-muted-foreground"}`}>
+                        Já ocorreu em processamentos anteriores: {h.aceitos} aceitas, {h.recusados} recusadas. Ex.: {h.exemplos[0]}.
+                        {revisarRegra(h) && " Recusas repetidas: vale revisar esta regra."}
+                      </p>
+                    );
+                  })()}
                 </div>
                 <div className="text-xs">
                   <p>Original: <b>{mostrar(a.valor_original)}</b></p>
