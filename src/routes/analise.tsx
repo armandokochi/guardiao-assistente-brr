@@ -133,17 +133,21 @@ function Analise() {
       <Cabecalho titulo="Análise de planilhas" subtitulo="Escolha um processamento gerado na Formatação Aneel, aplique as regras e decida cada crítica. Aceitar corrige a célula; recusar mantém o valor original. Tudo fica registrado na auditoria." />
       {processamentos.data && !processamentos.data.length && <p className="text-sm">Nenhum processamento. Gere um em <Link to="/formatacao" className="underline">Formatação Aneel</Link>.</p>}
       {processamentos.isError && <p className="text-sm text-destructive">Não foi possível carregar os processamentos.</p>}
-      <section className="work-toolbar">
+      <section className="work-toolbar flex-col items-stretch">
+        <div className="flex w-full flex-wrap items-start gap-4">
         <label className="w-full space-y-1.5 sm:w-80">
-          <span className="text-xs font-medium text-muted-foreground">Processamento</span>
+          <span className="block text-xs font-medium text-muted-foreground">Processamento</span>
           <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={procId} onChange={(e) => setProcId(e.target.value)}>
             {processamentos.data?.map((p) => <option key={p.id} value={p.id}>{p.nome} ({p.linhas} linhas)</option>)}
           </select>
         </label>
         <Selecao label="Tipo de extração (regras)" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-4">
         <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
         <Button onClick={rodar} disabled={!d || rodando || documentosDisponiveis.isPending}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
         {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
+        </div>
       </section>
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}

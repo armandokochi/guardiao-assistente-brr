@@ -4,6 +4,7 @@
 - [x] Selecionar todos os documentos por padrão e conservar desmarcação manual; 8 testes de Formatação e Análise passaram. Documentos reais não conferidos em sessão autenticada.
 
 # Documentos na Análise
+- [x] Alinhar Processamento e Tipo de extração no topo e os botões em uma linha abaixo; posições conferidas no navegador, 8 testes de documentos passaram. Botão de toda a entrega não exercitado com dados reais por falta de identidade Lovable na sessão de teste.
 - [x] Selecionar todos por padrão na Análise, inclusive após carregamento; testes de seleção e conservação da desmarcação manual passaram.
 
 # Importação TXT na Formatação Aneel
