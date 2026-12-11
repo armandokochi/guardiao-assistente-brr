@@ -307,6 +307,51 @@ export type Database = {
         }
         Relationships: []
       }
+      entregas_aneel: {
+        Row: {
+          abas: string[]
+          created_at: string
+          criado_por: string | null
+          distribuidora: string
+          escolhas: NonNullable<Json>
+          id: string
+          layout_id: string | null
+          referencia: string
+          tipo_laudo: string
+        }
+        ComputedFields: never
+        Insert: {
+          abas?: string[]
+          created_at?: string
+          criado_por?: string | null
+          distribuidora: string
+          escolhas?: NonNullable<Json>
+          id?: string
+          layout_id?: string | null
+          referencia: string
+          tipo_laudo?: string
+        }
+        Update: {
+          abas?: string[]
+          created_at?: string
+          criado_por?: string | null
+          distribuidora?: string
+          escolhas?: NonNullable<Json>
+          id?: string
+          layout_id?: string | null
+          referencia?: string
+          tipo_laudo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entregas_aneel_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "layouts_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       layouts_aneel: {
         Row: {
           arquivo_nome: string | null
@@ -349,6 +394,7 @@ export type Database = {
           criado_por: string | null
           dados_path: string | null
           distribuidora: string | null
+          entrega_id: string | null
           id: string
           juncao: NonNullable<Json>
           layout_id: string | null
@@ -364,6 +410,7 @@ export type Database = {
           criado_por?: string | null
           dados_path?: string | null
           distribuidora?: string | null
+          entrega_id?: string | null
           id?: string
           juncao?: NonNullable<Json>
           layout_id?: string | null
@@ -378,6 +425,7 @@ export type Database = {
           criado_por?: string | null
           dados_path?: string | null
           distribuidora?: string | null
+          entrega_id?: string | null
           id?: string
           juncao?: NonNullable<Json>
           layout_id?: string | null
@@ -386,6 +434,13 @@ export type Database = {
           nome?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "processamentos_aneel_entrega_id_fkey"
+            columns: ["entrega_id"]
+            isOneToOne: false
+            referencedRelation: "entregas_aneel"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "processamentos_aneel_layout_id_fkey"
             columns: ["layout_id"]

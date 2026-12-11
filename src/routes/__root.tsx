@@ -9,7 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { LayoutDashboard, FileSearch, Wand2, FileSpreadsheet, Workflow, ListChecks, MessagesSquare, ShieldAlert, ShieldCheck, PanelLeftClose, Building2, LibraryBig, PanelLeftOpen, Menu, X, UserRound } from "lucide-react";
+import { LayoutDashboard, FileSearch, Wand2, FileSpreadsheet, Workflow, PackageCheck, ListChecks, MessagesSquare, ShieldAlert, ShieldCheck, PanelLeftClose, Building2, LibraryBig, PanelLeftOpen, Menu, X, UserRound } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import "../styles.css";
@@ -104,6 +104,7 @@ const MENU = [
   { to: "/", label: "Painel", icon: LayoutDashboard },
   { to: "/analise", label: "Análise de planilhas", icon: FileSearch },
   { to: "/formatacao", label: "Formatação Aneel", icon: Wand2 },
+  { to: "/entregas", label: "Entregas Aneel", icon: PackageCheck },
   { to: "/regras", label: "Regras de negócio", icon: ListChecks },
   { to: "/distribuidoras", label: "Distribuidoras", icon: Building2 },
   { to: "/layout-aneel", label: "Layout Aneel", icon: FileSpreadsheet },

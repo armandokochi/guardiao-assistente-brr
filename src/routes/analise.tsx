@@ -86,6 +86,29 @@ function Analise() {
     }
   }
 
+  // Entrega inteira: aplica as regras em cada aba consolidada da mesma entrega, uma por vez.
+  const entregaDoProc = processamentos.data?.find((p) => p.id === procId)?.entrega_id ?? null;
+  const daEntrega = (processamentos.data ?? []).filter((p) => entregaDoProc && p.entrega_id === entregaDoProc);
+  const ultimaPorAba = [...new Map([...daEntrega].reverse().map((p) => [p.aba, p])).values()];
+  async function rodarEntrega() {
+    setRodando(true);
+    let total = 0;
+    try {
+      for (const p of ultimaPorAba) {
+        const dp = await obter({ data: { id: p.id } });
+        const auto = checagensAutomaticas(dp.linhas, dp.colunas.map((c) => c.codigo));
+        const r = await executar({ data: { id: p.id, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
+        total += r.total;
+        qc.invalidateQueries({ queryKey: ["achados", p.id] });
+      }
+      toast.success(`${ultimaPorAba.length} abas analisadas, ${total} achados. Escolha cada aba na lista para decidir.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha na análise da entrega.");
+    } finally {
+      setRodando(false);
+    }
+  }
+
   async function decidirUm(a: Achado, aceitar: boolean) {
     try {
       const txt = edicao[a.id];
@@ -116,7 +139,8 @@ function Analise() {
         </label>
         <Selecao label="Tipo de extração (regras)" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
         <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={rodar} disabled={!d || rodando}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras</Button>
+        <Button onClick={rodar} disabled={!d || rodando}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
+        {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
       </section>
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}

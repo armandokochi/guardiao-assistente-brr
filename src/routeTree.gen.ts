@@ -14,6 +14,7 @@ import { Route as AnaliseRouteImport } from './routes/analise'
 import { Route as AssistenteRouteImport } from './routes/assistente'
 import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as DocumentosRouteImport } from './routes/documentos'
+import { Route as EntregasRouteImport } from './routes/entregas'
 import { Route as FormatacaoRouteImport } from './routes/formatacao'
 import { Route as LayoutAneelRouteImport } from './routes/layout-aneel'
 import { Route as ProcessamentosRouteImport } from './routes/processamentos'
@@ -43,6 +44,11 @@ const DistribuidorasRoute = DistribuidorasRouteImport.update({
 const DocumentosRoute = DocumentosRouteImport.update({
   id: '/documentos',
   path: '/documentos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntregasRoute = EntregasRouteImport.update({
+  id: '/entregas',
+  path: '/entregas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FormatacaoRoute = FormatacaoRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/assistente': typeof AssistenteRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
+  '/entregas': typeof EntregasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
   '/processamentos': typeof ProcessamentosRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/assistente': typeof AssistenteRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
+  '/entregas': typeof EntregasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
   '/processamentos': typeof ProcessamentosRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/assistente': typeof AssistenteRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
+  '/entregas': typeof EntregasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
   '/processamentos': typeof ProcessamentosRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/assistente'
     | '/distribuidoras'
     | '/documentos'
+    | '/entregas'
     | '/formatacao'
     | '/layout-aneel'
     | '/processamentos'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/assistente'
     | '/distribuidoras'
     | '/documentos'
+    | '/entregas'
     | '/formatacao'
     | '/layout-aneel'
     | '/processamentos'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/assistente'
     | '/distribuidoras'
     | '/documentos'
+    | '/entregas'
     | '/formatacao'
     | '/layout-aneel'
     | '/processamentos'
@@ -153,6 +165,7 @@ export interface RootRouteChildren {
   AssistenteRoute: typeof AssistenteRoute
   DistribuidorasRoute: typeof DistribuidorasRoute
   DocumentosRoute: typeof DocumentosRoute
+  EntregasRoute: typeof EntregasRoute
   FormatacaoRoute: typeof FormatacaoRoute
   LayoutAneelRoute: typeof LayoutAneelRoute
   ProcessamentosRoute: typeof ProcessamentosRoute
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/documentos'
       fullPath: '/documentos'
       preLoaderRoute: typeof DocumentosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entregas': {
+      id: '/entregas'
+      path: '/entregas'
+      fullPath: '/entregas'
+      preLoaderRoute: typeof EntregasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/formatacao': {
@@ -241,6 +261,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssistenteRoute: AssistenteRoute,
   DistribuidorasRoute: DistribuidorasRoute,
   DocumentosRoute: DocumentosRoute,
+  EntregasRoute: EntregasRoute,
   FormatacaoRoute: FormatacaoRoute,
   LayoutAneelRoute: LayoutAneelRoute,
   ProcessamentosRoute: ProcessamentosRoute,

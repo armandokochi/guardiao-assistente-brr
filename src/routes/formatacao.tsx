@@ -15,6 +15,7 @@ import { SeletorDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import type { Linha } from "@/lib/planilha";
 import { ajustarJuncao, baixarAneel, consolidar, lerFontes, reaproveitarMapa, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
+import { listarEntregas } from "@/lib/entregas.functions";
 import { listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
@@ -39,6 +40,9 @@ function Formatacao() {
   const sugerir = useServerFn(sugerirMapeamentoIA);
   const ultimo = useServerFn(ultimoMapeamento);
   const salvar = useServerFn(salvarProcessamento);
+  const listarE = useServerFn(listarEntregas);
+  const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listarE(), retry: false });
+  const [entregaId, setEntregaId] = useState("");
   const layouts = useQuery({ queryKey: ["layouts-aneel"], queryFn: () => listarL(), retry: false });
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const layout = layouts.data?.find((l) => l.atual);
@@ -150,9 +154,10 @@ function Formatacao() {
     setOcupado("salvar");
     const nome = `${destino.aba} - ${dist} - ${new Date().toLocaleDateString("pt-BR")}`;
     try {
-      await salvar({ data: { layoutId: layout?.id ?? null, aba: destino.aba, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, linhas: saida.linhas.length, dados: JSON.stringify(saida.linhas) } });
+      await salvar({ data: { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino.aba, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, linhas: saida.linhas.length, dados: JSON.stringify(saida.linhas) } });
       baixarAneel(destino, saida.linhas, `${nome.replace(/[^\w-]+/g, "_")}_ANEEL.xlsx`);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
+      qc.invalidateQueries({ queryKey: ["entrega"] });
       toast.success("Processamento salvo. Ele ficará disponível para a Análise.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao salvar.");
@@ -174,6 +179,13 @@ function Formatacao() {
 
       <section className="work-toolbar">
         <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
+        <label className="w-full space-y-1.5 sm:w-64">
+          <span className="text-xs font-medium text-muted-foreground">Entrega Aneel</span>
+          <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} onChange={(e) => setEntregaId(e.target.value)}>
+            <option value="">Sem entrega</option>
+            {entregas.data?.filter((e) => e.distribuidora === dist).map((e) => <option key={e.id} value={e.id}>{e.referencia.split("-").reverse().join("/")} · {e.tipo_laudo}</option>)}
+          </select>
+        </label>
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Extrações (várias)</p>
           <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files)} />

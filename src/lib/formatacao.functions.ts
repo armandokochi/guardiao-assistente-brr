@@ -116,6 +116,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({
       layoutId: z.string().uuid().nullable(),
+      entregaId: z.string().uuid().nullable().optional(),
       aba: z.string().max(120),
       distribuidora: z.string().max(200),
       nome: z.string().trim().min(1).max(200),
@@ -134,7 +135,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     const path = await guardar(`processamentos/${id}.json`, new TextEncoder().encode(data.dados), "application/json");
     const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
       id, layout_id: data.layoutId, aba: data.aba, distribuidora: data.distribuidora, nome: data.nome, arquivos: data.arquivos,
-      juncao: data.juncao, mapeamento: data.mapa, linhas: data.linhas, dados_path: path, criado_por: user.displayName ?? user.userId,
+      juncao: data.juncao, mapeamento: data.mapa, linhas: data.linhas, dados_path: path, entrega_id: data.entregaId ?? null, criado_por: user.displayName ?? user.userId,
     });
     if (error) throw new Error("Falha ao salvar o processamento.");
     return { id };
@@ -143,7 +144,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
 export const listarProcessamentos = createServerFn({ method: "GET" }).handler(async () => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,distribuidora,nome,arquivos,linhas,criado_por,created_at").order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,distribuidora,nome,arquivos,linhas,criado_por,created_at,entrega_id").order("created_at", { ascending: false }).limit(100);
   if (error) throw new Error("Não foi possível listar os processamentos.");
   return data ?? [];
 });
