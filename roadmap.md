@@ -45,3 +45,4 @@
 - [x] Etapa 3: Risco de glosa como auditoria (mudança detectada reenviando nova extração e comparando)
 - [x] Etapa 4: Aprendizado por histórico de decisões e mapeamentos
 - [x] Tela Processamentos: revisão passo a passo
+- [ ] Mostrar sigla + nome por extenso das abas Aneel (aguarda aprovação)
