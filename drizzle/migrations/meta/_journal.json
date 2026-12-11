@@ -15,6 +15,13 @@
       "when": 1796403690376,
       "tag": "0001_conversa_assistente_por_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797007000147,
+      "tag": "0002_layouts_e_processamentos_aneel",
+      "breakpoints": true
     }
   ]
 }

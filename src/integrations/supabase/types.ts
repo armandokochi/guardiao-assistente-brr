@@ -226,6 +226,94 @@ export type Database = {
         }
         Relationships: []
       }
+      layouts_aneel: {
+        Row: {
+          arquivo_nome: string | null
+          arquivo_path: string | null
+          atual: boolean
+          created_at: string
+          criado_por: string | null
+          estrutura: NonNullable<Json>
+          id: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          atual?: boolean
+          created_at?: string
+          criado_por?: string | null
+          estrutura?: NonNullable<Json>
+          id?: string
+          nome: string
+        }
+        Update: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          atual?: boolean
+          created_at?: string
+          criado_por?: string | null
+          estrutura?: NonNullable<Json>
+          id?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      processamentos_aneel: {
+        Row: {
+          aba: string
+          arquivos: string[]
+          created_at: string
+          criado_por: string | null
+          dados_path: string | null
+          distribuidora: string | null
+          id: string
+          juncao: NonNullable<Json>
+          layout_id: string | null
+          linhas: number
+          mapeamento: NonNullable<Json>
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          arquivos?: string[]
+          created_at?: string
+          criado_por?: string | null
+          dados_path?: string | null
+          distribuidora?: string | null
+          id?: string
+          juncao?: NonNullable<Json>
+          layout_id?: string | null
+          linhas?: number
+          mapeamento?: NonNullable<Json>
+          nome: string
+        }
+        Update: {
+          aba?: string
+          arquivos?: string[]
+          created_at?: string
+          criado_por?: string | null
+          dados_path?: string | null
+          distribuidora?: string | null
+          id?: string
+          juncao?: NonNullable<Json>
+          layout_id?: string | null
+          linhas?: number
+          mapeamento?: NonNullable<Json>
+          nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processamentos_aneel_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "layouts_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

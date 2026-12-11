@@ -24,3 +24,5 @@
 - Rule catalog migrations are versioned in browser storage, replace only known seed examples and preserve custom entries and later deletions; extraction remains `tipo`, classification uses `categoria`, and pending rules carry a non-verifiable instruction in AI context.
 - UI text is Portuguese (pt-BR).
 - Shared application chrome belongs in the root route; visual tokens and shared workspace/table styles belong in `src/styles.css` — keeps all work pages consistent without changing domain logic.
+- Aneel formatting targets the current `layouts_aneel` version (structure parsed in the browser by `src/lib/layout-aneel.ts`, never hard-coded columns); users replace the layout file when Aneel changes it — keeps the destination adherent without code changes.
+- Formatting joins sources deterministically in `src/lib/formatacao.ts`; the LLM only suggests join keys and column mapping, invalid origins are dropped, and approved mappings are saved per processing (`processamentos_aneel`, data JSON in private bucket `planilhas`) for reuse and for the Análise step.

@@ -15,6 +15,7 @@ import { Route as AssistenteRouteImport } from './routes/assistente'
 import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as DocumentosRouteImport } from './routes/documentos'
 import { Route as FormatacaoRouteImport } from './routes/formatacao'
+import { Route as LayoutAneelRouteImport } from './routes/layout-aneel'
 import { Route as RegrasRouteImport } from './routes/regras'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 
@@ -48,6 +49,11 @@ const FormatacaoRoute = FormatacaoRouteImport.update({
   path: '/formatacao',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LayoutAneelRoute = LayoutAneelRouteImport.update({
+  id: '/layout-aneel',
+  path: '/layout-aneel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegrasRoute = RegrasRouteImport.update({
   id: '/regras',
   path: '/regras',
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/formatacao': typeof FormatacaoRoute
+  '/layout-aneel': typeof LayoutAneelRoute
   '/regras': typeof RegrasRoute
   '/relatorios': typeof RelatoriosRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/formatacao': typeof FormatacaoRoute
+  '/layout-aneel': typeof LayoutAneelRoute
   '/regras': typeof RegrasRoute
   '/relatorios': typeof RelatoriosRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/formatacao': typeof FormatacaoRoute
+  '/layout-aneel': typeof LayoutAneelRoute
   '/regras': typeof RegrasRoute
   '/relatorios': typeof RelatoriosRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/distribuidoras'
     | '/documentos'
     | '/formatacao'
+    | '/layout-aneel'
     | '/regras'
     | '/relatorios'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/distribuidoras'
     | '/documentos'
     | '/formatacao'
+    | '/layout-aneel'
     | '/regras'
     | '/relatorios'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/distribuidoras'
     | '/documentos'
     | '/formatacao'
+    | '/layout-aneel'
     | '/regras'
     | '/relatorios'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   DistribuidorasRoute: typeof DistribuidorasRoute
   DocumentosRoute: typeof DocumentosRoute
   FormatacaoRoute: typeof FormatacaoRoute
+  LayoutAneelRoute: typeof LayoutAneelRoute
   RegrasRoute: typeof RegrasRoute
   RelatoriosRoute: typeof RelatoriosRoute
 }
@@ -178,6 +191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FormatacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/layout-aneel': {
+      id: '/layout-aneel'
+      path: '/layout-aneel'
+      fullPath: '/layout-aneel'
+      preLoaderRoute: typeof LayoutAneelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/regras': {
       id: '/regras'
       path: '/regras'
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   DistribuidorasRoute: DistribuidorasRoute,
   DocumentosRoute: DocumentosRoute,
   FormatacaoRoute: FormatacaoRoute,
+  LayoutAneelRoute: LayoutAneelRoute,
   RegrasRoute: RegrasRoute,
   RelatoriosRoute: RelatoriosRoute,
 }

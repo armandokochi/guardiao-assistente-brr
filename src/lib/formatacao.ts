@@ -1,0 +1,109 @@
+import * as XLSX from "xlsx";
+import { z } from "zod";
+import { normalizarData, normalizarNumero, type Linha } from "./planilha";
+import type { AbaLayout } from "./layout-aneel";
+
+/** Uma fonte = uma aba de um arquivo de extração. */
+export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[] };
+
+export const origemSchema = z.object({ fonte: z.string().max(400), coluna: z.string().max(300) });
+export const itemMapaSchema = z.object({
+  codigo: z.string().max(120),
+  origem: origemSchema.nullable(),
+  justificativa: z.string().max(1000).optional(),
+});
+export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300) });
+export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50) });
+export type ItemMapa = z.infer<typeof itemMapaSchema>;
+export type Juncao = z.infer<typeof juncaoSchema>;
+
+export const idFonte = (arquivo: string, aba: string) => `${arquivo} › ${aba}`;
+
+export async function lerFontes(file: File): Promise<Fonte[]> {
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+  return wb.SheetNames.map((aba) => {
+    const linhas = XLSX.utils.sheet_to_json<Linha>(wb.Sheets[aba]!, { defval: null });
+    const colunas = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
+    return { id: idFonte(file.name, aba), arquivo: file.name, aba, colunas, linhas };
+  }).filter((f) => f.linhas.length > 0);
+}
+
+const chave = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim().toUpperCase());
+
+function normalizar(v: unknown) {
+  if (v === null || v === undefined || v === "") return null;
+  const d = normalizarData(v);
+  if (d) return d;
+  const n = normalizarNumero(v);
+  if (n !== null) return n;
+  return typeof v === "string" ? v.trim() : v;
+}
+
+/**
+ * Junta as fontes a partir da base (uma linha de saída por linha da base) e
+ * preenche cada coluna Aneel pela origem aprovada. Ligação: 1ª linha da fonte com a mesma chave.
+ */
+export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], destino: AbaLayout) {
+  const porId = new Map(fontes.map((f) => [f.id, f]));
+  const base = porId.get(juncao.base);
+  if (!base) throw new Error("Escolha a planilha base da junção.");
+  const indices = new Map<string, { lig: Juncao["ligacoes"][number]; idx: Map<string, Linha> }>();
+  for (const lig of juncao.ligacoes) {
+    const f = porId.get(lig.fonte);
+    if (!f || f.id === base.id) continue;
+    const idx = new Map<string, Linha>();
+    for (const l of f.linhas) {
+      const k = chave(l[lig.chaveFonte]);
+      if (k && !idx.has(k)) idx.set(k, l);
+    }
+    indices.set(f.id, { lig, idx });
+  }
+  const porCodigo = new Map(mapa.map((m) => [m.codigo, m]));
+  let semLigacao = 0;
+  const linhas = base.linhas.map((lb) => {
+    const out: Linha = {};
+    let faltou = false;
+    for (const c of destino.colunas) {
+      const o = porCodigo.get(c.codigo)?.origem;
+      if (!o) { out[c.codigo] = null; continue; }
+      if (o.fonte === base.id) { out[c.codigo] = normalizar(lb[o.coluna]); continue; }
+      const ix = indices.get(o.fonte);
+      const par = ix ? ix.idx.get(chave(lb[ix.lig.chaveBase])) : undefined;
+      if (!par) faltou = true;
+      out[c.codigo] = par ? normalizar(par[o.coluna]) : null;
+    }
+    if (faltou) semLigacao++;
+    return out;
+  });
+  return { linhas, semLigacao };
+}
+
+/** Remove do mapeamento sugerido origens que não existem nas fontes enviadas. */
+export function validarMapa(mapa: ItemMapa[], fontes: Fonte[], destino: AbaLayout): ItemMapa[] {
+  const cols = new Map(fontes.map((f) => [f.id, new Set(f.colunas)]));
+  const sugerido = new Map(mapa.map((m) => [m.codigo, m]));
+  return destino.colunas.map((c) => {
+    const m = sugerido.get(c.codigo);
+    const ok = m?.origem && cols.get(m.origem.fonte)?.has(m.origem.coluna);
+    return { codigo: c.codigo, origem: ok ? m!.origem : null, justificativa: ok ? m?.justificativa : undefined };
+  });
+}
+
+/** Reaproveita um mapeamento aprovado antes, trocando o nome do arquivo pelo atual quando a aba e a coluna existem. */
+export function reaproveitarMapa(anterior: ItemMapa[], fontes: Fonte[], destino: AbaLayout): ItemMapa[] {
+  const ajustado = anterior.map((m) => {
+    if (!m.origem) return m;
+    const aba = m.origem.fonte.split(" › ").pop();
+    const f = fontes.find((x) => x.id === m.origem!.fonte) ?? fontes.find((x) => x.aba === aba && x.colunas.includes(m.origem!.coluna));
+    return f ? { ...m, origem: { fonte: f.id, coluna: m.origem.coluna } } : { ...m, origem: null };
+  });
+  return validarMapa(ajustado, fontes, destino);
+}
+
+export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
+  const aoa: unknown[][] = [[destino.titulo], [], destino.colunas.map((c) => c.nome), destino.colunas.map((c) => c.codigo)];
+  for (const l of linhas) aoa.push(destino.colunas.map((c) => l[c.codigo] ?? null));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), destino.aba.slice(0, 31));
+  XLSX.writeFile(wb, nome);
+}

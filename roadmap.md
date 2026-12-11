@@ -40,7 +40,7 @@
 - [ ] Validar com um documento real (ex.: REN 1.000/2021) e uma pergunta da Gisele
 
 ## Fluxo core (aguardando aprovação da Etapa 1)
-- [ ] Etapa 1: Formatação Aneel multi-planilhas com layout oficial trocável (tela "Layout Aneel")
+- [x] Etapa 1: Formatação Aneel multi-planilhas com layout oficial trocável (tela "Layout Aneel")
 - [ ] Etapa 2: Análise célula a célula com aceitar/recusar e correção
 - [ ] Etapa 3: Risco de glosa como auditoria (mudança detectada reenviando nova extração e comparando)
 - [ ] Etapa 4: Aprendizado por histórico de decisões e mapeamentos
