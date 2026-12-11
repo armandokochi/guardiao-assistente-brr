@@ -1,0 +1,57 @@
+import type { ComponentType } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(async () => []), listarProcessamentos: vi.fn(async () => []), carregarProcessamentoAntigo: vi.fn(), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
+vi.mock("@/lib/entregas.functions", () => ({ listarEntregas: vi.fn(async () => []) }));
+vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
+vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () => "" }));
+vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
+import { carregarProcessamentoAntigo, salvarProcessamento } from "@/lib/formatacao.functions";
+import { carregarFontes } from "@/lib/carregar-fontes";
+import { Route } from "@/routes/formatacao";
+const Formatacao = Route.options.component as ComponentType;
+const destino = { aba: "AIS", titulo: "AIS", colunas: [{ codigo: "Cd_ODI", nome: "ODI" }] };
+const antigo = { id: "00000000-0000-4000-8000-000000000001", nome: "Antigo AIS", distribuidora: "Empresa", arquivos: ["origem.xlsx"], created_at: "2026-12-01", layoutNome: "Layout anterior", destino, linhas: [{ Cd_ODI: 100 }], juncao: { base: "origem.xlsx › bens", ligacoes: [] }, mapa: [{ codigo: "Cd_ODI", origem: { fonte: "origem.xlsx › bens", coluna: "ODI" } }] };
+function abrir() {
+ const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+ client.setQueryData(["layouts-aneel"], [{ id: "layout", atual: true, estrutura: [destino] }]);
+ client.setQueryData(["processamentos-aneel"], [{ ...antigo, aba: "AIS", linhas: 1, criado_por: "Equipe" }]);
+ for (const key of ["documentos", "entregas-aneel"]) client.setQueryData([key], []);
+ render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+}
+afterEach(() => { cleanup(); vi.resetAllMocks(); });
+describe("revisão de processamento antigo", () => {
+ it("recupera resultado e layout antigo sem salvar ou exigir extrações", async () => {
+  vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
+  abrir(); fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Processamento antigo em revisão" })).toBeInTheDocument());
+  expect(screen.getByRole("cell", { name: "100" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeDisabled();
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+ });
+ it("permite reaproveitar configurações após reenvio e preserva o registro antigo", async () => {
+  vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
+  vi.mocked(carregarFontes).mockResolvedValue([{ id: "novo.xlsx › bens", arquivo: "novo.xlsx", aba: "bens", colunas: ["ODI"], linhas: [{ ODI: 200 }] }]);
+  abrir(); fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeInTheDocument());
+  fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "novo.xlsx")] } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Reaproveitar configurações" }));
+  expect(screen.getByRole("combobox", { name: "Origem de Cd_ODI" })).toHaveValue("novo.xlsx › bens|||ODI");
+  expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeDisabled();
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+ });
+ it("recusar confirmação mantém a revisão anterior", async () => {
+  vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
+  const confirmacao = vi.spyOn(window, "confirm").mockReturnValue(false);
+  abrir(); fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Processamento antigo em revisão" })).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
+  expect(carregarProcessamentoAntigo).toHaveBeenCalledOnce();
+  expect(confirmacao).toHaveBeenCalledOnce();
+  confirmacao.mockRestore();
+ });
+});

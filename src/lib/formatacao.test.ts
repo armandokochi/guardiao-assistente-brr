@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { carregarFontes } from "./carregar-fontes";
-import { consolidar, lerFontes, reaproveitarMapa, validarMapa, type Fonte } from "./formatacao";
+import { consolidar, lerFontes, reaproveitarConfiguracoes, reaproveitarMapa, validarMapa, type Fonte } from "./formatacao";
 import { lerEstrutura } from "./layout-aneel";
 
 const destino = { aba: "AIS", titulo: "AIS", colunas: [{ nome: "Nº ODI", codigo: "Cd_ODI" }, { nome: "Valor", codigo: "Vl_VOC" }, { nome: "Descrição", codigo: "txt_Desc" }] };
@@ -170,3 +170,18 @@ describe("sugestão de abas de destino", () => {
   });
   it("descarta abas abaixo do mínimo", () => expect(sugerirAbas([{ colunas: ["x"] }], abas as never)).toEqual([]));
 });
+
+ describe("configurações de processamento antigo", () => {
+  it("exige reenvio das extrações", () => {
+    expect(() => reaproveitarConfiguracoes({ juncao: { base: a.id, ligacoes: [] }, mapa: [] }, [], destino)).toThrow("Reenvie as extrações");
+  });
+  it("reaproveita base, ligação e mapeamento com novos nomes sem alterar o antigo", () => {
+    const anterior = { juncao: { base: a.id, ligacoes: [{ fonte: b.id, chaveBase: "ODI", chaveFonte: "NUM_ODI" }] }, mapa: [{ codigo: "Cd_ODI", origem: { fonte: a.id, coluna: "ODI" } }, { codigo: "txt_Desc", origem: { fonte: b.id, coluna: "DESC" } }] };
+    const copia = structuredClone(anterior);
+    const novas = [{ ...a, id: "novo.xlsx › bens" }, { ...b, id: "novo2.xlsx › obras" }];
+    const resultado = reaproveitarConfiguracoes(anterior, novas, destino);
+    expect(resultado.juncao).toEqual({ base: novas[0]!.id, ligacoes: [{ fonte: novas[1]!.id, chaveBase: "ODI", chaveFonte: "NUM_ODI" }] });
+    expect(resultado.mapa.find((m) => m.codigo === "txt_Desc")?.origem?.fonte).toBe(novas[1]!.id);
+    expect(anterior).toEqual(copia);
+  });
+ });

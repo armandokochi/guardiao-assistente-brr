@@ -12,6 +12,25 @@ async function exigirUsuario() {
 
 export type LayoutResumo = { id: string; nome: string; arquivo_nome: string | null; atual: boolean; criado_por: string | null; created_at: string; estrutura: AbaLayout[] };
 
+export const carregarProcessamentoAntigo = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { ler } = await import("./formatacao.server");
+    const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,arquivos,juncao,mapeamento,dados_path,layout_id,created_at").eq("id", data.id).single();
+    if (error || !p?.dados_path || !p.layout_id) throw new Error("Não foi possível recuperar o processamento e seu layout original.");
+    const { data: l, error: erroLayout } = await supabaseAdmin.from("layouts_aneel").select("nome,estrutura").eq("id", p.layout_id).single();
+    const estrutura = estruturaSchema.safeParse(l?.estrutura);
+    const destino = estrutura.success ? estrutura.data.find((a) => a.aba === p.aba) : null;
+    if (erroLayout || !destino) throw new Error("O layout original deste processamento não está disponível.");
+    const linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(JSON.parse(await ler(p.dados_path)));
+    const juncao = juncaoSchema.safeParse(p.juncao);
+    const mapa = z.array(itemMapaSchema).safeParse(p.mapeamento);
+    return { id: p.id, nome: p.nome, distribuidora: p.distribuidora, arquivos: p.arquivos, created_at: p.created_at, layoutNome: l?.nome ?? "Layout original", destino, linhas,
+      juncao: juncao.success ? juncao.data : { base: "", ligacoes: [] }, mapa: mapa.success ? mapa.data : [] };
+  });
+
 export const listarLayouts = createServerFn({ method: "GET" }).handler(async (): Promise<LayoutResumo[]> => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

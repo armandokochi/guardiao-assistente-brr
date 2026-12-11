@@ -138,6 +138,12 @@ export function reaproveitarMapa(anterior: ItemMapa[], fontes: Fonte[], destino:
   return validarMapa(ajustado, fontes, destino);
 }
 
+/** Restore only valid configuration against reuploaded sources and the current layout. */
+export function reaproveitarConfiguracoes(anterior: { juncao: Juncao; mapa: ItemMapa[] }, fontes: Fonte[], destino: AbaLayout) {
+  if (!fontes.length) throw new Error("Reenvie as extrações antes de reaproveitar as configurações.");
+  return { juncao: ajustarJuncao(anterior.juncao, fontes), mapa: reaproveitarMapa(anterior.mapa, fontes, destino) };
+}
+
 export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
   const aoa: unknown[][] = [[destino.titulo], [], destino.colunas.map((c) => c.nome), destino.colunas.map((c) => c.codigo)];
   for (const l of linhas) aoa.push(destino.colunas.map((c) => l[c.codigo] ?? null));

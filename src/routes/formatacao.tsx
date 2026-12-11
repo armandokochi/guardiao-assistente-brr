@@ -14,10 +14,10 @@ import { Selecao } from "@/components/Selecao";
 import { SeletorDocumentos, useDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import type { Linha } from "@/lib/planilha";
-import { ajustarJuncao, baixarAneel, consolidar, reaproveitarMapa, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
+import { ajustarJuncao, baixarAneel, consolidar, reaproveitarMapa, reaproveitarConfiguracoes, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
 import { carregarFontes, type ArquivoLeitura } from "@/lib/carregar-fontes";
 import { listarEntregas } from "@/lib/entregas.functions";
-import { listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
+import { carregarProcessamentoAntigo, listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
   head: () => ({
@@ -44,6 +44,9 @@ function Formatacao() {
   const ultimo = useServerFn(ultimoMapeamento);
   const salvar = useServerFn(salvarProcessamento);
   const listarE = useServerFn(listarEntregas);
+  const recuperar = useServerFn(carregarProcessamentoAntigo);
+  const [antigo, setAntigo] = useState<Awaited<ReturnType<typeof carregarProcessamentoAntigo>> | null>(null);
+  const [carregandoAntigo, setCarregandoAntigo] = useState(false);
   const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listarE(), retry: false });
   const [entregaId, setEntregaId] = useState("");
   const layouts = useQuery({ queryKey: ["layouts-aneel"], queryFn: () => listarL(), retry: false });
@@ -141,6 +144,28 @@ function Formatacao() {
     }
   }
 
+  async function carregarAntigo(id: string) {
+    if ((fontes.length || saida || selecionadas.length || antigo) && !window.confirm("Carregar este processamento para revisão? O resultado em revisão será substituído; suas extrações atuais serão preservadas.")) return;
+    setCarregandoAntigo(true);
+    try { setAntigo(await recuperar({ data: { id } })); }
+    catch (erro) { toast.error(erro instanceof Error ? erro.message : "Não foi possível recuperar o processamento."); }
+    finally { setCarregandoAntigo(false); }
+  }
+
+  function reaproveitarAntigo() {
+    if (!antigo) return;
+    const atual = abas.find((a) => a.aba === antigo.destino.aba);
+    if (!atual) { toast.error("Esta aba não existe no layout atual. Confira o Layout Aneel antes de continuar."); return; }
+    if ((mapa.some((m) => m.origem) || saida || selecionadas.length) && !window.confirm("Substituir o trabalho atual da Formatação pelas configurações deste processamento? O registro antigo não será alterado.")) return;
+    try {
+      const config = reaproveitarConfiguracoes(antigo, fontes, atual);
+      setSelecionadas([atual.aba]); setAbaNome(atual.aba); setEstados({});
+      setJuncao(config.juncao); setMapa(config.mapa); setSaida(null);
+      setObservacoes(`Configurações reaproveitadas de "${antigo.nome}". Revise todas as origens e ligações antes de aprovar.`);
+      toast.success("Configurações reaproveitadas. Revise o mapeamento e gere uma nova prévia.");
+    } catch (erro) { toast.error(erro instanceof Error ? erro.message : "Falha ao reaproveitar configurações."); }
+  }
+
   async function sugerirIA() {
     if (!destino || !fontes.length) return;
     setOcupado("ia");
@@ -233,7 +258,7 @@ function Formatacao() {
 
       {arquivosLeitura.length > 0 && (
         <Card role="region" className="mt-6 p-4" aria-label="Arquivos selecionados" aria-busy={lendo}>
-          <p className="text-sm font-medium">Arquivos selecionados ({arquivosLeitura.length})</p>
+          <details open className="group/area"><summary className="cursor-pointer text-sm font-medium">Arquivos selecionados ({arquivosLeitura.length}) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
           <p role="status" className="my-2 flex items-center gap-2 text-xs text-muted-foreground">
             {lendo && <Loader2 className="h-4 w-4 animate-spin" />}
             {lendo ? `Lendo arquivos: ${arquivosLeitura.filter((a) => ["Lido", "Ignorado", "Erro"].includes(a.situacao)).length} de ${arquivosLeitura.length} finalizados.` : `Leitura finalizada: ${arquivosLeitura.filter((a) => a.situacao === "Carregado").length} arquivo(s) carregado(s), ${arquivosLeitura.filter((a) => a.situacao === "Ignorado").length} ignorado(s).`}
@@ -250,11 +275,11 @@ function Formatacao() {
             ))}
           </ul>
           {!lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido") && <p className="mt-2 text-xs text-destructive">O lote não foi incluído. Corrija a falha e selecione os arquivos novamente; as extrações anteriores foram preservadas.</p>}
-        </Card>
+        </details></Card>
       )}
 
       <Card className="mt-6 p-4">
-        <p className="text-sm font-medium">Abas Aneel de destino</p>
+        <details open className="group/area"><summary className="cursor-pointer text-sm font-medium">Abas Aneel de destino ({selecionadas.length} selecionadas) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         <p className="mb-3 text-xs text-muted-foreground">Selecione uma ou mais. Cada aba tem a sua junção, o seu mapeamento e a sua aprovação, e gera um processamento separado.</p>
         {fontes.length > 0 && (
           <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
@@ -273,7 +298,7 @@ function Formatacao() {
             return <button key={a.aba} type="button" aria-pressed={on} onClick={() => alternarAba(a.aba)} className={`rounded-full border px-3 py-1 text-xs transition-colors ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/50"}`}>{nomeAba(a.aba)}</button>;
           })}
         </div>
-      </Card>
+      </details></Card>
 
       {selecionadas.length > 0 && (
         <div role="tablist" aria-label="Aba em edição" className="mt-6 flex flex-wrap gap-1 border-b border-border">
@@ -283,8 +308,8 @@ function Formatacao() {
 
       {fontes.length > 0 && (
         <Card className="mt-6 p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm font-medium">Planilhas carregadas ({fontes.length} abas)</p>
+          <details open className="group/area"><summary className="cursor-pointer text-sm font-medium">Planilhas carregadas ({fontes.length} abas) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+          <div className="my-3 flex justify-end">
             <Button size="sm" variant="ghost" disabled={lendo} onClick={() => { setFontes([]); setArquivosLeitura([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -320,7 +345,7 @@ function Formatacao() {
               {!outras.length && <p className="text-xs text-muted-foreground">Só uma planilha: não há junção.</p>}
             </div>
           </div>
-        </Card>
+        </details></Card>
       )}
 
       {destino && fontes.length > 0 && (
@@ -378,20 +403,40 @@ function Formatacao() {
       )}
 
       <Card className="mt-6 overflow-x-auto p-2">
-        <p className="p-3 text-sm font-medium">Processamentos gerados</p>
+        <details open className="group/area"><summary className="cursor-pointer p-3 text-sm font-medium">Processamentos gerados ({processamentos.data?.length ?? 0}) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         {processamentos.isError && <p className="p-3 text-sm text-destructive">Não foi possível carregar os processamentos.</p>}
         {processamentos.data && !processamentos.data.length && <p className="p-3 text-sm text-muted-foreground">Nenhum processamento ainda.</p>}
         {!!processamentos.data?.length && (
           <Table>
-            <TableHeader><TableRow><TableHead>Nome</TableHead><TableHead>Aba</TableHead><TableHead>Linhas</TableHead><TableHead>Arquivos</TableHead><TableHead>Por</TableHead><TableHead>Data</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Nome</TableHead><TableHead>Aba</TableHead><TableHead>Linhas</TableHead><TableHead>Arquivos</TableHead><TableHead>Por</TableHead><TableHead>Data</TableHead><TableHead>Ações</TableHead></TableRow></TableHeader>
             <TableBody>
               {processamentos.data.map((p) => (
-                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{nomeAba(p.aba)}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell></TableRow>
+                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{nomeAba(p.aba)}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell><TableCell><Button size="sm" variant="outline" disabled={carregandoAntigo || lendo || !!ocupado} onClick={() => carregarAntigo(p.id)}>Carregar processamento</Button></TableCell></TableRow>
               ))}
             </TableBody>
           </Table>
         )}
-      </Card>
+      </details></Card>
+      {antigo && (
+        <Card className="mt-6 overflow-x-auto p-4" role="region" aria-label="Processamento antigo em revisão">
+          <p className="text-sm font-medium">Processamento antigo · {antigo.nome}</p>
+          <p className="my-2 text-xs text-muted-foreground">{nomeAba(antigo.destino.aba)} · {antigo.layoutNome} · {antigo.linhas.length} linhas. Resultado salvo; arquivos originais precisam ser reenviados. Nenhum registro será sobrescrito.</p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => baixarAneel(antigo.destino, antigo.linhas, `Processamento_${antigo.id}_ANEEL.xlsx`)}>Baixar resultado salvo</Button>
+            <Button disabled={!fontes.length || lendo || !!ocupado} onClick={reaproveitarAntigo}>Reaproveitar configurações</Button>
+            <Button variant="ghost" onClick={() => setAntigo(null)}>Fechar revisão</Button>
+          </div>
+          <p className="text-xs">Base: {antigo.juncao.base || "Sem junção registrada"}</p>
+          {antigo.juncao.ligacoes.map((l, i) => <p key={i} className="text-xs">{l.fonte}: {l.chaveFonte} → {l.chaveBase}</p>)}
+          <details className="my-3"><summary className="cursor-pointer text-sm">Mapeamento salvo ({antigo.mapa.length} colunas)</summary>
+            {antigo.mapa.map((m) => <p key={m.codigo} className="text-xs">{m.codigo}: {m.origem ? `${m.origem.fonte} · ${m.origem.coluna}` : "Sem origem"}</p>)}
+          </details>
+          <p className="my-2 text-xs text-muted-foreground">Prévia do resultado salvo: {Math.min(20, antigo.linhas.length)} de {antigo.linhas.length} linhas.</p>
+          <Table><TableHeader><TableRow>{antigo.destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}</TableHead>)}</TableRow></TableHeader>
+            <TableBody>{antigo.linhas.slice(0, 20).map((linha, i) => <TableRow key={i}>{antigo.destino.colunas.map((c) => <TableCell key={c.codigo}>{String(linha[c.codigo] ?? "")}</TableCell>)}</TableRow>)}</TableBody>
+          </Table>
+        </Card>
+      )}
     </div>
   );
 }
