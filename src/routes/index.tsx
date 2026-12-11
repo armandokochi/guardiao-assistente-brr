@@ -38,7 +38,6 @@ function Painel() {
     <div className="workspace-page">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div><h1 className="text-xl font-semibold">{primeiroNome ? `Olá, ${primeiroNome}!` : "Guardião Auxiliar BRR"}</h1><p className="mt-1.5 text-xs text-muted-foreground">Guardião Auxiliar BRR · Contabilidade Patrimonial</p></div>
-        <Button asChild size="sm"><Link to="/analise"><FileSearch /> Nova análise</Link></Button>
       </header>
       <h2 className="mb-3 text-sm font-medium">Indicadores do piloto</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
