@@ -33,8 +33,13 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
   const txt = /\.txt$/i.test(file.name);
   let texto = "";
   if (txt) {
-    try { texto = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
-    catch { texto = new TextDecoder("windows-1252").decode(buf); }
+    const bytes = new Uint8Array(buf);
+    const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
+    if (utf16) texto = new TextDecoder(utf16, { fatal: true }).decode(buf);
+    else {
+      try { texto = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+      catch { texto = new TextDecoder("windows-1252").decode(buf); }
+    }
     texto = texto.replace(/^\uFEFF/, "");
     if (!texto.trim()) throw new Error(`O arquivo "${file.name}" está vazio.`);
   }
@@ -46,6 +51,13 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
     const colunas = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
     return { id: idFonte(file.name, aba), arquivo: file.name, aba, colunas, linhas };
   }).filter((f) => f.linhas.length > 0);
+  if (txt && !fontes.length) {
+    const temCabecalhos = wb.SheetNames.some((aba) => {
+      const [cabecalho] = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[aba]!, { header: 1 });
+      return cabecalho && cabecalho.filter((c) => c != null && String(c).trim()).length >= 2;
+    });
+    if (temCabecalhos) throw new Error("O TXT contém apenas cabeçalhos, sem registros de dados. Envie uma extração com registros para continuar.");
+  }
   if (txt && (!fontes.length || fontes.some((f) => f.colunas.length < 2))) {
     throw new Error(`O TXT "${file.name}" deve ter cabeçalhos na primeira linha e dados em colunas separados por tabulação, ponto e vírgula ou vírgula.`);
   }

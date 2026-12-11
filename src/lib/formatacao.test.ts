@@ -11,7 +11,25 @@ function arquivoTexto(texto: string, nome = "extracao.txt"): File {
   return { name: nome, arrayBuffer: async () => bytes.buffer } as File;
 }
 
+function arquivoUtf16(texto: string, bigEndian = false): File {
+  const bytes = new Uint8Array(2 + texto.length * 2);
+  bytes.set(bigEndian ? [0xfe, 0xff] : [0xff, 0xfe]);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < texto.length; i++) view.setUint16(2 + i * 2, texto.charCodeAt(i), !bigEndian);
+  return { name: "utf16.txt", arrayBuffer: async () => bytes.buffer } as File;
+}
+
 describe("extrações TXT", () => {
+  it.each([false, true])("lê UTF-16 com BOM preservando nomes e valores (bigEndian=%j)", async (bigEndian) => {
+    const [fonte] = await lerFontes(arquivoUtf16("gerencia,Descrição,vallct_lct\r\n001,Rede elétrica,10\r\n", bigEndian));
+    expect(fonte?.colunas).toEqual(["gerencia", "Descrição", "vallct_lct"]);
+    expect(fonte?.linhas).toEqual([{ gerencia: "001", Descrição: "Rede elétrica", vallct_lct: "10" }]);
+  });
+  it.each(["utf8", "utf16le", "utf16be"])("recusa arquivo com apenas cabeçalhos em %s", async (encoding) => {
+    const texto = "gerencia,anoctz_lct,mesctz_lct\r\n";
+    const arquivo = encoding === "utf8" ? arquivoTexto(texto) : arquivoUtf16(texto, encoding === "utf16be");
+    await expect(lerFontes(arquivo)).rejects.toThrow("contém apenas cabeçalhos, sem registros de dados");
+  });
   it.each([new Error("Arquivo inacessível"), "Arquivo inacessível", undefined])("identifica o arquivo quando a leitura falha (%j)", async (erro) => {
     const arquivo = { name: "extracao-com-falha.xlsx", arrayBuffer: async () => { throw erro; } } as unknown as File;
     await expect(lerFontes(arquivo)).rejects.toThrow(`Não foi possível ler o arquivo "extracao-com-falha.xlsx": ${erro === undefined ? "Falha de leitura sem detalhes disponíveis." : "Arquivo inacessível"}`);
