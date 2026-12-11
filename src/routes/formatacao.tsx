@@ -14,7 +14,7 @@ import { Selecao } from "@/components/Selecao";
 import { SeletorDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import type { Linha } from "@/lib/planilha";
-import { ajustarJuncao, baixarAneel, consolidar, lerFontes, reaproveitarMapa, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
+import { ajustarJuncao, baixarAneel, consolidar, lerFontes, reaproveitarMapa, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
 import { listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
@@ -45,7 +45,7 @@ function Formatacao() {
   const abas = layout?.estrutura.filter((a) => a.colunas.length) ?? [];
   const [abaNome, setAbaNome] = useState("");
   const destino = abas.find((a) => a.aba === abaNome);
-  useEffect(() => { if (!destino && abas[0]) setAbaNome(abas[0].aba); }, [layout?.id]);
+  const [selecionadas, setSelecionadas] = useState<string[]>([]);
 
   const [distribuidoras] = useDistribuidoras();
   const opcoesDist = distribuidoras.map(rotuloDist);
@@ -60,7 +60,40 @@ function Formatacao() {
   const [ocupado, setOcupado] = useState<"" | "ia" | "salvar">("");
   const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number } | null>(null);
 
-  useEffect(() => { setMapa(destino ? validarMapa([], fontes, destino) : []); setSaida(null); }, [abaNome]);
+  type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number } | null };
+  const [estados, setEstados] = useState<Record<string, Estado>>({});
+  const sugestoes = useMemo(() => sugerirAbas(fontes, abas), [fontes, layout?.id]);
+
+  /** Guarda o trabalho da guia atual e abre outra aba de destino. */
+  function abrirAba(nova: string, lista = fontes) {
+    const guardados = abaNome ? { ...estados, [abaNome]: { juncao, mapa, observacoes, saida } } : estados;
+    setEstados(guardados);
+    const d = abas.find((a) => a.aba === nova);
+    const e = guardados[nova];
+    setAbaNome(nova);
+    setJuncao(e ? ajustarJuncao(e.juncao, lista) : { base: lista[0]?.id ?? "", ligacoes: [] });
+    setMapa(d ? validarMapa(e?.mapa ?? [], lista, d) : []);
+    setObservacoes(e?.observacoes ?? "");
+    setSaida(e?.saida ?? null);
+  }
+
+  function alternarAba(aba: string) {
+    if (selecionadas.includes(aba)) {
+      const resto = selecionadas.filter((x) => x !== aba);
+      setSelecionadas(resto);
+      if (aba === abaNome) { setAbaNome(""); if (resto[0]) abrirAba(resto[0]); }
+    } else {
+      setSelecionadas([...selecionadas, aba]);
+      abrirAba(aba);
+    }
+  }
+
+  function aceitarSugestoes() {
+    const novas = sugestoes.map((s) => s.aba).filter((a) => !selecionadas.includes(a));
+    if (!novas.length) return;
+    setSelecionadas([...selecionadas, ...novas]);
+    if (!abaNome) abrirAba(novas[0]!);
+  }
 
   async function escolher(files: FileList | null) {
     if (!files?.length) return;
@@ -135,12 +168,11 @@ function Formatacao() {
 
   return (
     <div className="workspace-page">
-      <Cabecalho titulo="Formatação para o modelo Aneel" subtitulo="Envie as extrações, escolha a aba Aneel de destino, revise a junção e o mapeamento de colunas (a IA pode sugerir) e aprove para gerar o processamento." />
+      <Cabecalho titulo="Formatação para o modelo Aneel" subtitulo="Envie as extrações, escolha uma ou mais abas Aneel de destino, revise a junção e o mapeamento de colunas (a IA pode sugerir) e aprove para gerar o processamento." />
       {layouts.isError && <p className="text-sm text-destructive">Não foi possível carregar o layout Aneel.</p>}
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
 
       <section className="work-toolbar">
-        <Selecao label="Aba Aneel de destino" valor={abaNome} onChange={setAbaNome} opcoes={abas.map((a) => a.aba)} rotulo={nomeAba} />
         <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Extrações (várias)</p>
@@ -153,17 +185,45 @@ function Formatacao() {
         <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length}><History className="h-4 w-4" /> Usar último aprovado</Button>
       </section>
 
+      <Card className="mt-6 p-4">
+        <p className="text-sm font-medium">Abas Aneel de destino</p>
+        <p className="mb-3 text-xs text-muted-foreground">Selecione uma ou mais. Cada aba tem a sua junção, o seu mapeamento e a sua aprovação, e gera um processamento separado.</p>
+        {fontes.length > 0 && (
+          <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
+            <p className="text-xs font-medium">Sugestão pelas colunas das planilhas carregadas</p>
+            {sugestoes.length ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {sugestoes.map((s) => <span key={s.aba} className="rounded bg-background px-2 py-1 text-xs">{nomeAba(s.aba)} · {Math.round(s.cobertura * 100)}% das colunas</span>)}
+                <Button size="sm" variant="outline" onClick={aceitarSugestoes}>Selecionar sugeridas</Button>
+              </div>
+            ) : <p className="mt-1 text-xs text-muted-foreground">Nenhuma aba com pelo menos 30% das colunas encontradas. Selecione manualmente.</p>}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {abas.map((a) => {
+            const on = selecionadas.includes(a.aba);
+            return <button key={a.aba} type="button" aria-pressed={on} onClick={() => alternarAba(a.aba)} className={`rounded-full border px-3 py-1 text-xs transition-colors ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/50"}`}>{nomeAba(a.aba)}</button>;
+          })}
+        </div>
+      </Card>
+
+      {selecionadas.length > 0 && (
+        <div role="tablist" aria-label="Aba em edição" className="mt-6 flex flex-wrap gap-1 border-b border-border">
+          {selecionadas.map((a) => <button key={a} type="button" role="tab" aria-selected={a === abaNome} onClick={() => a !== abaNome && abrirAba(a)} className={`-mb-px rounded-t-md border px-3 py-1.5 text-xs ${a === abaNome ? "border-border border-b-background bg-background font-medium text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{nomeAba(a)}</button>)}
+        </div>
+      )}
+
       {fontes.length > 0 && (
         <Card className="mt-6 p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium">Planilhas carregadas ({fontes.length} abas)</p>
-            <Button size="sm" variant="ghost" onClick={() => { setFontes([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); }}>Limpar</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setFontes([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button>
           </div>
           <div className="flex flex-wrap gap-2">
             {fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}
           </div>
 
-          <p className="mb-2 mt-5 text-sm font-medium">Junção</p>
+          <p className="mb-2 mt-5 text-sm font-medium">Junção{destino ? ` · ${nomeAba(destino.aba)}` : ""}</p>
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <label className="space-y-1 text-xs">
               <span className="text-muted-foreground">Planilha base (uma linha de saída por linha dela)</span>

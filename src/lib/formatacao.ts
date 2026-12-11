@@ -119,3 +119,16 @@ export function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
   });
   return { base: baseId, ligacoes };
 }
+
+const normCol = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Propõe abas Aneel compatíveis: fração das colunas da aba (código ou nome) encontradas nas colunas das planilhas. */
+export function sugerirAbas(fontes: Pick<Fonte, "colunas">[], abas: AbaLayout[], minimo = 0.3, max = 6): { aba: string; cobertura: number }[] {
+  const origem = new Set(fontes.flatMap((f) => f.colunas.map(normCol)).filter((c) => c.length > 1));
+  return abas
+    .filter((a) => a.colunas.length)
+    .map((a) => ({ aba: a.aba, cobertura: a.colunas.filter((c) => origem.has(normCol(c.codigo)) || origem.has(normCol(c.nome))).length / a.colunas.length }))
+    .filter((s) => s.cobertura >= minimo)
+    .sort((x, y) => y.cobertura - x.cobertura)
+    .slice(0, max);
+}

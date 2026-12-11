@@ -46,3 +46,4 @@
 - [x] Etapa 4: Aprendizado por histórico de decisões e mapeamentos
 - [x] Tela Processamentos: revisão passo a passo
 - [x] Sigla + nome por extenso das abas Aneel (5A e OE aguardam confirmação)
+- [x] Formatação: várias abas de destino com sugestão automática

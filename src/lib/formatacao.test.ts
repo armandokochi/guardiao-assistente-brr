@@ -31,3 +31,15 @@ describe("formatação Aneel", () => {
     expect(aba?.colunas).toEqual([{ nome: "Identificador", codigo: "Ide_AIS" }, { nome: "Nº ODI", codigo: "Cd_ODI" }]);
   });
 });
+
+import { sugerirAbas } from "./formatacao";
+describe("sugestão de abas de destino", () => {
+  const abas = [
+    { aba: "AIS", titulo: "AIS", colunas: [{ codigo: "Cd_ODI", nome: "ODI" }, { codigo: "Vl_Total", nome: "Valor" }] },
+    { aba: "ODC", titulo: "ODC", colunas: [{ codigo: "Nr_Compra", nome: "Compra" }, { codigo: "Dt_Compra", nome: "Data" }, { codigo: "Fornecedor", nome: "Fornecedor" }] },
+  ];
+  it("ordena por cobertura e ignora acentos/maiúsculas", () => {
+    expect(sugerirAbas([{ colunas: ["cd odi", "VL_TOTAL", "Fornecedor"] }], abas as never)).toEqual([{ aba: "AIS", cobertura: 1 }, { aba: "ODC", cobertura: 1 / 3 }]);
+  });
+  it("descarta abas abaixo do mínimo", () => expect(sugerirAbas([{ colunas: ["x"] }], abas as never)).toEqual([]));
+});
