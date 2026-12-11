@@ -107,3 +107,15 @@ export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), destino.aba.slice(0, 31));
   XLSX.writeFile(wb, nome);
 }
+
+/** Mantém só ligações válidas para as planilhas carregadas. */
+export function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
+  const porId = new Map(fontes.map((f) => [f.id, f]));
+  const baseId = porId.has(j.base) ? j.base : fontes.find((f) => f.aba === j.base.split(" › ").pop())?.id ?? fontes[0]?.id ?? "";
+  const base = porId.get(baseId);
+  const ligacoes = j.ligacoes.flatMap((l) => {
+    const f = porId.get(l.fonte) ?? fontes.find((x) => x.aba === l.fonte.split(" › ").pop());
+    return f && f.id !== baseId && base?.colunas.includes(l.chaveBase) && f.colunas.includes(l.chaveFonte) ? [{ ...l, fonte: f.id }] : [];
+  });
+  return { base: baseId, ligacoes };
+}

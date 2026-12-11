@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Linha } from "./planilha";
 import type { AbaLayout } from "./layout-aneel";
+import type { ItemMapa, Juncao } from "./formatacao";
 import { achadoNovoSchema, valorSchema, validarAchadosIA, type Achado } from "./analise-aneel";
 
 async function exigirUsuario() {
@@ -15,7 +16,7 @@ const idSchema = z.object({ id: z.string().uuid() });
 async function carregar(id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { ler } = await import("./formatacao.server");
-  const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at").eq("id", id).single();
+  const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento").eq("id", id).single();
   if (error || !p?.dados_path) throw new Error("Processamento não encontrado.");
   const linhas = JSON.parse(await ler(p.dados_path)) as Linha[];
   let colunas: { nome: string; codigo: string }[] = Object.keys(linhas[0] ?? {}).map((c) => ({ nome: c, codigo: c }));
@@ -32,7 +33,7 @@ export const obterProcessamento = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { proc, linhas, colunas } = await carregar(data.id);
-    return { proc: { id: proc.id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
+    return { proc: { id: proc.id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
   });
 
 const LIMITE = 60000;
@@ -122,5 +123,22 @@ export const decidirAchado = createServerFn({ method: "POST" })
     }
     const { error } = await supabaseAdmin.from("analise_achados").update({ status: data.aceitar ? "aceito" : "recusado", valor_final: final, decidido_por: user.displayName ?? user.userId, decidido_em: new Date().toISOString() }).eq("id", data.id).eq("status", "pendente");
     if (error) throw new Error("Falha ao registrar a decisão.");
+    return { ok: true };
+  });
+
+export const registrarComparacao = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), itens: z.array(z.object({ id: z.string().uuid(), valor_base_posterior: valorSchema, situacao_posterior: z.string().max(80) })).max(20000) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const agora = new Date().toISOString();
+    for (let i = 0; i < data.itens.length; i += 200) {
+      await Promise.all(data.itens.slice(i, i + 200).map(async (it) => {
+        const { error } = await supabaseAdmin.from("analise_achados").update({ valor_base_posterior: it.valor_base_posterior, situacao_posterior: it.situacao_posterior, verificado_em: agora }).eq("id", it.id).eq("processamento_id", data.id);
+        if (error) throw new Error("Falha ao registrar a comparação.");
+      }));
+    }
     return { ok: true };
   });

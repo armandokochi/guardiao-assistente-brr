@@ -30,10 +30,13 @@ export type Database = {
           regra_texto: string | null
           rodada: string
           severidade: string
+          situacao_posterior: string | null
           status: string
+          valor_base_posterior: Json | null
           valor_final: Json | null
           valor_original: Json | null
           valor_sugerido: Json | null
+          verificado_em: string | null
         }
         ComputedFields: never
         Insert: {
@@ -51,10 +54,13 @@ export type Database = {
           regra_texto?: string | null
           rodada: string
           severidade?: string
+          situacao_posterior?: string | null
           status?: string
+          valor_base_posterior?: Json | null
           valor_final?: Json | null
           valor_original?: Json | null
           valor_sugerido?: Json | null
+          verificado_em?: string | null
         }
         Update: {
           coluna?: string
@@ -71,10 +77,13 @@ export type Database = {
           regra_texto?: string | null
           rodada?: string
           severidade?: string
+          situacao_posterior?: string | null
           status?: string
+          valor_base_posterior?: Json | null
           valor_final?: Json | null
           valor_original?: Json | null
           valor_sugerido?: Json | null
+          verificado_em?: string | null
         }
         Relationships: [
           {

@@ -17,3 +17,16 @@ describe("análise célula a célula", () => {
     expect(r[0]?.valor_original).toBe(10);
   });
 });
+
+import { compararExtracao } from "./analise-aneel";
+describe("comparação com nova extração", () => {
+  const ant = [{ ID: "A", V: 1 }, { ID: "B", V: 2 }, { ID: "C", V: 3 }];
+  const nova = [{ ID: "A", V: 10 }, { ID: "B", V: 2 }, { ID: "D", V: 4 }, { ID: "C", V: 7 }];
+  const r = compararExtracao(ant, nova, ["ID", "V"], "ID", [
+    { id: "1", linha: 0, coluna: "V", status: "aceito", valor_original: 1, valor_final: 10 },
+    { id: "2", linha: 1, coluna: "V", status: "aceito", valor_original: 2, valor_final: 20 },
+    { id: "3", linha: 2, coluna: "V", status: "recusado", valor_original: 3, valor_final: 3 },
+  ]);
+  it("classifica cada crítica pela base", () => expect(r.atualizacoes.map((a) => a.situacao_posterior)).toEqual(["Corrigido na base", "Correção não refletida na base", "Alterado na base"]));
+  it("conta linhas novas e removidas", () => expect([r.linhasNovas, r.linhasRemovidas]).toEqual([1, 0]));
+});

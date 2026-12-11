@@ -13,7 +13,7 @@ import { Selecao } from "@/components/Selecao";
 import { SeletorDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import type { Linha } from "@/lib/planilha";
-import { baixarAneel, consolidar, lerFontes, reaproveitarMapa, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
+import { ajustarJuncao, baixarAneel, consolidar, lerFontes, reaproveitarMapa, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
 import { listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
@@ -265,16 +265,4 @@ function Formatacao() {
       </Card>
     </div>
   );
-}
-
-/** Mantém só ligações válidas para as planilhas carregadas. */
-function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
-  const porId = new Map(fontes.map((f) => [f.id, f]));
-  const baseId = porId.has(j.base) ? j.base : fontes.find((f) => f.aba === j.base.split(" › ").pop())?.id ?? fontes[0]?.id ?? "";
-  const base = porId.get(baseId);
-  const ligacoes = j.ligacoes.flatMap((l) => {
-    const f = porId.get(l.fonte) ?? fontes.find((x) => x.aba === l.fonte.split(" › ").pop());
-    return f && f.id !== baseId && base?.colunas.includes(l.chaveBase) && f.colunas.includes(l.chaveFonte) ? [{ ...l, fonte: f.id }] : [];
-  });
-  return { base: baseId, ligacoes };
 }

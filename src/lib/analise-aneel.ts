@@ -25,6 +25,9 @@ export type Achado = AchadoNovo & {
   decidido_por: string | null;
   decidido_em: string | null;
   created_at: string;
+  valor_base_posterior?: Valor;
+  situacao_posterior?: string | null;
+  verificado_em?: string | null;
 };
 
 const vazio = (v: unknown) => v === null || v === undefined || v === "";
@@ -77,4 +80,41 @@ export function validarAchadosIA(brutos: unknown[], linhas: Linha[], colunas: st
     if (!r.success || !cols.has(r.data.coluna) || r.data.linha < 0 || r.data.linha >= linhas.length) return [];
     return [{ regra_codigo: r.data.regra, linha: r.data.linha, coluna: r.data.coluna, valor_original: paraValor(linhas[r.data.linha]![r.data.coluna]), valor_sugerido: r.data.sugestao ?? null, comentario: r.data.comentario, severidade: r.data.severidade, origem: "ia" as const }];
   });
+}
+
+export type Comparacao = {
+  atualizacoes: { id: string; valor_base_posterior: Valor; situacao_posterior: string }[];
+  outrasMudancas: { chave: string; coluna: string; antes: Valor; depois: Valor }[];
+  linhasNovas: number;
+  linhasRemovidas: number;
+};
+
+const igual = (a: unknown, b: unknown) => String(a ?? "").trim().toUpperCase() === String(b ?? "").trim().toUpperCase();
+
+/**
+ * Compara a nova extração (já no layout) com o processamento analisado, casando linhas pela coluna-chave.
+ * Para cada crítica diz se a base refletiu a decisão; também lista células que mudaram sem crítica.
+ */
+export function compararExtracao(anterior: Linha[], nova: Linha[], colunas: string[], chave: string, achados: Pick<Achado, "id" | "linha" | "coluna" | "status" | "valor_original" | "valor_final">[]): Comparacao {
+  const k = (l: Linha | undefined) => String(l?.[chave] ?? "").trim().toUpperCase();
+  const idxNova = new Map<string, Linha>();
+  for (const l of nova) if (k(l) && !idxNova.has(k(l))) idxNova.set(k(l), l);
+  const chavesAnt = new Set(anterior.map(k).filter(Boolean));
+  const atualizacoes = achados.map((a) => {
+    const n = idxNova.get(k(anterior[a.linha]));
+    if (!n) return { id: a.id, valor_base_posterior: null, situacao_posterior: "Linha não encontrada na nova extração" };
+    const depois = paraValor(n[a.coluna]);
+    let situacao: string;
+    if (a.status === "aceito") situacao = igual(depois, a.valor_final) ? "Corrigido na base" : igual(depois, a.valor_original) ? "Correção não refletida na base" : "Alterado para outro valor";
+    else situacao = igual(depois, a.valor_original) ? "Sem mudança na base" : "Alterado na base";
+    return { id: a.id, valor_base_posterior: depois, situacao_posterior: situacao };
+  });
+  const comCritica = new Set(achados.map((a) => `${a.linha}|${a.coluna}`));
+  const outrasMudancas: Comparacao["outrasMudancas"] = [];
+  anterior.forEach((l, i) => {
+    const n = idxNova.get(k(l));
+    if (!n) return;
+    for (const c of colunas) if (!comCritica.has(`${i}|${c}`) && !igual(l[c], n[c])) outrasMudancas.push({ chave: k(l), coluna: c, antes: paraValor(l[c]), depois: paraValor(n[c]) });
+  });
+  return { atualizacoes, outrasMudancas, linhasNovas: [...idxNova.keys()].filter((x) => !chavesAnt.has(x)).length, linhasRemovidas: [...chavesAnt].filter((x) => !idxNova.has(x)).length };
 }
