@@ -35,13 +35,13 @@ function Regras() {
   const [tipo, setTipo] = useState<string>("Todos");
   const [categoria, setCategoria] = useState<string>("Crítica");
   const [filtro, setFiltro] = useState<string>("Todos");
-  const [filtroAplica, setFiltroAplica] = useState<string>("Todos");
+  const [filtroAplica, setFiltroAplica] = useState<string>("Sem filtro");
   const [busca, setBusca] = useState("");
   const termo = normalizar(busca.trim());
   const visiveis = regras.filter(
     (r) =>
       (filtro === "Todos" || (r.categoria ?? "Crítica") === filtro) &&
-      (filtroAplica === "Todos" || r.tipo === filtroAplica) &&
+      (filtroAplica === "Sem filtro" || r.tipo === filtroAplica) &&
       (!termo || normalizar(`${r.codigo} ${r.descricao}`).includes(termo)),
   );
 
@@ -63,7 +63,7 @@ function Regras() {
         <Button onClick={adicionar}><Plus className="h-4 w-4" /> Adicionar</Button>
       </section>
       <div className="work-panel mt-6 overflow-x-auto !p-0">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4"><div><h2 className="text-sm font-medium">Regras cadastradas</h2><span className="text-xs text-muted-foreground">{visiveis.length} de {regras.length} registros</span></div><div className="flex flex-wrap items-end gap-3"><Input type="search" aria-label="Pesquisar na crítica" placeholder="Pesquisar código ou descrição" value={busca} onChange={(e) => setBusca(e.target.value)} className="w-64" /><Selecao label="Filtrar por tipo" valor={filtro} onChange={setFiltro} opcoes={["Todos", "Crítica", "Conferência"]} /><Selecao label="Filtrar aplica-se a" valor={filtroAplica} onChange={setFiltroAplica} opcoes={OPCOES} /></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4"><div><h2 className="text-sm font-medium">Regras cadastradas</h2><span className="text-xs text-muted-foreground">{visiveis.length} de {regras.length} registros</span></div><div className="flex flex-wrap items-end gap-3"><Input type="search" aria-label="Pesquisar na crítica" placeholder="Pesquisar código ou descrição" value={busca} onChange={(e) => setBusca(e.target.value)} className="w-64" /><Selecao label="Filtrar por tipo" valor={filtro} onChange={setFiltro} opcoes={["Todos", "Crítica", "Conferência"]} /><Selecao label="Filtrar aplica-se a" valor={filtroAplica} onChange={setFiltroAplica} opcoes={["Sem filtro", ...OPCOES]} /></div></div>
         <Table>
           <TableHeader><TableRow><TableHead className="pl-5">Código</TableHead><TableHead>Descrição</TableHead><TableHead>Tipo</TableHead><TableHead>Aplica-se a</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Ações</TableHead></TableRow></TableHeader>
           <TableBody>
