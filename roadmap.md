@@ -41,6 +41,6 @@
 
 ## Fluxo core (aguardando aprovação da Etapa 1)
 - [x] Etapa 1: Formatação Aneel multi-planilhas com layout oficial trocável (tela "Layout Aneel")
-- [ ] Etapa 2: Análise célula a célula com aceitar/recusar e correção
+- [x] Etapa 2: Análise célula a célula com aceitar/recusar e correção
 - [ ] Etapa 3: Risco de glosa como auditoria (mudança detectada reenviando nova extração e comparando)
 - [ ] Etapa 4: Aprendizado por histórico de decisões e mapeamentos

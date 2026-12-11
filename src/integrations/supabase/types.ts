@@ -14,6 +14,78 @@ export type Database = {
   }
   public: {
     Tables: {
+      analise_achados: {
+        Row: {
+          coluna: string
+          comentario: string
+          created_at: string
+          criado_por: string | null
+          decidido_em: string | null
+          decidido_por: string | null
+          id: string
+          linha: number
+          origem: string
+          processamento_id: string
+          regra_codigo: string
+          regra_texto: string | null
+          rodada: string
+          severidade: string
+          status: string
+          valor_final: Json | null
+          valor_original: Json | null
+          valor_sugerido: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          coluna: string
+          comentario?: string
+          created_at?: string
+          criado_por?: string | null
+          decidido_em?: string | null
+          decidido_por?: string | null
+          id?: string
+          linha: number
+          origem?: string
+          processamento_id: string
+          regra_codigo: string
+          regra_texto?: string | null
+          rodada: string
+          severidade?: string
+          status?: string
+          valor_final?: Json | null
+          valor_original?: Json | null
+          valor_sugerido?: Json | null
+        }
+        Update: {
+          coluna?: string
+          comentario?: string
+          created_at?: string
+          criado_por?: string | null
+          decidido_em?: string | null
+          decidido_por?: string | null
+          id?: string
+          linha?: number
+          origem?: string
+          processamento_id?: string
+          regra_codigo?: string
+          regra_texto?: string | null
+          rodada?: string
+          severidade?: string
+          status?: string
+          valor_final?: Json | null
+          valor_original?: Json | null
+          valor_sugerido?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_achados_processamento_id_fkey"
+            columns: ["processamento_id"]
+            isOneToOne: false
+            referencedRelation: "processamentos_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assistente_conversas: {
         Row: {
           documentos: string[]

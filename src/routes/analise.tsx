@@ -1,116 +1,207 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Download } from "lucide-react";
+import { Check, Loader2, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Cabecalho, Markdown } from "@/components/Markdown";
+import { Badge } from "@/components/ui/badge";
+import { Cabecalho } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
-import { analisarPlanilhaIA } from "@/lib/ai.functions";
-import { TIPOS, baixarTexto, lerPlanilha, resumoEstatistico, textoParaIA, type Linha } from "@/lib/planilha";
-import { regrasParaTexto, useAnalises, useRegras } from "@/lib/store";
-import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import { SeletorDocumentos } from "@/components/SeletorDocumentos";
+import { TIPOS } from "@/lib/planilha";
+import { regrasParaTexto, useRegras } from "@/lib/store";
+import { checagensAutomaticas, type Achado } from "@/lib/analise-aneel";
+import { listarProcessamentos } from "@/lib/formatacao.functions";
+import { decidirAchado, executarAnalise, listarAchados, obterProcessamento } from "@/lib/analise.functions";
 
 export const Route = createFileRoute("/analise")({
   head: () => ({
     meta: [
       { title: "Análise de planilhas | Guardião Auxiliar BRR" },
-      { name: "description", content: "Análise de extrações contábeis com IA para encontrar inconsistências." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "description", content: "Aplicação das regras de negócio célula a célula nas planilhas Aneel geradas." },
       { property: "og:title", content: "Análise de planilhas | Guardião Auxiliar BRR" },
-      { property: "og:description", content: "Envie extrações e a IA aponta inconsistências e riscos." },
+      { property: "og:description", content: "Críticas por célula com aceite ou recusa e correção." },
     ],
   }),
   component: Analise,
 });
 
+const POR_PAGINA = 50;
+const cor = { Alta: "bg-destructive/20", Média: "bg-warning/30", Baixa: "bg-primary/10" } as const;
+const mostrar = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
+
 function Analise() {
+  const qc = useQueryClient();
+  const listarP = useServerFn(listarProcessamentos);
+  const obter = useServerFn(obterProcessamento);
+  const executar = useServerFn(executarAnalise);
+  const listarA = useServerFn(listarAchados);
+  const decidir = useServerFn(decidirAchado);
+  const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
+  const [procId, setProcId] = useState("");
+  useEffect(() => { if (!procId && processamentos.data?.[0]) setProcId(processamentos.data[0].id); }, [processamentos.data]);
+  const proc = useQuery({ queryKey: ["processamento", procId], queryFn: () => obter({ data: { id: procId } }), enabled: !!procId, retry: false });
+  const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
+
   const [tipo, setTipo] = useState<string>("Obras em Curso");
-  const [distribuidoras] = useDistribuidoras();
-  const opcoesDist = distribuidoras.map(rotuloDist);
-  const [dist, setDist] = useState("");
-  useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
-  const nomeDist = distribuidoras.find((d) => rotuloDist(d) === dist)?.nome_empresa ?? "";
-  const [arquivo, setArquivo] = useState<File | null>(null);
-  const [linhas, setLinhas] = useState<Linha[]>([]);
-  const [resultado, setResultado] = useState("");
-  const [carregando, setCarregando] = useState(false);
   const [regras] = useRegras();
   const [documentos, setDocumentos] = useState<string[]>([]);
-  const [analises, setAnalises] = useAnalises();
-  const analisar = useServerFn(analisarPlanilhaIA);
+  const [rodando, setRodando] = useState(false);
+  const [pagina, setPagina] = useState(0);
+  const [celula, setCelula] = useState<{ linha: number; coluna: string } | null>(null);
+  const [filtro, setFiltro] = useState<"pendente" | "todos">("pendente");
+  const [edicao, setEdicao] = useState<Record<string, string>>({});
+  useEffect(() => { setPagina(0); setCelula(null); }, [procId]);
 
-  async function escolher(f: File | undefined) {
-    if (!f) return;
-    try {
-      setArquivo(f);
-      setLinhas(await lerPlanilha(f));
-      setResultado("");
-    } catch {
-      toast.error("Não foi possível ler o arquivo.");
-    }
-  }
+  // Só a rodada mais recente vale para a tela; as anteriores ficam na auditoria.
+  const rodada = achados.data?.[0]?.rodada;
+  const atuais = useMemo(() => (achados.data ?? []).filter((a) => a.rodada === rodada), [achados.data, rodada]);
+  const porCelula = useMemo(() => {
+    const m = new Map<string, Achado[]>();
+    for (const a of atuais) if (a.status === "pendente") m.set(`${a.linha}|${a.coluna}`, [...(m.get(`${a.linha}|${a.coluna}`) ?? []), a]);
+    return m;
+  }, [atuais]);
+  const lista = atuais.filter((a) => (filtro === "todos" || a.status === "pendente") && (!celula || (a.linha === celula.linha && a.coluna === celula.coluna)));
 
   async function rodar() {
-    if (!arquivo || !linhas.length) return;
-    setCarregando(true);
+    if (!proc.data) return;
+    setRodando(true);
     try {
-      const { texto } = await analisar({ data: { tipo, distribuidora: `${dist} (${nomeDist})`, resumo: textoParaIA(linhas), regras: regrasParaTexto(regras, tipo), documentos } });
-      setResultado(texto);
-      setAnalises([{ id: crypto.randomUUID(), data: new Date().toISOString(), arquivo: arquivo.name, tipo, distribuidora: dist, linhas: linhas.length, resultado: texto }, ...analises].slice(0, 100));
+      const auto = checagensAutomaticas(proc.data.linhas, proc.data.colunas.map((c) => c.codigo));
+      const r = await executar({ data: { id: procId, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
+      toast.success(`${r.total} achados (${r.ia} pela IA). A IA leu ${r.linhasVistasIA} de ${r.totalLinhas} linhas; as checagens automáticas cobrem todas.`);
+      qc.invalidateQueries({ queryKey: ["achados", procId] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro na análise");
+      toast.error(e instanceof Error ? e.message : "Falha na análise.");
     } finally {
-      setCarregando(false);
+      setRodando(false);
     }
   }
 
-  const resumo = linhas.length ? resumoEstatistico(linhas) : null;
+  async function decidirUm(a: Achado, aceitar: boolean) {
+    try {
+      const txt = edicao[a.id];
+      const valor = txt === undefined ? undefined : txt === "" ? null : Number.isFinite(Number(txt.replace(",", "."))) && /^-?[\d.,]+$/.test(txt) ? Number(txt.replace(",", ".")) : txt;
+      await decidir({ data: { id: a.id, aceitar, valor } });
+      qc.invalidateQueries({ queryKey: ["achados", procId] });
+      if (aceitar) qc.invalidateQueries({ queryKey: ["processamento", procId] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao decidir.");
+    }
+  }
+
+  const d = proc.data;
+  const totalPaginas = d ? Math.max(1, Math.ceil(d.linhas.length / POR_PAGINA)) : 1;
+  const pend = atuais.filter((a) => a.status === "pendente").length;
 
   return (
     <div className="workspace-page">
-      <Cabecalho titulo="Análise de planilhas" subtitulo="Envie uma extração (Excel ou CSV). A IA verifica as regras cadastradas e aponta inconsistências." />
+      <Cabecalho titulo="Análise de planilhas" subtitulo="Escolha um processamento gerado na Formatação Aneel, aplique as regras e decida cada crítica. Aceitar corrige a célula; recusar mantém o valor original. Tudo fica registrado na auditoria." />
+      {processamentos.data && !processamentos.data.length && <p className="text-sm">Nenhum processamento. Gere um em <Link to="/formatacao" className="underline">Formatação Aneel</Link>.</p>}
+      {processamentos.isError && <p className="text-sm text-destructive">Não foi possível carregar os processamentos.</p>}
       <section className="work-toolbar">
-        <Selecao label="Tipo de extração" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
-        <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Arquivo</p>
-          <Input type="file" accept=".xlsx,.xls,.csv" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files?.[0])} />
-        </div>
+        <label className="w-full space-y-1.5 sm:w-80">
+          <span className="text-xs font-medium text-muted-foreground">Processamento</span>
+          <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={procId} onChange={(e) => setProcId(e.target.value)}>
+            {processamentos.data?.map((p) => <option key={p.id} value={p.id}>{p.nome} ({p.linhas} linhas)</option>)}
+          </select>
+        </label>
+        <Selecao label="Tipo de extração (regras)" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
         <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={rodar} disabled={!linhas.length || carregando}>
-          {carregando && <Loader2 className="h-4 w-4 animate-spin" />} Analisar com IA
-        </Button>
+        <Button onClick={rodar} disabled={!d || rodando}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras</Button>
       </section>
 
-      {resumo && (
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <Card className="p-5"><p className="text-xs text-muted-foreground">Linhas</p><p className="text-2xl font-semibold">{resumo.total}</p></Card>
-          <Card className="p-5"><p className="text-xs text-muted-foreground">Colunas</p><p className="text-2xl font-semibold">{resumo.colunas.length}</p></Card>
-          <Card className="p-5"><p className="text-xs text-muted-foreground">Linhas duplicadas</p><p className={`text-2xl font-semibold ${resumo.duplicadas ? "text-destructive" : "text-success"}`}>{resumo.duplicadas}</p></Card>
-          <Card className="p-5 md:col-span-3">
-            <p className="mb-2 text-sm font-medium">Campos vazios por coluna</p>
-            <div className="flex flex-wrap gap-2">
-              {resumo.colunas.map((c) => (
-                <span key={c.coluna} className={`rounded px-2 py-1 text-xs ${c.vazios ? "bg-warning/20 text-foreground" : "bg-muted text-muted-foreground"}`}>
-                  {c.coluna}: {c.vazios}
-                </span>
-              ))}
-            </div>
-          </Card>
-        </div>
+      {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}
+      {proc.isError && <p className="mt-6 text-sm text-destructive">Não foi possível abrir o processamento.</p>}
+
+      {d && (
+        <Card className="mt-6 p-2">
+          <div className="flex flex-wrap items-center gap-2 border-b p-2">
+            <span className="rounded-t border border-b-0 bg-background px-3 py-1 text-xs font-medium">Aba {d.proc.aba}</span>
+            <span className="text-xs text-muted-foreground">{d.linhas.length} linhas · {d.colunas.length} colunas · {pend} críticas pendentes</span>
+            {celula && <Button size="sm" variant="ghost" onClick={() => setCelula(null)}>Limpar seleção de célula</Button>}
+          </div>
+          <div className="max-h-[560px] overflow-auto">
+            <table className="w-max text-xs">
+              <thead className="sticky top-0 bg-muted">
+                <tr><th className="border px-2 py-1">#</th>{d.colunas.map((c) => <th key={c.codigo} title={c.nome} className="border px-2 py-1 text-left font-medium">{c.codigo}</th>)}</tr>
+              </thead>
+              <tbody>
+                {d.linhas.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).map((l, k) => {
+                  const i = pagina * POR_PAGINA + k;
+                  return (
+                    <tr key={i}>
+                      <td className="border px-2 py-1 text-muted-foreground">{i + 1}</td>
+                      {d.colunas.map((c) => {
+                        const ac = porCelula.get(`${i}|${c.codigo}`);
+                        const sev = ac?.some((a) => a.severidade === "Alta") ? "Alta" : ac?.some((a) => a.severidade === "Média") ? "Média" : ac ? "Baixa" : null;
+                        const ativa = celula?.linha === i && celula.coluna === c.codigo;
+                        return (
+                          <td key={c.codigo} className={`border px-2 py-1 ${sev ? `${cor[sev]} cursor-pointer` : ""} ${ativa ? "outline-2 outline-primary" : ""}`} title={ac?.map((a) => `${a.regra_codigo}: ${a.comentario}`).join("\n")} onClick={() => ac && setCelula({ linha: i, coluna: c.codigo })}>
+                            {mostrar(l[c.codigo])}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center gap-2 p-2 text-xs">
+            <Button size="sm" variant="outline" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
+            <span>Página {pagina + 1} de {totalPaginas}</span>
+            <Button size="sm" variant="outline" disabled={pagina + 1 >= totalPaginas} onClick={() => setPagina(pagina + 1)}>Próxima</Button>
+          </div>
+        </Card>
       )}
 
-      {resultado && (
-        <Card className="mt-6 p-6">
-          <div className="mb-2 flex justify-end">
-            <Button variant="outline" size="sm" onClick={() => baixarTexto(resultado, `analise-${dist}-${tipo}.md`)}><Download className="h-4 w-4" /> Baixar</Button>
+      {d && (
+        <Card className="mt-6 p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <p className="text-sm font-medium">Críticas {celula ? `da linha ${celula.linha + 1}, coluna ${celula.coluna}` : "da última aplicação"}</p>
+            <select aria-label="Filtrar críticas" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={filtro} onChange={(e) => setFiltro(e.target.value as "pendente" | "todos")}>
+              <option value="pendente">Somente pendentes</option>
+              <option value="todos">Todas</option>
+            </select>
+            <span className="text-xs text-muted-foreground">{lista.length} itens</span>
           </div>
-          <Markdown>{resultado}</Markdown>
+          {!atuais.length && <p className="text-sm text-muted-foreground">Nenhuma crítica ainda. Clique em "Aplicar regras".</p>}
+          <div className="space-y-2">
+            {lista.slice(0, 200).map((a) => (
+              <div key={a.id} className="grid gap-2 rounded border p-3 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{a.regra_codigo}</Badge>
+                    <Badge className={a.severidade === "Alta" ? "bg-destructive" : ""}>{a.severidade}</Badge>
+                    <span className="text-xs text-muted-foreground">Linha {a.linha + 1} · {a.coluna} · {a.origem === "ia" ? "IA" : "Automática"}</span>
+                  </div>
+                  <p className="mt-1">{a.comentario}</p>
+                  {a.regra_texto && <p className="mt-1 text-xs text-muted-foreground">{a.regra_texto}</p>}
+                </div>
+                <div className="text-xs">
+                  <p>Original: <b>{mostrar(a.valor_original)}</b></p>
+                  {a.status === "pendente" ? (
+                    <label className="mt-1 block">Valor a aplicar
+                      <Input className="mt-1 h-8" value={edicao[a.id] ?? (a.valor_sugerido === null ? "" : String(a.valor_sugerido))} onChange={(e) => setEdicao({ ...edicao, [a.id]: e.target.value })} />
+                    </label>
+                  ) : <p>Final: <b>{mostrar(a.valor_final)}</b></p>}
+                </div>
+                <div className="flex items-start gap-2">
+                  {a.status === "pendente" ? (
+                    <>
+                      <Button size="sm" onClick={() => decidirUm(a, true)}><Check className="h-4 w-4" /> Aceitar</Button>
+                      <Button size="sm" variant="outline" onClick={() => decidirUm(a, false)}><X className="h-4 w-4" /> Recusar</Button>
+                    </>
+                  ) : <Badge variant={a.status === "aceito" ? "default" : "secondary"}>{a.status === "aceito" ? "Aceito" : "Recusado"} · {a.decidido_por}</Badge>}
+                </div>
+              </div>
+            ))}
+            {lista.length > 200 && <p className="text-xs text-muted-foreground">Mostrando 200 de {lista.length}. Clique numa célula destacada para filtrar.</p>}
+          </div>
         </Card>
       )}
     </div>
