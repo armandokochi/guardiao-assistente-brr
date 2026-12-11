@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Cabecalho } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
-import { SeletorDocumentos } from "@/components/SeletorDocumentos";
+import { SeletorDocumentos, useDocumentos } from "@/components/SeletorDocumentos";
 import { TIPOS } from "@/lib/planilha";
 import { regrasParaTexto, useRegras } from "@/lib/store";
 import { checagensAutomaticas, type Achado } from "@/lib/analise-aneel";
@@ -53,7 +53,10 @@ function Analise() {
   const memoria = new Map((aprendizado.data ?? []).map((a) => [`${a.regra}|${a.coluna}`, a]));
   const [tipo, setTipo] = useState<string>("Obras em Curso");
   const [regras] = useRegras();
-  const [documentos, setDocumentos] = useState<string[]>([]);
+  const documentosDisponiveis = useDocumentos();
+  const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(null);
+  // null mantém o padrão automático; [] representa a escolha explícita de nenhum.
+  const documentos = selecaoDocumentos ?? (documentosDisponiveis.data ?? []).map((d) => d.id);
   const [rodando, setRodando] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [celula, setCelula] = useState<{ linha: number; coluna: string } | null>(null);
@@ -139,8 +142,8 @@ function Analise() {
         </label>
         <Selecao label="Tipo de extração (regras)" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
         <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={rodar} disabled={!d || rodando}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
-        {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
+        <Button onClick={rodar} disabled={!d || rodando || documentosDisponiveis.isPending}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
+        {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
       </section>
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}

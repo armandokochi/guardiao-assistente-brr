@@ -1,3 +1,6 @@
+# Documentos na Análise
+- [x] Selecionar todos por padrão na Análise, inclusive após carregamento; testes de seleção e conservação da desmarcação manual passaram.
+
 # Importação TXT na Formatação Aneel
 - [x] Ignorar TXT vazio ou só com cabeçalhos, avisar o nome e continuar com os demais; 24 testes passaram. Conferidos na tela o arquivo real, lote misto e conservação das fontes já carregadas; comparação sem fontes não grava resultados.
 - [x] Corrigir leitura UTF-16 com BOM, sem gerar linhas fictícias para arquivos só com cabeçalhos.
