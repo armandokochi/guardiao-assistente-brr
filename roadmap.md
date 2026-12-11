@@ -1,4 +1,5 @@
 # Ajustes da Formatação
+- [x] Incluir Carregar só configurações: 45 testes passaram; tela com respostas controladas confirmou aplicação sem resultado antigo e conservação de outra aba com prévia, distribuidora e entrega. Recuperação real em sessão Lovable não exercitada.
 - [x] Destacar Expandir/Recolher à direita nas quatro áreas; alternância, posição e conservação de dados conferidas na tela com respostas controladas, sem erros de página.
 - [x] Recolher quatro áreas e carregar resultado/configurações antigos sem sobrescrever o registro; 40 testes passaram. Revisão, reenvio, reaproveitamento e download Excel conferidos na tela com respostas controladas; recuperação com sessão Lovable real não exercitada.
 - [x] Mostrar arquivos selecionados com tamanho, situação e progresso; leitura sequencial em worker, 39 testes passaram. Nove TXT de exemplo (10 mil registros cada) permitiram usar o menu durante a leitura; TXT real sem registros ignorado e falha de lote preservou fontes anteriores, sem erros de página. O lote real de nove arquivos não foi fornecido.

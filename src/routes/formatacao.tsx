@@ -17,7 +17,7 @@ import type { Linha } from "@/lib/planilha";
 import { ajustarJuncao, baixarAneel, consolidar, reaproveitarMapa, reaproveitarConfiguracoes, sugerirAbas, validarMapa, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
 import { carregarFontes, type ArquivoLeitura } from "@/lib/carregar-fontes";
 import { listarEntregas } from "@/lib/entregas.functions";
-import { carregarProcessamentoAntigo, listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
+import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
   head: () => ({
@@ -45,6 +45,7 @@ function Formatacao() {
   const salvar = useServerFn(salvarProcessamento);
   const listarE = useServerFn(listarEntregas);
   const recuperar = useServerFn(carregarProcessamentoAntigo);
+  const recuperarConfiguracoes = useServerFn(carregarConfiguracoesProcessamento);
   const [antigo, setAntigo] = useState<Awaited<ReturnType<typeof carregarProcessamentoAntigo>> | null>(null);
   const [carregandoAntigo, setCarregandoAntigo] = useState(false);
   const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listarE(), retry: false });
@@ -149,6 +150,26 @@ function Formatacao() {
     setCarregandoAntigo(true);
     try { setAntigo(await recuperar({ data: { id } })); }
     catch (erro) { toast.error(erro instanceof Error ? erro.message : "Não foi possível recuperar o processamento."); }
+    finally { setCarregandoAntigo(false); }
+  }
+
+  async function carregarSoConfiguracoes(id: string, aba: string) {
+    const atual = abas.find((a) => a.aba === aba);
+    if (!atual) { toast.error("Esta aba não existe no layout atual. Confira o Layout Aneel antes de continuar."); return; }
+    if (!fontes.length) { toast.error("Envie as extrações antes de carregar as configurações."); return; }
+    const existente = aba === abaNome ? { mapa, juncao, saida } : estados[aba];
+    if (existente && (existente.mapa.some((m) => m.origem) || existente.juncao.ligacoes.length || existente.saida) && !window.confirm(`Substituir as configurações da aba "${nomeAba(aba)}"? A prévia desta aba será limpa; as outras abas e o processamento antigo serão preservados.`)) return;
+    setCarregandoAntigo(true);
+    try {
+      const anterior = await recuperarConfiguracoes({ data: { id } });
+      if (anterior.aba !== aba) throw new Error("As configurações recuperadas não correspondem à aba escolhida.");
+      const config = reaproveitarConfiguracoes(anterior, fontes, atual);
+      setEstados(abaNome ? { ...estados, [abaNome]: { juncao, mapa, observacoes, saida } } : estados);
+      setSelecionadas((lista) => lista.includes(aba) ? lista : [...lista, aba]);
+      setAbaNome(aba); setJuncao(config.juncao); setMapa(config.mapa); setSaida(null);
+      setObservacoes(`Configurações reaproveitadas de "${anterior.nome}". Revise todas as origens e ligações antes de aprovar.`);
+      toast.success("Configurações carregadas na aba atual. Revise e gere uma nova prévia.");
+    } catch (erro) { toast.error(erro instanceof Error ? erro.message : "Não foi possível carregar as configurações."); }
     finally { setCarregandoAntigo(false); }
   }
 
@@ -411,7 +432,7 @@ function Formatacao() {
             <TableHeader><TableRow><TableHead>Nome</TableHead><TableHead>Aba</TableHead><TableHead>Linhas</TableHead><TableHead>Arquivos</TableHead><TableHead>Por</TableHead><TableHead>Data</TableHead><TableHead>Ações</TableHead></TableRow></TableHeader>
             <TableBody>
               {processamentos.data.map((p) => (
-                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{nomeAba(p.aba)}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell><TableCell><Button size="sm" variant="outline" disabled={carregandoAntigo || lendo || !!ocupado} onClick={() => carregarAntigo(p.id)}>Carregar processamento</Button></TableCell></TableRow>
+                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{nomeAba(p.aba)}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell><TableCell><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={carregandoAntigo || lendo || !!ocupado} onClick={() => carregarAntigo(p.id)}>Carregar processamento</Button><Button size="sm" variant="outline" disabled={carregandoAntigo || lendo || !!ocupado || !fontes.length || !layout} onClick={() => carregarSoConfiguracoes(p.id, p.aba)}>Carregar só configurações</Button></div></TableCell></TableRow>
               ))}
             </TableBody>
           </Table>

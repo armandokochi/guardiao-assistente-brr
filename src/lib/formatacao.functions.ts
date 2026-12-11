@@ -31,6 +31,19 @@ export const carregarProcessamentoAntigo = createServerFn({ method: "POST" })
       juncao: juncao.success ? juncao.data : { base: "", ligacoes: [] }, mapa: mapa.success ? mapa.data : [] };
   });
 
+export const carregarConfiguracoesProcessamento = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,juncao,mapeamento").eq("id", data.id).single();
+    if (error || !p) throw new Error("Não foi possível recuperar as configurações deste processamento.");
+    const juncao = juncaoSchema.safeParse(p.juncao);
+    const mapa = z.array(itemMapaSchema).safeParse(p.mapeamento);
+    if (!juncao.success || !mapa.success) throw new Error("Este processamento não possui configurações válidas para reaproveitar.");
+    return { id: p.id, nome: p.nome, aba: p.aba, juncao: juncao.data, mapa: mapa.data };
+  });
+
 export const listarLayouts = createServerFn({ method: "GET" }).handler(async (): Promise<LayoutResumo[]> => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
