@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { estruturaSchema, abaLayoutSchema, type AbaLayout } from "./layout-aneel";
-import { itemMapaSchema, juncaoSchema, type ItemMapa, type Juncao, validarMapa, ajustarJuncao } from "./formatacao";
+import { itemMapaSchema, juncaoSchema, type ItemMapa, type Juncao, validarMapa, ajustarJuncao, complementarLinhas } from "./formatacao";
 
 async function exigirUsuario() {
   const { getSessionUser } = await import("./auth.server");
@@ -10,7 +10,7 @@ async function exigirUsuario() {
   return user;
 }
 
-export type LayoutResumo = { id: string; nome: string; arquivo_nome: string | null; atual: boolean; criado_por: string | null; created_at: string; estrutura: AbaLayout[] };
+export type LayoutResumo = { id: string; nome: string; arquivo_nome: string | null; atual: boolean; criado_por: string | null; created_at: string; estrutura: AbaLayout[]; quadros_fixos?: string[] };
 
 export const carregarProcessamentoAntigo = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
@@ -47,10 +47,34 @@ export const carregarConfiguracoesProcessamento = createServerFn({ method: "POST
 export const listarLayouts = createServerFn({ method: "GET" }).handler(async (): Promise<LayoutResumo[]> => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("layouts_aneel").select("id,nome,arquivo_nome,atual,criado_por,created_at,estrutura").order("created_at", { ascending: false });
+  const { data, error } = await supabaseAdmin.from("layouts_aneel").select("id,nome,arquivo_nome,atual,criado_por,created_at,estrutura,quadros_fixos").order("created_at", { ascending: false });
   if (error) throw new Error("Não foi possível listar os layouts.");
   return (data ?? []).map((l) => ({ ...l, estrutura: l.estrutura as unknown as AbaLayout[] }));
 });
+
+export const configurarQuadrosFixos = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), quadros: z.array(z.string().max(120)).max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura").eq("id", data.id).single();
+    if (!l || data.quadros.some((nome) => !estruturaSchema.parse(l.estrutura).some((a) => a.aba === nome))) throw new Error("Quadro não pertence a este layout.");
+    const { error } = await supabaseAdmin.from("layouts_aneel").update({ quadros_fixos: data.quadros }).eq("id", data.id);
+    if (error) throw new Error("Não foi possível salvar a configuração das linhas fixas.");
+    return { ok: true };
+  });
+
+export const listarFrentesLayout = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { lerFrentesModelo } = await import("./formatacao.server");
+    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path").eq("id", data.id).single();
+    if (!l?.arquivo_path) throw new Error("Modelo original indisponível.");
+    const frentes = await lerFrentesModelo(l.arquivo_path, estruturaSchema.parse(l.estrutura));
+    return Object.fromEntries(Object.entries(frentes).map(([aba, fs]) => [aba, fs.map((f) => f.nome)]));
+  });
 
 export const salvarLayout = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
@@ -175,19 +199,78 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       mapa: z.array(itemMapaSchema).max(400),
       dados: z.string().max(40_000_000),
       linhas: z.number().int().min(0),
+      chaves: z.array(z.string().max(120)).max(10).default([]),
+      frente: z.number().int().min(0).max(199).default(0),
     }).parse(d),
   )
   .handler(async ({ data }) => {
     const user = await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { guardar } = await import("./formatacao.server");
+    const { guardar, ler, lerFrentesModelo } = await import("./formatacao.server");
+    const { medirCobertura } = await import("./entregas");
+    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path,quadros_fixos").eq("id", data.layoutId ?? "").maybeSingle();
+    const estrutura = estruturaSchema.parse(l?.estrutura ?? []);
+    const destino = estrutura.find((a) => a.aba === data.aba);
+    if (!destino || !l?.arquivo_path) throw new Error("O arquivo de layout original não está disponível.");
+    const regioes = (await lerFrentesModelo(l.arquivo_path, estrutura))[data.aba] ?? [];
+    const nomesFrentes = regioes.length ? regioes.map((f) => f.nome) : ["Principal"];
+    const frente = nomesFrentes[data.frente];
+    if (!frente) throw new Error("A frente não pertence ao modelo.");
+    const fixa = l.quadros_fixos.includes(data.aba);
+    const chaves = fixa && regioes[0] ? [regioes[0].chave, "__frente"] : data.chaves.length ? [...data.chaves, "__frente"] : [];
+    if (data.chaves.some((c) => !destino.colunas.some((col) => col.codigo === c))) throw new Error("Chave de complementação não pertence à aba Aneel.");
+    let linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(JSON.parse(data.dados));
+    linhas = linhas.map((linha) => ({ ...linha, __frente: frente }));
+    if (fixa && regioes[0]) {
+      const base: Record<string, string | number | boolean | null>[] = regioes.flatMap((f) => f.linhasFixas.map((linha) => ({ ...linha, __frente: f.nome })));
+      const chave = regioes[0].chave;
+      const novas = linhas.map((linha) => {
+        const padrao = base.find((b) => b["__frente"] === frente && String(b[chave]) === String(linha[chave]));
+        if (!padrao) throw new Error("A conta/atividade precisa corresponder a uma linha fixa da frente selecionada.");
+        return { ...linha, ...padrao };
+      });
+      linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(base, novas, chaves));
+    }
+    let anteriorId: string | null = null;
+    let mapa = data.mapa;
+    let arquivos = data.arquivos;
+    const { data: entrega } = data.entregaId ? await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,abas,escolhas").eq("id", data.entregaId).single() : { data: null };
+    if (data.entregaId && (!entrega || entrega.layout_id !== data.layoutId || entrega.distribuidora !== data.distribuidora || !entrega.abas.includes(data.aba))) throw new Error("A entrega precisa usar a mesma distribuidora, aba e versão de layout.");
+    if (entrega) {
+      const escolhas = (entrega.escolhas ?? {}) as Record<string, string>;
+      let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_complementacao,arquivos,mapeamento").eq("entrega_id", entrega.id).eq("aba", data.aba);
+      if (escolhas[data.aba]) consulta = consulta.eq("id", escolhas[data.aba]!);
+      const { data: anterior, error: erroAnterior } = await consulta.order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (erroAnterior) throw new Error("Não foi possível recuperar o preenchimento anterior.");
+      if (anterior?.dados_path) {
+        if (anterior.chaves_complementacao.length && JSON.stringify(anterior.chaves_complementacao) !== JSON.stringify(data.chaves)) throw new Error("Use as mesmas chaves de complementação do preenchimento aprovado anterior.");
+        const anteriores = (JSON.parse(await ler(anterior.dados_path)) as Record<string, string | number | boolean | null>[]).map((linha) => ({ ...linha, __frente: linha["__frente"] ?? nomesFrentes[0]! }));
+        linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(anteriores, linhas, chaves));
+        anteriorId = anterior.id;
+        arquivos = [...new Set([...anterior.arquivos, ...data.arquivos])];
+        const mapaAnterior = z.array(itemMapaSchema).safeParse(anterior.mapeamento);
+        if (mapaAnterior.success) mapa = data.mapa.map((m) => {
+          const antigo = mapaAnterior.data.find((a) => a.codigo === m.codigo);
+          return !m.origem && !m.calculo && antigo && (antigo.origem || antigo.calculo) ? { ...antigo, justificativa: `Preenchimento herdado de ${anterior.id} (${anterior.dados_path}). ${antigo.justificativa ?? ""}`.slice(0, 1000) } : m;
+        });
+      }
+    }
     const id = crypto.randomUUID();
-    const path = await guardar(`processamentos/${id}.json`, new TextEncoder().encode(data.dados), "application/json");
+    const path = await guardar(`processamentos/${id}.json`, new TextEncoder().encode(JSON.stringify(linhas)), "application/json");
     const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
-      id, layout_id: data.layoutId, aba: data.aba, distribuidora: data.distribuidora, nome: data.nome, arquivos: data.arquivos,
-      juncao: data.juncao, mapeamento: data.mapa, linhas: data.linhas, dados_path: path, entrega_id: data.entregaId ?? null, criado_por: user.displayName ?? user.userId,
+      id, layout_id: data.layoutId, aba: data.aba, distribuidora: data.distribuidora, nome: data.nome, arquivos,
+      juncao: data.juncao, mapeamento: mapa, linhas: linhas.length, dados_path: path, entrega_id: data.entregaId ?? null, criado_por: user.displayName ?? user.userId, processamento_anterior_id: anteriorId,
+      cobertura: medirCobertura(destino, linhas, nomesFrentes), chaves_complementacao: data.chaves,
     });
     if (error) throw new Error("Falha ao salvar o processamento.");
+    if (entrega) {
+      const escolhas = { ...((entrega.escolhas ?? {}) as Record<string, string>), [data.aba]: id };
+      const { data: atualizada, error: erroEscolha } = await supabaseAdmin.from("entregas_aneel").update({ escolhas }).eq("id", entrega.id).eq("escolhas", JSON.stringify(entrega.escolhas ?? {})).select("id").maybeSingle();
+      if (erroEscolha || !atualizada) {
+        await supabaseAdmin.from("processamentos_aneel").delete().eq("id", id);
+        throw new Error("A entrega mudou durante o salvamento. Reabra a entrega antes de complementar; nenhum preenchimento anterior foi substituído.");
+      }
+    }
     return { id };
   });
 

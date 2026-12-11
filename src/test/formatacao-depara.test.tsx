@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(), listarProcessamentos: vi.fn(), carregarConfiguracoesProcessamento: vi.fn(), carregarProcessamentoAntigo: vi.fn(), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
-vi.mock("@/lib/entregas.functions", () => ({ listarEntregas: vi.fn() }));
+vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(), listarProcessamentos: vi.fn(), carregarConfiguracoesProcessamento: vi.fn(), carregarProcessamentoAntigo: vi.fn(), linkLayout: vi.fn(), configurarQuadrosFixos: vi.fn(), listarFrentesLayout: vi.fn(async () => ({})), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
+vi.mock("@/lib/entregas.functions", () => ({ prepararCopiaEntrega: vi.fn(), listarEntregas: vi.fn() }));
 vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn() }));
 vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () => "" }));
 vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
@@ -65,6 +65,6 @@ describe("DE × PARA inicial com IA", () => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
   expect(screen.getByRole("cell", { name: "20" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
  });
 });

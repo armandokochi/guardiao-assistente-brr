@@ -20,6 +20,35 @@ export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.ar
 export type ItemMapa = z.infer<typeof itemMapaSchema>;
 export type Juncao = z.infer<typeof juncaoSchema>;
 
+/** Complement by an explicit unique destination key; never replace approved values silently. */
+export function complementarLinhas(anteriores: Linha[], novas: Linha[], chaves: string[]): Linha[] {
+  if (!anteriores.length) return novas;
+  if (!chaves.length) throw new Error("Selecione a chave Aneel para complementar esta aba sem perder dados aprovados.");
+  const indexar = (linhas: Linha[]) => {
+    const idx = new Map<string, Linha>();
+    for (const l of linhas) {
+      const valores = chaves.map((c) => l[c]);
+      if (valores.some((v) => v == null || String(v).trim() === "")) throw new Error("Chave de complementação vazia. Revise as colunas escolhidas.");
+      const k = JSON.stringify(valores.map((v) => String(v).trim().toUpperCase()));
+      if (idx.has(k)) throw new Error("Chave de complementação duplicada. Escolha uma combinação única de colunas.");
+      idx.set(k, { ...l });
+    }
+    return idx;
+  };
+  const out = indexar(anteriores);
+  for (const [k, nova] of indexar(novas)) {
+    const antiga = out.get(k);
+    if (!antiga) { out.set(k, nova); continue; }
+    for (const [coluna, valor] of Object.entries(nova)) {
+      if (valor == null || String(valor).trim() === "") continue;
+      const anterior = antiga[coluna];
+      if (anterior != null && String(anterior).trim() !== "" && String(anterior) !== String(valor)) throw new Error(`Conflito em ${coluna} na chave ${k}: o valor aprovado foi preservado. Revise a extração antes de complementar.`);
+      antiga[coluna] = valor;
+    }
+  }
+  return [...out.values()];
+}
+
 export const idFonte = (arquivo: string, aba: string) => `${arquivo} › ${aba}`;
 
 export async function lerFontes(file: File): Promise<Fonte[]> {

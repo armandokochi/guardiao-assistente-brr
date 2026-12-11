@@ -307,6 +307,48 @@ export type Database = {
         }
         Relationships: []
       }
+      entrega_justificativas: {
+        Row: {
+          aba: string
+          aprovado_em: string
+          aprovado_por: string
+          aprovado_user_id: string | null
+          coluna: string
+          entrega_id: string
+          id: string
+          justificativa: string
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          aprovado_em?: string
+          aprovado_por: string
+          aprovado_user_id?: string | null
+          coluna?: string
+          entrega_id: string
+          id?: string
+          justificativa: string
+        }
+        Update: {
+          aba?: string
+          aprovado_em?: string
+          aprovado_por?: string
+          aprovado_user_id?: string | null
+          coluna?: string
+          entrega_id?: string
+          id?: string
+          justificativa?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entrega_justificativas_entrega_id_fkey"
+            columns: ["entrega_id"]
+            isOneToOne: false
+            referencedRelation: "entregas_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entregas_aneel: {
         Row: {
           abas: string[]
@@ -362,6 +404,7 @@ export type Database = {
           estrutura: NonNullable<Json>
           id: string
           nome: string
+          quadros_fixos: string[]
         }
         ComputedFields: never
         Insert: {
@@ -373,6 +416,7 @@ export type Database = {
           estrutura?: NonNullable<Json>
           id?: string
           nome: string
+          quadros_fixos?: string[]
         }
         Update: {
           arquivo_nome?: string | null
@@ -383,6 +427,7 @@ export type Database = {
           estrutura?: NonNullable<Json>
           id?: string
           nome?: string
+          quadros_fixos?: string[]
         }
         Relationships: []
       }
@@ -390,6 +435,8 @@ export type Database = {
         Row: {
           aba: string
           arquivos: string[]
+          chaves_complementacao: string[]
+          cobertura: Json | null
           created_at: string
           criado_por: string | null
           dados_path: string | null
@@ -401,11 +448,14 @@ export type Database = {
           linhas: number
           mapeamento: NonNullable<Json>
           nome: string
+          processamento_anterior_id: string | null
         }
         ComputedFields: never
         Insert: {
           aba: string
           arquivos?: string[]
+          chaves_complementacao?: string[]
+          cobertura?: Json | null
           created_at?: string
           criado_por?: string | null
           dados_path?: string | null
@@ -417,10 +467,13 @@ export type Database = {
           linhas?: number
           mapeamento?: NonNullable<Json>
           nome: string
+          processamento_anterior_id?: string | null
         }
         Update: {
           aba?: string
           arquivos?: string[]
+          chaves_complementacao?: string[]
+          cobertura?: Json | null
           created_at?: string
           criado_por?: string | null
           dados_path?: string | null
@@ -432,6 +485,7 @@ export type Database = {
           linhas?: number
           mapeamento?: NonNullable<Json>
           nome?: string
+          processamento_anterior_id?: string | null
         }
         Relationships: [
           {
@@ -446,6 +500,13 @@ export type Database = {
             columns: ["layout_id"]
             isOneToOne: false
             referencedRelation: "layouts_aneel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "processamentos_aneel_processamento_anterior_id_fkey"
+            columns: ["processamento_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "processamentos_aneel"
             referencedColumns: ["id"]
           },
         ]
@@ -463,6 +524,18 @@ export type Database = {
           ordem: number
           similaridade: number
         }[]
+      }
+      confirmar_correcao_aneel: {
+        Args: {
+          p_aceitar: boolean
+          p_achado: string
+          p_cobertura: Json
+          p_path_anterior: string
+          p_path_novo: string
+          p_user: string
+          p_valor: Json
+        }
+        Returns: boolean
       }
     }
     Enums: {

@@ -13,20 +13,24 @@ import { Cabecalho } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import { nomeAba } from "@/lib/siglas-aneel";
-import { baixarEntrega, resumoEntrega, type SituacaoAba } from "@/lib/entregas";
-import { criarEntrega, dadosProcessamentos, detalharEntrega, escolherProcessamento, listarEntregas, resumirEntregas } from "@/lib/entregas.functions";
+import { progressoEntrega } from "@/lib/entregas";
+import { preencherLayout, baixarBytesLayout } from "@/lib/preencher-layout";
+import { criarEntrega, prepararCopiaEntrega, aprovarNaoAplicavel, detalharEntrega, escolherProcessamento, listarEntregas, resumirEntregas } from "@/lib/entregas.functions";
 
 export const Route = createFileRoute("/entregas")({
   head: () => ({
     meta: [
       { title: "Entregas Aneel | Guardião Auxiliar BRR" },
       { name: "description", content: "Controle das abas consolidadas e do que falta para a entrega final Aneel." },
+      { property: "og:title", content: "Entregas Aneel | Guardião Auxiliar BRR" },
+      { property: "og:description", content: "Preenchimento do layout por abas, colunas e linhas, com pendências e justificativas aprovadas." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Entregas,
 });
 
-const corSit: Record<SituacaoAba, "outline" | "secondary" | "default" | "destructive"> = { "Falta fazer": "destructive", Consolidada: "secondary", Analisada: "outline", Concluída: "default" };
 const mes = (r: string) => r.split("-").reverse().join("/");
 
 function Entregas() {
@@ -35,7 +39,8 @@ function Entregas() {
   const criar = useServerFn(criarEntrega);
   const detalhar = useServerFn(detalharEntrega);
   const escolher = useServerFn(escolherProcessamento);
-  const dadosFn = useServerFn(dadosProcessamentos);
+  const preparar = useServerFn(prepararCopiaEntrega);
+  const justificar = useServerFn(aprovarNaoAplicavel);
   const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listar(), retry: false });
   const resumirFn = useServerFn(resumirEntregas);
   const resumos = useQuery({ queryKey: ["entregas-aneel", "resumo"], queryFn: () => resumirFn(), retry: false });
@@ -56,21 +61,40 @@ function Entregas() {
   });
   const trocar = useMutation({
     mutationFn: (v: { aba: string; processamento: string }) => escolher({ data: { id, ...v } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["entrega", id] }); qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["entrega", id] }); qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setArquivoPronto(null); },
   });
   const [baixando, setBaixando] = useState(false);
+  const [arquivoPronto, setArquivoPronto] = useState<{ bytes: Uint8Array; nome: string } | null>(null);
+  const [abaJust, setAbaJust] = useState("");
+  const [colunaJust, setColunaJust] = useState("");
+  const [textoJust, setTextoJust] = useState("");
+  const decisao = useMutation({
+    mutationFn: (v: { aba: string; coluna: string; justificativa: string; revogar: boolean }) => justificar({ data: { id, ...v } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["entrega", id] }); qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setArquivoPronto(null); setTextoJust(""); toast.success("Decisão registrada. Campos permanecem vazios e o progresso será recalculado."); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível registrar a decisão."),
+  });
+  useEffect(() => { setArquivoPronto(null); setAbaJust(""); setColunaJust(""); setTextoJust(""); }, [id]);
 
   const d = det.data;
-  const r = d ? resumoEntrega(d.entrega.abas, d.procs, d.entrega.escolhas) : null;
+  const r = d ? progressoEntrega(d.entrega.abas, d.procs, d.entrega.escolhas, d.justificativas) : null;
 
   async function baixar(final: boolean) {
     if (!d || !r) return;
     setBaixando(true);
+    setArquivoPronto(null);
     try {
-      const ids = r.itens.flatMap((i) => (i.proc ? [i.proc.id] : []));
-      const dados = ids.length ? await dadosFn({ data: { ids } }) : {};
+      const copia = await preparar({ data: { id, final } });
+      const resposta = await fetch(copia.url);
+      if (!resposta.ok) throw new Error("Não foi possível baixar o arquivo de layout original.");
+      const modelo = new Uint8Array(await resposta.arrayBuffer());
+      const dados: Record<string, Record<string, unknown>[]> = {};
+      for (const f of copia.fontes) {
+        const resultado = await fetch(f.url);
+        if (!resultado.ok) throw new Error(`Não foi possível ler o preenchimento de ${f.aba}.`);
+        dados[f.aba] = await resultado.json();
+      }
       const base = `${d.entrega.distribuidora}_${d.entrega.referencia}_${d.entrega.tipo_laudo}`.replace(/[^\w-]+/g, "_");
-      baixarEntrega(d.layout.filter((a) => d.entrega.abas.includes(a.aba)), dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}.xlsx`);
+      setArquivoPronto({ bytes: preencherLayout(modelo, copia.layout, dados, copia.quadrosFixos ?? ["5A"]), nome: `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}.xlsx` });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
     } finally {
@@ -80,7 +104,7 @@ function Entregas() {
 
   return (
     <div className="workspace-page">
-      <Cabecalho titulo="Entregas Aneel" subtitulo="Acompanhe a consolidação parcial de cada aba da entrega (ex.: AIS hoje, ROD amanhã), veja o que falta e baixe a planilha final quando todas as abas estiverem prontas." />
+      <Cabecalho titulo="Entregas Aneel" subtitulo="Acompanhe a cópia preenchida do layout por abas/frentes, colunas e linhas. Campos vazios ficam pendentes até preenchimento ou aprovação de uma justificativa de não aplicabilidade." />
       <section className="work-toolbar">
         <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
         <label className="space-y-1.5">
@@ -103,8 +127,8 @@ function Entregas() {
                   <TableCell>{mes(e.referencia)}</TableCell>
                   <TableCell>{e.tipo_laudo}</TableCell>
                   <TableCell>
-                    <span className="text-xs">{e.feitas} de {e.total}</span>
-                    <div className="mt-1 h-1.5 w-24 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${e.total ? (e.feitas / e.total) * 100 : 0}%` }} /></div>
+                    <span className="text-xs">{e.percentual}% · {e.feitas} de {e.total} completas</span>
+                    <div className="mt-1 h-1.5 w-24 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${e.percentual}%` }} /></div>
                   </TableCell>
                   <TableCell><div className="flex max-w-md flex-wrap gap-1">{e.faltam.slice(0, 6).map((a) => <Badge key={a} variant="outline" className="text-[10px]">{a}</Badge>)}{e.faltam.length > 6 && <Badge variant="secondary" className="text-[10px]">+{e.faltam.length - 6}</Badge>}</div></TableCell>
                   <TableCell><Badge variant={e.completa ? "default" : "secondary"}>{e.completa ? "Pronta para baixar" : "Em andamento"}</Badge></TableCell>
@@ -133,12 +157,14 @@ function Entregas() {
           <Card className="mt-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold">{r.feitas} de {d.entrega.abas.length} abas consolidadas</p>
-                <div className="mt-2 h-2 w-64 max-w-full overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${d.entrega.abas.length ? (r.feitas / d.entrega.abas.length) * 100 : 0}%` }} /></div>
+                <p className="text-sm font-semibold">{r.percentual}% de avanço · {r.feitas} de {d.entrega.abas.length} abas completas</p>
+                <p className="mt-1 text-xs text-muted-foreground">Média da cobertura das abas, com igual peso por aba. Linhas e células consideram os registros conhecidos; abas ainda sem dados permanecem pendentes.</p>
+                <div className="mt-2 h-2 w-64 max-w-full overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${r.percentual}%` }} /></div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => baixar(false)} disabled={baixando}><Download className="h-4 w-4" /> Baixar parcial</Button>
                 <Button onClick={() => baixar(true)} disabled={!r.completa || baixando}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar planilha Aneel completa</Button>
+                {arquivoPronto && <Button variant="outline" onClick={() => baixarBytesLayout(arquivoPronto.bytes, arquivoPronto.nome)}>Baixar arquivo preparado</Button>}
               </div>
             </div>
             {r.faltam.length > 0 && (
@@ -151,14 +177,15 @@ function Entregas() {
 
           <Card className="mt-4 p-2">
             <Table>
-              <TableHeader><TableRow><TableHead>Aba</TableHead><TableHead>Situação</TableHead><TableHead>Processamento que vale</TableHead><TableHead>Críticas</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Aba / frente</TableHead><TableHead>Preenchimento</TableHead><TableHead>Colunas e linhas completas</TableHead><TableHead>Processamento que vale</TableHead><TableHead>Críticas</TableHead></TableRow></TableHeader>
               <TableBody>
                 {r.itens.map((i) => {
                   const opcoes = d.procs.filter((p) => p.aba === i.aba);
                   return (
                     <TableRow key={i.aba}>
                       <TableCell className="font-medium">{nomeAba(i.aba)}</TableCell>
-                      <TableCell><Badge variant={corSit[i.situacao]}>{i.situacao}</Badge></TableCell>
+                      <TableCell><Badge variant={i.completa ? "default" : "secondary"}>{i.dispensada ? "Não aplicável aprovado" : i.completa ? "Completa" : i.proc ? "Parcial" : "Falta fazer"}</Badge><p className="mt-1 text-xs">{i.percentual === null ? "Sem quantidade de linhas definida" : `${i.percentual}% de cobertura`}</p>{i.cobertura && <p className="mt-1 text-xs text-muted-foreground">{i.cobertura.preenchidas} preenchidas · {i.dispensadas} dispensadas · {i.pendentes} pendentes</p>}{i.frentesFaltando.length > 0 && i.proc && <p className="mt-1 text-xs text-destructive">Frentes ainda sem dados: {i.frentesFaltando.join("; ")}</p>}</TableCell>
+                      <TableCell className="text-xs">{i.cobertura ? <>{i.colunasCompletas} de {i.cobertura.colunas} colunas<br />{i.linhasCompletas} de {i.cobertura.linhas} linhas</> : "Ainda sem registros"}</TableCell>
                       <TableCell>
                         {opcoes.length > 1 ? (
                           <select aria-label={`Processamento de ${i.aba}`} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={i.proc?.id} onChange={(e) => trocar.mutate({ aba: i.aba, processamento: e.target.value })}>
@@ -172,6 +199,17 @@ function Entregas() {
                 })}
               </TableBody>
             </Table>
+          </Card>
+          <Card className="mt-4 p-4">
+            <p className="text-sm font-semibold">Justificativas de não aplicabilidade</p>
+            <p className="mt-2 text-xs text-muted-foreground">Aprovar dispensa somente os campos vazios da coluna escolhida, ou a aba inteira. Nenhum valor é inventado; a decisão pode ser revogada. Confira a referência contábil antes de aprovar.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs">Aba da justificativa<select aria-label="Aba da justificativa" className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2" value={abaJust} onChange={(e) => { setAbaJust(e.target.value); setColunaJust(""); }}><option value="">Selecione</option>{d.layout.map((a) => <option key={a.aba} value={a.aba}>{nomeAba(a.aba)}</option>)}</select></label>
+              <label className="text-xs">Escopo da justificativa<select aria-label="Escopo da justificativa" className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2" value={colunaJust} onChange={(e) => setColunaJust(e.target.value)}><option value="">Aba inteira</option>{d.layout.find((a) => a.aba === abaJust)?.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select></label>
+            </div>
+            <label className="mt-3 block text-xs">Justificativa e referência<textarea aria-label="Justificativa e referência" className="mt-1 min-h-20 w-full rounded-md border border-input bg-background p-2" maxLength={2000} value={textoJust} onChange={(e) => setTextoJust(e.target.value)} /></label>
+            <Button className="mt-3" disabled={!abaJust || textoJust.trim().length < 10 || decisao.isPending} onClick={() => { if (window.confirm(`Aprovar não aplicável: ${abaJust} · ${colunaJust || "aba inteira"}? Os campos permanecerão vazios.`)) decisao.mutate({ aba: abaJust, coluna: colunaJust, justificativa: textoJust, revogar: false }); }}>Aprovar não aplicável</Button>
+            <ul className="mt-4 space-y-2">{d.justificativas.map((j) => <li key={`${j.aba}/${j.coluna}`} className="rounded-md border border-border p-3 text-xs"><p className="font-medium">{nomeAba(j.aba)} · {j.coluna || "Aba inteira"}</p><p className="my-1">{j.justificativa}</p><p className="text-muted-foreground">Aprovado por {j.aprovado_por} · {new Date(j.aprovado_em).toLocaleString("pt-BR")}</p><Button size="sm" variant="outline" className="mt-2" disabled={decisao.isPending} onClick={() => { if (window.confirm("Revogar esta aprovação? Os campos vazios voltarão a ficar pendentes.")) decisao.mutate({ aba: j.aba, coluna: j.coluna, justificativa: j.justificativa, revogar: true }); }}>Revogar aprovação</Button></li>)}</ul>
           </Card>
         </>
       )}

@@ -1,7 +1,7 @@
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, History, Loader2, Sparkles, Table2 } from "lucide-react";
@@ -17,22 +17,24 @@ import type { Linha } from "@/lib/planilha";
 import { ajustarJuncao, baixarAneel, consolidar, reaproveitarMapa, reaproveitarConfiguracoes, sugerirAbas, validarMapa, temPreenchimento, resumirFontes, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
 import { calculoSchema, descreverCalculo, type Calculo } from "@/lib/calculos-formatacao";
 import { carregarFontes, type ArquivoLeitura } from "@/lib/carregar-fontes";
-import { listarEntregas } from "@/lib/entregas.functions";
-import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
+import { listarEntregas, prepararCopiaEntrega } from "@/lib/entregas.functions";
+import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
   head: () => ({
     meta: [
       { title: "Formatação Aneel | Guardião Auxiliar BRR" },
-      { name: "description", content: "Junte várias extrações e gere a planilha no layout oficial Aneel." },
+      { name: "description", content: "Preencha uma cópia do layout Aneel com extrações, buscas por chave, cálculos e revisão do DE × PARA." },
       { property: "og:title", content: "Formatação Aneel | Guardião Auxiliar BRR" },
-      { property: "og:description", content: "Junção de extrações e mapeamento de colunas com apoio da IA." },
+      { property: "og:description", content: "DE × PARA com IA e preenchimento incremental da cópia do layout Aneel." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Formatacao,
 });
+
+import { preencherLayout, baixarBytesLayout } from "@/lib/preencher-layout";
 
 const SEP = "|||";
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
@@ -45,6 +47,10 @@ function Formatacao() {
   const ultimo = useServerFn(ultimoMapeamento);
   const salvar = useServerFn(salvarProcessamento);
   const listarE = useServerFn(listarEntregas);
+  const prepararEntrega = useServerFn(prepararCopiaEntrega);
+  const obterLayout = useServerFn(linkLayout);
+  const [chavesPorAba, setChavesPorAba] = useState<Record<string, string[]>>({});
+  const [copiaPronta, setCopiaPronta] = useState<(() => void) | null>(null);
   const recuperar = useServerFn(carregarProcessamentoAntigo);
   const recuperarConfiguracoes = useServerFn(carregarConfiguracoesProcessamento);
   const [antigo, setAntigo] = useState<Awaited<ReturnType<typeof carregarProcessamentoAntigo>> | null>(null);
@@ -53,7 +59,13 @@ function Formatacao() {
   const [entregaId, setEntregaId] = useState("");
   const layouts = useQuery({ queryKey: ["layouts-aneel"], queryFn: () => listarL(), retry: false });
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
-  const layout = layouts.data?.find((l) => l.atual);
+  const entregaSelecionada = entregas.data?.find((e) => e.id === entregaId);
+  const layout = entregaSelecionada?.layout_id ? layouts.data?.find((l) => l.id === entregaSelecionada.layout_id) : layouts.data?.find((l) => l.atual);
+  const configurarFixos = useServerFn(configurarQuadrosFixos);
+  const obterFrentes = useServerFn(listarFrentesLayout);
+  const frentes = useQuery({ queryKey: ["frentes-layout", layout?.id], queryFn: () => obterFrentes({ data: { id: layout!.id } }), enabled: !!layout, retry: false });
+  const [frentePorAba, setFrentePorAba] = useState<Record<string, number>>({});
+  const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
   const abas = layout?.estrutura.filter((a) => a.colunas.length) ?? [];
   const [abaNome, setAbaNome] = useState("");
   const destino = abas.find((a) => a.aba === abaNome);
@@ -83,6 +95,14 @@ function Formatacao() {
 
   type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[] } | null };
   const [estados, setEstados] = useState<Record<string, Estado>>({});
+  const [estadosFrentes, setEstadosFrentes] = useState<Record<string, Estado>>({});
+  function abrirFrente(indice: number) {
+    const guardados = { ...estadosFrentes, [`${abaNome}/${frentePorAba[abaNome] ?? 0}`]: { juncao, mapa, observacoes, saida } };
+    setEstadosFrentes(guardados); setFrentePorAba({ ...frentePorAba, [abaNome]: indice });
+    const e = guardados[`${abaNome}/${indice}`];
+    setJuncao(e ? ajustarJuncao(e.juncao, fontes) : { base: fontes[0]?.id ?? "", ligacoes: [] });
+    setMapa(destino ? validarMapa(e?.mapa ?? [], fontes, destino) : []); setSaida(e?.saida ?? null); setObservacoes(e?.observacoes ?? "Frente diferente: use Sugerir com IA para propor seu DE × PARA com os documentos."); setCopiaPronta(null);
+  }
   const sugestoes = useMemo(() => sugerirAbas(fontes, abas), [fontes, layout?.id]);
 
   /** Guarda o trabalho da guia atual e abre outra aba de destino. */
@@ -210,7 +230,8 @@ function Formatacao() {
         if (!d) continue;
         setProgressoIA(`Propondo DE × PARA: ${indice + 1} de ${selecionadas.length} · ${nomeAba(nome)}`);
         try {
-          const r = await sugerir({ data: { destino: d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist } });
+          const frenteNome = frentes.data?.[nome]?.[frentePorAba[nome] ?? 0];
+          const r = await sugerir({ data: { destino: frenteNome && frenteNome !== "Principal" ? { ...d, titulo: `${d.titulo} — ${frenteNome}` } : d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist } });
           if (!montado.current) return;
           const anterior = guardados[nome];
           const revisados = validarMapa(anterior?.mapa ?? [], lista, d).filter((m) => m.revisado);
@@ -259,15 +280,36 @@ function Formatacao() {
 
   async function aprovar() {
     if (!destino || !saida) return;
+    setCopiaPronta(null);
     setOcupado("salvar");
     const nome = `${destino.aba} - ${dist} - ${new Date().toLocaleDateString("pt-BR")}`;
     try {
-      await salvar({ data: { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino.aba, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, linhas: saida.linhas.length, dados: JSON.stringify(saida.linhas) } });
-      baixarAneel(destino, saida.linhas, `${nome.replace(/[^\w-]+/g, "_")}_ANEEL.xlsx`);
+      const salvo = await salvar({ data: { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino.aba, frente: frentePorAba[destino.aba] ?? 0, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, chaves: chavesPorAba[destino.aba] ?? [], linhas: saida.linhas.length, dados: JSON.stringify(saida.linhas) } });
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
       qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
-      toast.success("Processamento salvo. Ele ficará disponível para a Análise.");
+      // Prepare the cumulative delivery, not a freshly rebuilt single-tab workbook.
+      const preparado = entregaId ? await prepararEntrega({ data: { id: entregaId, final: false } }) : null;
+      const original = preparado ? { url: preparado.url } : await obterLayout({ data: { id: layout!.id } });
+      const respostaModelo = await fetch(original.url);
+      if (!respostaModelo.ok) throw new Error("O preenchimento foi salvo, mas não foi possível abrir o modelo para download.");
+      const modelo = new Uint8Array(await respostaModelo.arrayBuffer());
+      const dados: Record<string, Record<string, unknown>[]> = {};
+      if (preparado) for (const fonte of preparado.fontes) {
+        const resposta = await fetch(fonte.url);
+        if (!resposta.ok) throw new Error("O preenchimento foi salvo, mas um resultado da entrega não pôde ser baixado.");
+        dados[fonte.aba] = await resposta.json();
+      } else {
+        const resultado = await recuperar({ data: { id: salvo.id } });
+        dados[destino.aba] = resultado.linhas;
+      }
+      const bytes = preencherLayout(modelo, preparado?.layout ?? layout!.estrutura, dados, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"]);
+      const baixar = () => baixarBytesLayout(bytes, `${nome.replace(/[^\w-]+/g, "_")}_ANEEL.xlsx`);
+      setCopiaPronta(() => baixar);
+      qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
+      qc.invalidateQueries({ queryKey: ["entrega"] });
+      qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
+      toast.success("Preenchimento aprovado e salvo. A cópia do layout está pronta para baixar e a entrega foi atualizada.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao salvar.");
     } finally {
@@ -288,7 +330,7 @@ function Formatacao() {
 
       <Card className="mt-6 p-4">
         <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
-        <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. A IA propõe o preenchimento de cada aba selecionada. Cada aba tem a sua junção, o seu mapeamento e a sua aprovação, e gera um processamento separado.</p>
+        <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. A IA propõe o preenchimento de cada aba selecionada. Cada aba tem seu DE × PARA e sua aprovação. A entrega acumula o preenchimento numa cópia do layout original, sem alterar o modelo.</p>
         {fontes.length > 0 && (
           <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
             <p className="text-xs font-medium">Sugestão pelas colunas das planilhas carregadas</p>
@@ -310,7 +352,7 @@ function Formatacao() {
 
       <section className="work-toolbar flex-col items-stretch">
         <div className="flex w-full flex-wrap items-start gap-4">
-        <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
+        <Selecao label="Distribuidora" valor={dist} onChange={(v) => { setDist(v); setEntregaId(""); setCopiaPronta(null); }} opcoes={opcoesDist} />
         <label className="w-full space-y-1.5 sm:w-64">
           <span className="block text-xs font-medium text-muted-foreground">Entrega Aneel</span>
           <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} onChange={(e) => setEntregaId(e.target.value)}>
@@ -333,6 +375,7 @@ function Formatacao() {
         </div>
       </section>
       {progressoIA && <p role="status" className="mt-3 text-sm text-primary">{ocupado === "ia" && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}{progressoIA}</p>}
+      {layout && <details className="mt-4 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Linhas fixas do modelo · configuração</summary><p className="my-3 text-xs text-muted-foreground">Inicialmente apenas 5A preserva contas e atividades. Quadros desmarcados têm seus registros de exemplo removidos da cópia, sem alterar cabeçalhos, fórmulas ou o original. A mudança vale para as próximas cópias deste layout.</p><div className="flex flex-wrap gap-4">{layout.estrutura.map((a) => <label key={a.aba} className="flex items-center gap-2 text-xs"><input type="checkbox" aria-label={`Preservar linhas fixas de ${a.aba}`} checked={(layout.quadros_fixos ?? ["5A"]).includes(a.aba)} disabled={fixos.isPending || !!ocupado} onChange={(e) => { const atuais = layout.quadros_fixos ?? ["5A"]; fixos.mutate(e.target.checked ? [...atuais, a.aba] : atuais.filter((q) => q !== a.aba)); }} />{nomeAba(a.aba)}</label>)}</div></details>}
 
       {arquivosLeitura.length > 0 && (
         <Card role="region" className="mt-6 p-4" aria-label="Arquivos selecionados" aria-busy={lendo}>
@@ -362,17 +405,55 @@ function Formatacao() {
         </div>
       )}
 
-      {fontes.length > 0 && (
-        <Card className="mt-6 p-4">
-          <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Planilhas carregadas ({fontes.length} abas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
-          <div className="my-3 flex justify-end">
-            <Button size="sm" variant="ghost" disabled={lendo || !!ocupado} onClick={() => { setFontes([]); setArquivosLeitura([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}
-          </div>
-
-          <p className="mb-2 mt-5 text-sm font-medium">Junção{destino ? ` · ${nomeAba(destino.aba)}` : ""}</p>
+      {destino && fontes.length > 0 && (
+        <Card className="mt-6 overflow-x-auto p-4">
+          <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm font-medium"><span>Planilhas carregadas ({fontes.length} abas) · DE × PARA</span><span className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+          <p className="mt-3 text-xs text-muted-foreground">Destino: {nomeAba(destino.aba)} · modelo {layout?.nome}. A revisão abaixo determina como cada campo da cópia do layout será preenchido. Campos pendentes permanecem vazios.</p>
+          {(frentes.data?.[destino.aba]?.length ?? 0) > 1 && <label className="my-3 block space-y-2 text-xs"><span>Frente de destino dentro da aba</span><select aria-label="Frente de destino" className={sel} disabled={lendo || !!ocupado} value={frentePorAba[destino.aba] ?? 0} onChange={(e) => abrirFrente(Number(e.target.value))}>{frentes.data?.[destino.aba]?.map((f, i) => <option key={f} value={i}>{f}</option>)}</select><p className="text-muted-foreground">Cada frente tem seu DE × PARA. Aprovar complementa a mesma aba, preservando as outras frentes; contas fixas são localizadas por chave, não pela posição do arquivo.</p></label>}
+          <div className="my-3 flex flex-wrap gap-2">{fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}</div>
+          <div className="flex justify-end"><Button size="sm" variant="ghost" disabled={lendo || !!ocupado} onClick={() => { setFontes([]); setArquivosLeitura([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button></div>
+          <p className="p-3 text-sm font-medium">DE × PARA · {preenchidas} de {destino.colunas.length} com proposta · {destino.colunas.length - preenchidas} pendentes</p>
+          {observacoes && <p className="px-3 pb-3 text-xs text-muted-foreground">{observacoes}</p>}
+          <Table>
+            <TableHeader><TableRow><TableHead>Coluna Aneel</TableHead><TableHead className="w-[40%]">Origem ou cálculo</TableHead><TableHead>Justificativa</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {destino.colunas.map((c) => {
+                const m = mapa.find((x) => x.codigo === c.codigo);
+                const valor = m?.calculo ? "__calculo__" : m?.origem ? `${m.origem.fonte}${SEP}${m.origem.coluna}` : "";
+                return (
+                  <TableRow key={c.codigo}>
+                    <TableCell><span className="font-medium">{c.codigo}</span><span className="block text-xs text-muted-foreground">{c.nome}</span></TableCell>
+                    <TableCell>
+                      <select disabled={lendo || !!ocupado} aria-label={`Origem de ${c.codigo}`} className={sel} value={valor} onChange={(e) => {
+                        if (e.target.value === "__calculo__") return;
+                        const [fonte, coluna] = e.target.value.split(SEP);
+                        const item: ItemMapa = { codigo: c.codigo, origem: fonte && coluna ? { fonte, coluna } : null, justificativa: "Definido manualmente.", revisado: true };
+                        setMapa([...mapa.filter((x) => x.codigo !== c.codigo), item]);
+                        setSaida(null);
+                      }}>
+                        {m?.calculo && <option value="__calculo__">Preencher por cálculo / somatório</option>}
+                        <option value="">— deixar em branco —</option>
+                        {fontes.map((f) => <optgroup key={f.id} label={f.id}>{f.colunas.map((col) => <option key={col} value={`${f.id}${SEP}${col}`}>{col}</option>)}</optgroup>)}
+                      </select>
+                      {m?.origem && <p className="mt-2 break-words text-xs text-primary">{m.origem.fonte} · {m.origem.coluna}{m.origem.fonte !== juncao.base ? (() => { const l = juncao.ligacoes.find((x) => x.fonte === m.origem?.fonte); return l ? ` · Busca exata: ${l.chaveBase} → ${l.chaveFonte}` : " · Pendente: chave de busca não definida"; })() : " · Origem direta"}</p>}
+                      {m?.calculo && <p className="mt-2 text-xs text-primary">{descreverCalculo(m.calculo)}</p>}
+                      <details className="mt-2"><summary className="cursor-pointer text-xs text-primary">Cálculo de {c.codigo}</summary>
+                        <EditorCalculo codigo={c.codigo} calculo={m?.calculo ?? null} fontes={fontes} disabled={lendo || !!ocupado} onChange={(calculo) => {
+                          setMapa([...mapa.filter((x) => x.codigo !== c.codigo), { codigo: c.codigo, origem: null, calculo, justificativa: "Cálculo revisado manualmente. Confira a fundamentação e a ligação.", revisado: true }]); setSaida(null);
+                        }} />
+                      </details>
+                      {!temPreenchimento(m ?? { codigo: c.codigo, origem: null }) && <p className="mt-1 text-xs text-muted-foreground">Pendente · poderá receber nova extração.</p>}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{m?.justificativa ?? "Pendente: aguardando dados de origem."}
+                      <label className="mt-2 flex items-center gap-2"><input type="checkbox" aria-label={`Revisado ${c.codigo}`} checked={m?.revisado ?? false} disabled={lendo || !!ocupado} onChange={(e) => { setMapa([...mapa.filter((x) => x.codigo !== c.codigo), { ...m, codigo: c.codigo, origem: m?.origem ?? null, revisado: e.target.checked }]); }} />Revisado · preservar nas próximas sugestões</label>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          <details className="m-3 rounded-md border border-border p-3"><summary className="cursor-pointer text-xs font-medium text-primary">Configuração de apoio · buscas por chave e agrupamento</summary>
+          <p className="mb-2 mt-5 text-sm font-medium">Buscas por chave{destino ? ` · ${nomeAba(destino.aba)}` : ""}</p>
           {!juncao.base && <p className="mb-2 text-xs text-destructive">Sem base fundamentada. Revise a proposta ou envie a extração necessária antes de gerar.</p>}
           {base && <label className="mb-3 block text-xs">Agrupar linhas da base (opcional; uma linha por grupo)
             <select aria-label="Agrupar linhas da base" multiple disabled={lendo || !!ocupado} className={sel} value={juncao.agrupamento ?? []} onChange={(e) => { setJuncao({ ...juncao, agrupamento: [...e.target.selectedOptions].map((o) => o.value) }); setSaida(null); }}>
@@ -404,59 +485,19 @@ function Formatacao() {
                   </div>
                 );
               })}
-              {!outras.length && <p className="text-xs text-muted-foreground">Só uma planilha: não há junção.</p>}
+              {!outras.length && <p className="text-xs text-muted-foreground">Uma origem: os campos podem usar valores diretos, cálculos ou somatórios.</p>}
             </div>
           </div>
-        </details></Card>
-      )}
-
-      {destino && fontes.length > 0 && (
-        <Card className="mt-6 overflow-x-auto p-2">
-          <p className="p-3 text-sm font-medium">DE × PARA · {preenchidas} de {destino.colunas.length} com proposta · {destino.colunas.length - preenchidas} pendentes</p>
-          {observacoes && <p className="px-3 pb-3 text-xs text-muted-foreground">{observacoes}</p>}
-          <Table>
-            <TableHeader><TableRow><TableHead>Coluna Aneel</TableHead><TableHead className="w-[40%]">Origem ou cálculo</TableHead><TableHead>Justificativa</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {destino.colunas.map((c) => {
-                const m = mapa.find((x) => x.codigo === c.codigo);
-                const valor = m?.calculo ? "__calculo__" : m?.origem ? `${m.origem.fonte}${SEP}${m.origem.coluna}` : "";
-                return (
-                  <TableRow key={c.codigo}>
-                    <TableCell><span className="font-medium">{c.codigo}</span><span className="block text-xs text-muted-foreground">{c.nome}</span></TableCell>
-                    <TableCell>
-                      <select disabled={lendo || !!ocupado} aria-label={`Origem de ${c.codigo}`} className={sel} value={valor} onChange={(e) => {
-                        if (e.target.value === "__calculo__") return;
-                        const [fonte, coluna] = e.target.value.split(SEP);
-                        const item: ItemMapa = { codigo: c.codigo, origem: fonte && coluna ? { fonte, coluna } : null, justificativa: "Definido manualmente.", revisado: true };
-                        setMapa([...mapa.filter((x) => x.codigo !== c.codigo), item]);
-                        setSaida(null);
-                      }}>
-                        {m?.calculo && <option value="__calculo__">Preencher por cálculo / somatório</option>}
-                        <option value="">— deixar em branco —</option>
-                        {fontes.map((f) => <optgroup key={f.id} label={f.id}>{f.colunas.map((col) => <option key={col} value={`${f.id}${SEP}${col}`}>{col}</option>)}</optgroup>)}
-                      </select>
-                      {m?.calculo && <p className="mt-2 text-xs text-primary">{descreverCalculo(m.calculo)}</p>}
-                      <details className="mt-2"><summary className="cursor-pointer text-xs text-primary">Cálculo de {c.codigo}</summary>
-                        <EditorCalculo codigo={c.codigo} calculo={m?.calculo ?? null} fontes={fontes} disabled={lendo || !!ocupado} onChange={(calculo) => {
-                          setMapa([...mapa.filter((x) => x.codigo !== c.codigo), { codigo: c.codigo, origem: null, calculo, justificativa: "Cálculo revisado manualmente. Confira a fundamentação e a ligação.", revisado: true }]); setSaida(null);
-                        }} />
-                      </details>
-                      {!temPreenchimento(m ?? { codigo: c.codigo, origem: null }) && <p className="mt-1 text-xs text-muted-foreground">Pendente · poderá receber nova extração.</p>}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{m?.justificativa ?? "Pendente: aguardando dados de origem."}
-                      <label className="mt-2 flex items-center gap-2"><input type="checkbox" aria-label={`Revisado ${c.codigo}`} checked={m?.revisado ?? false} disabled={lendo || !!ocupado} onChange={(e) => { setMapa([...mapa.filter((x) => x.codigo !== c.codigo), { ...m, codigo: c.codigo, origem: m?.origem ?? null, revisado: e.target.checked }]); }} />Revisado · preservar nas próximas sugestões</label>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          </details>
+          {entregaId && <label className="m-3 block space-y-2 text-xs"><span>Chaves Aneel para complementar a aba (combinação única)</span><select aria-label="Chaves Aneel para complementar" multiple className={sel} value={chavesPorAba[destino.aba] ?? []} onChange={(e) => setChavesPorAba({ ...chavesPorAba, [destino.aba]: [...e.target.selectedOptions].map((o) => o.value) })}>{destino.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select><p className="text-muted-foreground">Ao complementar uma aba já aprovada, use as mesmas chaves. Valores existentes e linhas anteriores são preservados; conflitos impedem o salvamento.</p></label>}
           <div className="flex flex-wrap gap-2 p-3">
             <Button variant="outline" onClick={gerar} disabled={!juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
             <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado}>
-              {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar, salvar e baixar
+              {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar, salvar e preparar cópia
             </Button>
+            {copiaPronta && <Button variant="outline" onClick={copiaPronta}>Baixar cópia do layout preenchida</Button>}
           </div>
+          </details>
         </Card>
       )}
 

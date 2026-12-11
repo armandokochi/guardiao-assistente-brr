@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(async () => []), listarProcessamentos: vi.fn(async () => []), carregarConfiguracoesProcessamento: vi.fn(), carregarProcessamentoAntigo: vi.fn(), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
-vi.mock("@/lib/entregas.functions", () => ({ listarEntregas: vi.fn(async () => []) }));
+vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(async () => []), listarProcessamentos: vi.fn(async () => []), carregarConfiguracoesProcessamento: vi.fn(), carregarProcessamentoAntigo: vi.fn(), linkLayout: vi.fn(), configurarQuadrosFixos: vi.fn(), listarFrentesLayout: vi.fn(async () => ({})), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
+vi.mock("@/lib/entregas.functions", () => ({ prepararCopiaEntrega: vi.fn(), listarEntregas: vi.fn(async () => []) }));
 vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
 vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () => "" }));
 vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
@@ -44,7 +44,7 @@ describe("revisão de processamento antigo", () => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Reaproveitar configurações" }));
   expect(screen.getByRole("combobox", { name: "Origem de Cd_ODI" })).toHaveValue("novo.xlsx › bens|||ODI");
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeDisabled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
   confirmacao.mockRestore();
  });
@@ -80,19 +80,19 @@ describe("carregar apenas configurações", () => {
   expect(screen.queryByRole("region", { name: "Processamento antigo em revisão" })).not.toBeInTheDocument();
   expect(carregarProcessamentoAntigo).not.toHaveBeenCalled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeDisabled();
  });
  it("preserva o trabalho da outra aba, inclusive a prévia", async () => {
   vi.mocked(carregarConfiguracoesProcessamento).mockResolvedValue({ ...antigo, aba: "AIS" });
   abrir(); await enviarExtracoes();
   fireEvent.change(screen.getByRole("combobox", { name: "Origem de Cd_ODI" }), { target: { value: "novo.xlsx › bens|||ODI" } });
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
   await waitFor(() => expect(screen.getByRole("tab", { name: "AIS — Ativo Imobilizado em Serviço" })).toHaveAttribute("aria-selected", "true"));
   fireEvent.click(screen.getByRole("tab", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" }));
   expect(screen.getByRole("combobox", { name: "Origem de Cd_ODI" })).toHaveValue("novo.xlsx › bens|||ODI");
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
  });
  it("recusar substituição conserva as configurações e a prévia", async () => {
   const confirmacao = vi.spyOn(window, "confirm").mockReturnValue(false);
@@ -103,7 +103,7 @@ describe("carregar apenas configurações", () => {
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
   expect(confirmacao).toHaveBeenCalledOnce();
   expect(carregarConfiguracoesProcessamento).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
   confirmacao.mockRestore();
  });
  it("aceitar substituição limpa somente a prévia da aba alvo", async () => {
@@ -114,7 +114,7 @@ describe("carregar apenas configurações", () => {
   fireEvent.change(screen.getByRole("combobox", { name: "Origem de Cd_ODI" }), { target: { value: "novo.xlsx › bens|||ODI" } });
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Aprovar, salvar e baixar" })).toBeDisabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeDisabled());
   expect(confirmacao).toHaveBeenCalledOnce();
   expect(salvarProcessamento).not.toHaveBeenCalled();
   confirmacao.mockRestore();

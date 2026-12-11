@@ -1,0 +1,1 @@
+ALTER TABLE public.layouts_aneel ADD COLUMN quadros_fixos text[] NOT NULL DEFAULT '{5A}';

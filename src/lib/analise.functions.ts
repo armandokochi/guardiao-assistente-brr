@@ -16,7 +16,7 @@ const idSchema = z.object({ id: z.string().uuid() });
 async function carregar(id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { ler } = await import("./formatacao.server");
-  const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento").eq("id", id).single();
+  const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento,cobertura").eq("id", id).single();
   if (error || !p?.dados_path) throw new Error("Processamento não encontrado.");
   const linhas = JSON.parse(await ler(p.dados_path)) as Linha[];
   let colunas: { nome: string; codigo: string }[] = Object.keys(linhas[0] ?? {}).map((c) => ({ nome: c, codigo: c }));
@@ -118,15 +118,21 @@ export const decidirAchado = createServerFn({ method: "POST" })
     if (!a) throw new Error("Achado não encontrado.");
     if (a.status !== "pendente") throw new Error("Este achado já foi decidido.");
     let final = a.valor_original;
+    let pathAnterior = "", pathNovo = "";
+    let cobertura: import("./entregas").Cobertura | null = null;
     if (data.aceitar) {
       final = (data.valor !== undefined ? data.valor : a.valor_sugerido) as typeof final;
-      const { proc, linhas } = await carregar(a.processamento_id);
+      const { proc, linhas, colunas } = await carregar(a.processamento_id);
       if (!linhas[a.linha]) throw new Error("Linha não encontrada.");
       linhas[a.linha]![a.coluna] = final;
-      await guardar(proc.dados_path!, new TextEncoder().encode(JSON.stringify(linhas)), "application/json");
+      pathAnterior = proc.dados_path!;
+      pathNovo = `processamentos/${proc.id}/${crypto.randomUUID()}.json`;
+      await guardar(pathNovo, new TextEncoder().encode(JSON.stringify(linhas)), "application/json");
+      const { medirCobertura } = await import("./entregas");
+      cobertura = medirCobertura({ aba: proc.aba, titulo: proc.aba, colunas }, linhas, (proc.cobertura as unknown as import("./entregas").Cobertura | null)?.frentesEsperadas);
     }
-    const { error } = await supabaseAdmin.from("analise_achados").update({ status: data.aceitar ? "aceito" : "recusado", valor_final: final, decidido_por: user.displayName ?? user.userId, decidido_em: new Date().toISOString() }).eq("id", data.id).eq("status", "pendente");
-    if (error) throw new Error("Falha ao registrar a decisão.");
+    const { data: confirmado, error } = await supabaseAdmin.rpc("confirmar_correcao_aneel", { p_achado: data.id, p_path_anterior: pathAnterior, p_path_novo: pathNovo, p_cobertura: cobertura, p_aceitar: data.aceitar, p_valor: final, p_user: user.userId });
+    if (error || !confirmado) throw new Error("O processamento ou o achado mudou durante a revisão. Reabra antes de decidir; nenhuma correção anterior foi substituída.");
     return { ok: true };
   });
 

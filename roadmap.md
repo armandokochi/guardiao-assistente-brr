@@ -1,3 +1,10 @@
+# Correção do preenchimento Aneel
+- [x] Apenas 5A preserva linhas fixas inicialmente; seleção ajustável por layout na Formatação, sem alterar o arquivo original.
+- [ ] Preencher uma cópia do arquivo de layout original e preservar abas, cabeçalhos e estilos.
+- [ ] Centralizar Planilhas carregadas no DE × PARA e complementar entrega por chaves sem perda de dados aprovados.
+- [ ] Medir preenchimento por abas, colunas e linhas; justificar/revogar não aplicabilidade e proteger exportação final.
+- [ ] Executar testes de regras e conferir na tela a cópia Excel com o layout real e respostas controladas.
+
 # Ajustes da Formatação
 - [x] DE × PARA: seleção prévia, propostas sequenciais por aba com documentos e histórico compatível; cálculos/somatórios estruturados, pendências e campos revisados preservados. 138 testes passaram; tela com respostas controladas conferiu junção, soma 12/4, nova extração, falha sem repetição e download. Qualidade das propostas com arquivos/documentos reais em sessão Lovable ainda não exercitada.
 - [x] Incluir Carregar só configurações: 45 testes passaram; tela com respostas controladas confirmou aplicação sem resultado antigo e conservação de outra aba com prévia, distribuidora e entrega. Recuperação real em sessão Lovable não exercitada.

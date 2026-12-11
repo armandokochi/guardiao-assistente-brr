@@ -20,6 +20,14 @@ export async function link(path: string) {
   return data.signedUrl;
 }
 
+export async function lerFrentesModelo(path: string, estrutura: import("./layout-aneel").AbaLayout[]) {
+  const { data, error } = await supabaseAdmin.storage.from(BUCKET).download(path);
+  if (error || !data || data.size > 25_000_000) throw new Error("Não foi possível verificar as frentes do modelo.");
+  const XLSX = await import("xlsx");
+  const { frentesLayout } = await import("./layout-aneel");
+  return frentesLayout(XLSX.read(await data.arrayBuffer(), { type: "array" }), estrutura);
+}
+
 /** Extrai o primeiro objeto JSON de um texto da IA. */
 export function extrairJson(texto: string): unknown {
   const ini = texto.indexOf("{");

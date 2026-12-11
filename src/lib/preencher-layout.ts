@@ -1,0 +1,182 @@
+import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
+import * as XLSX from "xlsx";
+import type { AbaLayout } from "./layout-aneel";
+import { lerEstrutura, frentesLayout } from "./layout-aneel";
+
+const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const norm = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, "").toUpperCase();
+const xml = (v: Uint8Array) => {
+  const doc = new DOMParser().parseFromString(strFromU8(v), "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("O modelo contém XML inválido.");
+  return doc;
+};
+const elems = (doc: Document | Element, nome: string) => [...doc.getElementsByTagNameNS("*", nome)];
+
+/** Patch only worksheet XML inside a copy of the original XLSX; keep every other ZIP part intact. Browser event only. */
+export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[] = ["5A"]) {
+  const zip = unzipSync(modelo);
+  const workbook = zip["xl/workbook.xml"], rels = zip["xl/_rels/workbook.xml.rels"];
+  if (!workbook || !rels) throw new Error("O layout deve ser um arquivo XLSX válido.");
+  const wb = XLSX.read(modelo, { type: "array" });
+  const styles = zip["xl/styles.xml"] ? xml(zip["xl/styles.xml"]!) : null;
+  const fonts = styles ? elems(elems(styles, "fonts")[0]!, "font") : [];
+  const xfs = styles ? elems(elems(styles, "cellXfs")[0]!, "xf") : [];
+  const negrito = new Set(xfs.flatMap((xf, i) => { const f = fonts[Number(xf.getAttribute("fontId"))]; return f && elems(f, "b").some((b) => b.getAttribute("val") !== "0") ? [String(i)] : []; }));
+  const relacionamentos = new Map(elems(xml(rels), "Relationship").map((r) => [r.getAttribute("Id"), r.getAttribute("Target") ?? ""]));
+  const sheets = elems(xml(workbook), "sheet");
+  for (const a of layout) {
+    const linhas = dados[a.aba] ?? [];
+    const sheet = sheets.find((s) => s.getAttribute("name") === a.aba);
+    const id = sheet?.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    const target = relacionamentos.get(id ?? "");
+    const path = target?.startsWith("/") ? target.slice(1) : `xl/${target ?? ""}`.replace("xl/../", "");
+    const bytes = zip[path], ws = wb.Sheets[a.aba];
+    if (!bytes || !ws) throw new Error(`A aba ${a.aba} não está no arquivo de layout original.`);
+    const cabecalhos = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: null, range: 0 }).slice(0, 12);
+    const atual = lerEstrutura([{ aba: a.aba, linhas: cabecalhos }])[0];
+    if (linhas.length && (atual?.colunas.length !== a.colunas.length || a.colunas.some((c, i) => atual?.colunas[i]?.nome !== c.nome || atual?.colunas[i]?.codigo !== c.codigo))) throw new Error(`Não foi possível localizar todas as colunas e blocos de ${a.aba} na leitura cadastrada. Reenvie o layout para atualizar sua estrutura antes de preencher; nenhum cabeçalho foi substituído.`);
+    const campos = linhas.length ? a : atual ?? a;
+    const areas = frentesLayout(wb, [campos])[a.aba] ?? [];
+    let melhor = -1, score = 0;
+    for (let i = 0; i < Math.min(cabecalhos.length, areas[0]?.inicio ?? cabecalhos.length); i++) {
+      const r = cabecalhos[i] ?? [];
+      const n = campos.colunas.filter((c) => r.some((v) => norm(v) === norm(c.codigo))).length;
+      if (n > 0 && n >= score) { melhor = i; score = n; }
+    }
+    if (score !== campos.colunas.length) {
+      melhor = cabecalhos.findIndex((r) => campos.colunas.every((c) => r.some((v) => norm(v) === norm(c.nome))));
+    }
+    if (melhor < 0) throw new Error(`Não foi possível localizar todas as colunas de ${a.aba} no modelo. Nenhuma planilha foi gerada.`);
+    let ultima = -1;
+    const cols = campos.colunas.map((c) => {
+      const indice = (cabecalhos[melhor] ?? []).findIndex((v, i) => i > ultima && (norm(v) === norm(c.codigo) || norm(v) === norm(c.nome)));
+      ultima = indice; return indice;
+    });
+    if (cols.some((c) => c < 0)) throw new Error(`Colunas de ${a.aba} ambíguas no modelo. Revise o layout antes de exportar.`);
+    let inicio = melhor + 1;
+    const tipos = (cabecalhos[inicio] ?? []).filter((v) => v != null && String(v).trim());
+    // A type-description row is followed by the technical codes, including date-based codes.
+    if (tipos.length && tipos.every((v) => /^(inteiro|varchar|duplo|data|texto|decimal|numero)/i.test(String(v)))) inicio += 2;
+    else {
+      const proxima = cabecalhos[inicio] ?? [];
+      const codigos = campos.colunas.filter((c, j) => norm(proxima[cols[j] ?? -1]) === norm(c.codigo)).length;
+      if (codigos >= campos.colunas.length * 0.7) inicio++;
+    }
+    inicio = areas[0]?.inicio ?? inicio;
+    const doc = xml(bytes), sheetData = elems(doc, "sheetData")[0];
+    if (!sheetData) throw new Error(`A aba ${a.aba} não contém uma área de dados válida.`);
+    const rows = new Map(elems(sheetData, "row").map((r) => [Number(r.getAttribute("r")), r]));
+    const originais = [...rows.entries()].sort(([a], [b]) => a - b);
+    const fixa = quadrosFixos.includes(a.aba);
+    const chaveIndice = Math.max(0, campos.colunas.findIndex((c) => /conta|atividade/i.test(c.nome)));
+    const chaveColuna = cols[chaveIndice] ?? cols[0] ?? 0;
+    const colunasFixas = new Set(campos.colunas.flatMap((c, j) => /conta|atividade|identificador.*linha/i.test(c.nome) || j === chaveIndice ? [cols[j]!] : []));
+    const protegidas = new Set<number>();
+    for (const area of areas) for (let n = area.cabecalho + 1; n <= area.inicio; n++) protegidas.add(n);
+    for (const [n, row] of originais) {
+      const cs = elems(row, "c").filter((c) => {
+        const ref = c.getAttribute("r")!; return ws[ref]?.v != null && !ws[ref]?.f;
+      });
+      const strings = cs.filter((c) => typeof ws[c.getAttribute("r")!]?.v === "string");
+      const bold = cs.filter((c) => negrito.has(c.getAttribute("s") ?? "0")).length;
+      const tiposLinha = cs.length && cs.every((c) => /^(inteiro|varchar|duplo|data|texto|decimal|numero)/i.test(String(ws[c.getAttribute("r")!]?.v)));
+      if (n <= inicio || tiposLinha || strings.length >= 2 && bold >= cs.length * 0.7 || strings.length === 1 && cs.length === 1 && bold === 1) protegidas.add(n);
+    }
+    // Preserve technical/date-code rows following every typed header in multi-block models.
+    for (const n of [...protegidas]) {
+      const cs = elems(rows.get(n) ?? sheetData, "c").filter((c) => Number(c.getAttribute("r")?.match(/\d+$/)?.[0]) === n && ws[c.getAttribute("r")!]?.v != null);
+      if (cs.length && cs.every((c) => /^(inteiro|varchar|duplo|data|texto|decimal|numero)/i.test(String(ws[c.getAttribute("r")!]?.v)))) protegidas.add(n + 1);
+    }
+    const fimPrimeiraArea = originais.find(([n]) => n > inicio + 1 && protegidas.has(n))?.[0] ?? Infinity;
+    let alterada = false;
+    // Remove template example records, including trailing rows and unprocessed tabs.
+    // Only the detected tabular data columns are editable; formulas and all headers stay intact.
+    for (const [numero, row] of originais) if (numero >= inicio + 1 && !protegidas.has(numero)) {
+      if (fixa && a.aba === "5A") {
+        const id = ws[XLSX.utils.encode_cell({ r: numero - 1, c: cols[0] ?? 0 })]?.v;
+        const conta = ws[XLSX.utils.encode_cell({ r: numero - 1, c: chaveColuna })]?.v;
+        if (!/^\d+$/.test(String(id ?? "")) || !/^\d+$/.test(String(conta ?? ""))) continue;
+      }
+      for (const cell of elems(row, "c")) {
+        const col = XLSX.utils.decode_cell(cell.getAttribute("r")!).c;
+        if ((!fixa || !colunasFixas.has(col)) && !elems(cell, "f").length && cell.firstChild) {
+          while (cell.firstChild) cell.removeChild(cell.firstChild); cell.removeAttribute("t"); alterada = true;
+        }
+      }
+    }
+    const modeloEstilos = elems(sheetData, "row").find((r) => Number(r.getAttribute("r")) === inicio + 1);
+    const porFrente = new Map<string, number>();
+    let ultimaLinha = inicio;
+    linhas.forEach((linha, i) => {
+      const nomeFrente = typeof linha["__frente"] === "string" ? linha["__frente"] : areas[0]?.nome ?? "Principal";
+      const area = areas.find((f) => f.nome === nomeFrente);
+      if (areas.length && !area) throw new Error(`Frente de ${a.aba} não encontrada no modelo original.`);
+      const indice = porFrente.get(nomeFrente) ?? 0; porFrente.set(nomeFrente, indice + 1);
+      let numero = (area?.inicio ?? inicio) + indice + 1;
+      if (fixa) {
+        const chave = linha[campos.colunas[chaveIndice]?.codigo ?? ""];
+        const matches = originais.filter(([n]) => n >= (area?.inicio ?? inicio) + 1 && n < (area ? area.fim + 1 : fimPrimeiraArea) && !protegidas.has(n) && norm(ws[XLSX.utils.encode_cell({ r: n - 1, c: chaveColuna })]?.v) === norm(chave));
+        if (chave == null || norm(chave) === "" || matches.length !== 1) throw new Error(`A conta/atividade de ${a.aba} precisa corresponder a uma única linha fixa do modelo. Revise o DE × PARA.`);
+        numero = matches[0]![0];
+      }
+      if (protegidas.has(numero)) throw new Error(`O preenchimento de ${a.aba} ultrapassa sua área de dados e atingiria um cabeçalho. Revise a frente de destino.`);
+      ultimaLinha = Math.max(ultimaLinha, numero - 1);
+      let row = rows.get(numero);
+      if (!row) {
+        row = doc.createElementNS(NS, "row"); row.setAttribute("r", String(numero));
+        const next = originais.find(([r]) => r > numero)?.[1];
+        sheetData.insertBefore(row, next ?? null); rows.set(numero, row);
+      }
+      a.colunas.forEach((c, j) => {
+        const valor = linha[c.codigo];
+        const col = cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
+        if (fixa && colunasFixas.has(col)) return;
+        const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
+        let cell = elems(row!, "c").find((e) => e.getAttribute("r") === ref);
+        if (cell && elems(cell, "f").length) {
+          if (valor != null && String(valor).trim() !== "") throw new Error(`O campo ${a.aba}!${ref} contém uma fórmula do modelo. Revise o destino antes de substituir.`);
+          return;
+        }
+        if (valor == null || String(valor).trim() === "") {
+          if (cell) { while (cell.firstChild) cell.removeChild(cell.firstChild); cell.removeAttribute("t"); }
+          return;
+        }
+        alterada = true;
+        if (!cell) {
+          cell = doc.createElementNS(NS, "c"); cell.setAttribute("r", ref);
+          const exemplar = modeloEstilos && elems(modeloEstilos, "c").find((e) => e.getAttribute("r")?.replace(/\d+/g, "") === XLSX.utils.encode_col(col));
+          if (exemplar?.hasAttribute("s")) cell.setAttribute("s", exemplar.getAttribute("s")!);
+          const next = elems(row!, "c").find((e) => XLSX.utils.decode_cell(e.getAttribute("r")!).c > col);
+          row!.insertBefore(cell, next ?? null);
+        }
+        while (cell.firstChild) cell.removeChild(cell.firstChild);
+        if (typeof valor === "number" && Number.isFinite(valor) || typeof valor === "boolean") {
+          cell.setAttribute("t", typeof valor === "boolean" ? "b" : "n");
+          const v = doc.createElementNS(NS, "v"); v.textContent = typeof valor === "boolean" ? valor ? "1" : "0" : String(valor); cell.appendChild(v);
+        } else {
+          cell.setAttribute("t", "inlineStr"); const inline = doc.createElementNS(NS, "is"), t = doc.createElementNS(NS, "t");
+          t.setAttribute("xml:space", "preserve"); t.textContent = String(valor); inline.appendChild(t); cell.appendChild(inline);
+        }
+      });
+    });
+    const dim = elems(doc, "dimension")[0];
+    if (dim) {
+      const range = XLSX.utils.decode_range(dim.getAttribute("ref") ?? "A1");
+      range.e.r = Math.max(range.e.r, ultimaLinha); range.e.c = Math.max(range.e.c, ...cols);
+      dim.setAttribute("ref", XLSX.utils.encode_range(range));
+    }
+    if (alterada) zip[path] = strToU8(new XMLSerializer().serializeToString(doc));
+  }
+  return zipSync(zip);
+}
+
+export function baixarCopiaLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string) {
+  const bytes = preencherLayout(modelo, layout, dados);
+  baixarBytesLayout(bytes, nome);
+}
+
+export function baixarBytesLayout(bytes: Uint8Array, nome: string) {
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const a = document.createElement("a"); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
