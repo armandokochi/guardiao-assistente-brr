@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnaliseRouteImport } from './routes/analise'
 import { Route as AssistenteRouteImport } from './routes/assistente'
+import { Route as ConfiguracaoDeParaRouteImport } from './routes/configuracao-de-para'
 import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as DocumentosRouteImport } from './routes/documentos'
 import { Route as EntregasRouteImport } from './routes/entregas'
@@ -34,6 +35,11 @@ const AnaliseRoute = AnaliseRouteImport.update({
 const AssistenteRoute = AssistenteRouteImport.update({
   id: '/assistente',
   path: '/assistente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfiguracaoDeParaRoute = ConfiguracaoDeParaRouteImport.update({
+  id: '/configuracao-de-para',
+  path: '/configuracao-de-para',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DistribuidorasRoute = DistribuidorasRouteImport.update({
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/entregas': typeof EntregasRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/entregas': typeof EntregasRoute
@@ -108,6 +116,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/entregas': typeof EntregasRoute
@@ -123,6 +132,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analise'
     | '/assistente'
+    | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
     | '/entregas'
@@ -136,6 +146,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analise'
     | '/assistente'
+    | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
     | '/entregas'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analise'
     | '/assistente'
+    | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
     | '/entregas'
@@ -163,6 +175,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnaliseRoute: typeof AnaliseRoute
   AssistenteRoute: typeof AssistenteRoute
+  ConfiguracaoDeParaRoute: typeof ConfiguracaoDeParaRoute
   DistribuidorasRoute: typeof DistribuidorasRoute
   DocumentosRoute: typeof DocumentosRoute
   EntregasRoute: typeof EntregasRoute
@@ -194,6 +207,13 @@ declare module '@tanstack/react-router' {
       path: '/assistente'
       fullPath: '/assistente'
       preLoaderRoute: typeof AssistenteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracao-de-para': {
+      id: '/configuracao-de-para'
+      path: '/configuracao-de-para'
+      fullPath: '/configuracao-de-para'
+      preLoaderRoute: typeof ConfiguracaoDeParaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/distribuidoras': {
@@ -259,6 +279,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnaliseRoute: AnaliseRoute,
   AssistenteRoute: AssistenteRoute,
+  ConfiguracaoDeParaRoute: ConfiguracaoDeParaRoute,
   DistribuidorasRoute: DistribuidorasRoute,
   DocumentosRoute: DocumentosRoute,
   EntregasRoute: EntregasRoute,

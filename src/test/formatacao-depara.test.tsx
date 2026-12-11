@@ -1,8 +1,10 @@
+import type {EspacoFormatacao} from "@/lib/configuracao-de-para";
 import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
+vi.mock("@/lib/configuracao-de-para.functions", () => ({registrarCatalogo:vi.fn(async()=>({ok:true}))}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(), listarProcessamentos: vi.fn(), carregarConfiguracoesProcessamento: vi.fn(), carregarProcessamentoAntigo: vi.fn(), linkLayout: vi.fn(), configurarQuadrosFixos: vi.fn(), listarFrentesLayout: vi.fn(async () => ({})), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
 vi.mock("@/lib/entregas.functions", () => ({ prepararCopiaEntrega: vi.fn(), listarEntregas: vi.fn() }));
@@ -16,6 +18,8 @@ const Formatacao = Route.options.component as ComponentType;
 const fonte = { id: "novo.txt › bens", arquivo: "novo.txt", aba: "bens", colunas: ["ODI", "VALOR"], linhas: [{ ODI: 1, VALOR: 10 }] };
 const destino = { aba: "AIS", titulo: "AIS", colunas: [{ codigo: "COD", nome: "ODI" }, { codigo: "TOTAL", nome: "Total" }, { codigo: "FALTA", nome: "Sem origem" }] };
 const proposta = { juncao: { base: fonte.id, ligacoes: [] }, mapa: [{ codigo: "COD", origem: { fonte: fonte.id, coluna: "ODI" }, justificativa: "Arquivo atual" }, { codigo: "FALTA", origem: null, justificativa: "Falta nova extração" }], observacoes: "Revisar" };
+let clientAtual: QueryClient | undefined;
+let telaAtual: ReturnType<typeof render> | undefined;
 function abrir() {
  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
  client.setQueryData(["layouts-aneel"], [{ id: "00000000-0000-4000-8000-000000000002", atual: true, estrutura: [destino, { ...destino, aba: "ROD" }] }]);
@@ -23,7 +27,7 @@ function abrir() {
  for (const key of ["processamentos-aneel", "entregas-aneel"]) client.setQueryData([key], []);
  vi.mocked(carregarFontes).mockResolvedValue([fonte]);
  vi.mocked(sugerirMapeamentoIA).mockResolvedValue(proposta);
- render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+ clientAtual=client; telaAtual=render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
 }
 function enviar() { fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "novo.txt")] } }); }
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
@@ -36,26 +40,27 @@ describe("DE × PARA inicial com IA", () => {
   await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
   expect(sugerirMapeamentoIA).toHaveBeenNthCalledWith(1, { data: expect.objectContaining({ destino, documentos: ["00000000-0000-4000-8000-000000000003"], fontes: [expect.objectContaining({ registros: 1, amostra: fonte.linhas })] }) });
-  expect(screen.getByRole("combobox", { name: "Origem de COD" })).toHaveValue(`${fonte.id}|||ODI`);
-  expect(screen.getByRole("combobox", { name: "Origem de FALTA" })).toHaveValue("");
-  expect(screen.getByText("Falta nova extração")).toBeInTheDocument();
+  expect(screen.getByRole("cell", { name: `${fonte.id} · ODI` })).toBeInTheDocument();
+  expect(screen.getAllByRole("cell", { name: "Pendente" }).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("combobox", {name:"Origem de COD"})).not.toBeInTheDocument();
   expect(salvarProcessamento).not.toHaveBeenCalled();
  });
  it("preserva campo revisado ao adicionar extração e alimenta campo pendente", async () => {
-  abrir(); fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar();
+  abrir(); vi.mocked(sugerirMapeamentoIA).mockResolvedValue({...proposta,mapa:[{codigo:"COD",origem:{fonte:fonte.id,coluna:"VALOR"},revisado:true}]}); fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar();
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
-  fireEvent.change(screen.getByRole("combobox", { name: "Origem de COD" }), { target: { value: `${fonte.id}|||VALOR` } });
+  // Manual revisions are exercised in the dedicated editor; here preserve an existing revision.
+  const espaco=clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"]); espaco!.mapa=espaco!.mapa.map(m=>({...m,revisado:m.codigo==="COD"})); telaAtual!.unmount(); render(<QueryClientProvider client={clientAtual!}><Formatacao /></QueryClientProvider>);
   vi.mocked(sugerirMapeamentoIA).mockResolvedValue({ ...proposta, mapa: [...proposta.mapa.filter((m) => m.codigo !== "FALTA"), { codigo: "FALTA", origem: { fonte: fonte.id, coluna: "VALOR" }, justificativa: "Nova origem" }] });
   enviar(); await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
-  expect(screen.getByRole("combobox", { name: "Origem de COD" })).toHaveValue(`${fonte.id}|||VALOR`);
-  expect(screen.getByRole("combobox", { name: "Origem de FALTA" })).toHaveValue(`${fonte.id}|||VALOR`);
+  expect(screen.getAllByRole("cell",{name:`${fonte.id} · VALOR`}).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole("cell",{name:`${fonte.id} · VALOR`})).toHaveLength(2);
  });
  it("falha de IA mantém fontes e não repete inferência automaticamente", async () => {
   abrir(); vi.mocked(sugerirMapeamentoIA).mockRejectedValue(new Error("Falha de IA"));
   fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar();
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
-  expect(screen.getByRole("combobox", { name: "Planilha base (uma linha de saída por linha dela)" })).toHaveValue(fonte.id);
+  expect(screen.getByText(`Tabela de linhas: ${fonte.id}`,{exact:false})).toBeInTheDocument();
   expect(sugerirMapeamentoIA).toHaveBeenCalledOnce();
  });
  it("aplica cálculo proposto, permite revisão e calcula na prévia", async () => {

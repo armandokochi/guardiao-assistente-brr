@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Fonte } from "@/lib/formatacao";
 
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
+vi.mock("@/lib/configuracao-de-para.functions", () => ({registrarCatalogo:vi.fn(async()=>({ok:true}))}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(async () => []), listarProcessamentos: vi.fn(async () => []), carregarConfiguracoesProcessamento: vi.fn(), carregarProcessamentoAntigo: vi.fn(), linkLayout: vi.fn(), configurarQuadrosFixos: vi.fn(), listarFrentesLayout: vi.fn(async () => ({})), salvarProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
 vi.mock("@/lib/entregas.functions", () => ({ prepararCopiaEntrega: vi.fn(), listarEntregas: vi.fn(async () => []) }));
@@ -42,7 +43,7 @@ describe("carregamento de arquivos na Formatação", () => {
     expect(campo).toBeDisabled();
     await act(async () => { concluir([fonte]); });
     await waitFor(() => expect(campo).toBeEnabled());
-    expect(screen.getByRole("combobox", { name: "Planilha base (uma linha de saída por linha dela)" })).toHaveValue(fonte.id);
+    expect(screen.getByText(`Tabela de linhas: ${fonte.id}`,{exact:false})).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /vazio.txt/ })).not.toBeInTheDocument();
   });
   it("conserva as fontes anteriores se o próximo lote falhar", async () => {
@@ -53,10 +54,10 @@ describe("carregamento de arquivos na Formatação", () => {
     abrir();
     const campo = screen.getByLabelText("Extrações (várias)");
     fireEvent.change(campo, { target: { files: [new File(["dados"], "valido.txt")] } });
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Planilha base (uma linha de saída por linha dela)" })).toHaveValue(fonte.id));
+    await waitFor(() => expect(screen.getByText(`Tabela de linhas: ${fonte.id}`,{exact:false})).toBeInTheDocument());
     fireEvent.change(campo, { target: { files: [new File(["texto"], "invalido.txt")] } });
     await waitFor(() => expect(campo).toBeEnabled());
-    expect(screen.getByRole("combobox", { name: "Planilha base (uma linha de saída por linha dela)" })).toHaveValue(fonte.id);
+    expect(screen.getByText(`Tabela de linhas: ${fonte.id}`,{exact:false})).toBeInTheDocument();
   });
   it("cancela a leitura ao sair da tela", () => {
     let signal: AbortSignal | undefined;

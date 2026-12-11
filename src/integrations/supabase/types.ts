@@ -129,6 +129,88 @@ export type Database = {
         }
         Relationships: []
       }
+      campos_origem_aneel: {
+        Row: {
+          arquivo: string
+          coluna: string
+          created_at: string
+          fonte: string
+          id: string
+          tabela: string
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo: string
+          coluna: string
+          created_at?: string
+          fonte: string
+          id?: string
+          tabela: string
+        }
+        Update: {
+          arquivo?: string
+          coluna?: string
+          created_at?: string
+          fonte?: string
+          id?: string
+          tabela?: string
+        }
+        Relationships: []
+      }
+      configuracoes_de_para: {
+        Row: {
+          aba: string
+          created_at: string
+          criado_por: string
+          distribuidora: string
+          frente: number
+          id: string
+          juncao: NonNullable<Json>
+          layout_id: string
+          mapeamento: NonNullable<Json>
+          nome: string
+          referencias: NonNullable<Json>
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          created_at?: string
+          criado_por: string
+          distribuidora?: string
+          frente?: number
+          id?: string
+          juncao?: NonNullable<Json>
+          layout_id: string
+          mapeamento?: NonNullable<Json>
+          nome: string
+          referencias?: NonNullable<Json>
+          versao?: number
+        }
+        Update: {
+          aba?: string
+          created_at?: string
+          criado_por?: string
+          distribuidora?: string
+          frente?: number
+          id?: string
+          juncao?: NonNullable<Json>
+          layout_id?: string
+          mapeamento?: NonNullable<Json>
+          nome?: string
+          referencias?: NonNullable<Json>
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "configuracoes_de_para_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "layouts_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documento_buscas: {
         Row: {
           candidato: Json | null

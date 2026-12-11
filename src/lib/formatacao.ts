@@ -132,7 +132,7 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
   const entradas = agrupamento.length ? [...grupos.values()] : base.linhas.map((l) => [l]);
   const porCodigo = new Map(mapa.map((m) => [m.codigo, m]));
   const avisos = new Set<string>();
-  const cache = new Map<string, number | null>();
+  const cache = new Map<string, number | string | null>();
   let semLigacao = 0;
   const linhas = entradas.map((grupo) => {
     const lb = grupo[0]!; const out: Linha = {}; let faltou = false;
@@ -159,10 +159,10 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
         out[c.codigo] = executarCalculo(m.calculo, (o) => {
           const ix = indices.get(o.fonte);
           const chaveUnica = ix && new Set(grupo.map((l) => chave(l[ix.lig.chaveBase]))).size === 1;
-          const cacheKey = o.escopo === "total" ? JSON.stringify(o) : o.fonte !== base.id && ix && chaveUnica ? `${JSON.stringify(o)}:${chave(lb[ix.lig.chaveBase])}` : null;
+          const cacheKey = o.escopo === "total" ? `${m.calculo!.operacao}:${JSON.stringify(o)}` : o.fonte !== base.id && ix && chaveUnica ? `${m.calculo!.operacao}:${JSON.stringify(o)}:${chave(lb[ix.lig.chaveBase])}` : null;
           if (cacheKey && cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
           const rs = registros(o.fonte, o.escopo === "total").filter((r) => o.filtros.every((f) => chaveCalculo(r[f.coluna]) === chaveCalculo(f.valor)));
-          const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : normalizarNumero(direto(rs, o.coluna));
+          const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : m.calculo!.operacao === "composicao" ? (() => { const v = direto(rs, o.coluna); return v == null ? null : String(v); })() : normalizarNumero(direto(rs, o.coluna));
           if (cacheKey) cache.set(cacheKey, resultado);
           return resultado;
         });

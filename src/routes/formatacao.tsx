@@ -1,3 +1,5 @@
+import { ESPACO_FORMATACAO, catalogar, fontesAusentes, type EspacoFormatacao } from "@/lib/configuracao-de-para";
+import { registrarCatalogo } from "@/lib/configuracao-de-para.functions";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,6 +43,9 @@ const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-x
 
 function Formatacao() {
   const qc = useQueryClient();
+  const inicial = qc.getQueryData<EspacoFormatacao>(ESPACO_FORMATACAO);
+  const registrar = useServerFn(registrarCatalogo);
+  const registro = useMutation({ mutationFn: (lista: Fonte[]) => registrar({data:catalogar(lista)}), onSuccess:()=>qc.invalidateQueries({queryKey:["catalogo-de-para"]}), onError:()=>toast.error("Não foi possível atualizar o catálogo histórico. Os arquivos carregados foram preservados.") });
   const listarL = useServerFn(listarLayouts);
   const listarP = useServerFn(listarProcessamentos);
   const sugerir = useServerFn(sugerirMapeamentoIA);
@@ -49,14 +54,14 @@ function Formatacao() {
   const listarE = useServerFn(listarEntregas);
   const prepararEntrega = useServerFn(prepararCopiaEntrega);
   const obterLayout = useServerFn(linkLayout);
-  const [chavesPorAba, setChavesPorAba] = useState<Record<string, string[]>>({});
+  const [chavesPorAba, setChavesPorAba] = useState<Record<string, string[]>>(inicial?.chavesPorAba ?? {});
   const [copiaPronta, setCopiaPronta] = useState<(() => void) | null>(null);
   const recuperar = useServerFn(carregarProcessamentoAntigo);
   const recuperarConfiguracoes = useServerFn(carregarConfiguracoesProcessamento);
   const [antigo, setAntigo] = useState<Awaited<ReturnType<typeof carregarProcessamentoAntigo>> | null>(null);
   const [carregandoAntigo, setCarregandoAntigo] = useState(false);
   const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listarE(), retry: false });
-  const [entregaId, setEntregaId] = useState("");
+  const [entregaId, setEntregaId] = useState(inicial?.entregaId ?? "");
   const layouts = useQuery({ queryKey: ["layouts-aneel"], queryFn: () => listarL(), retry: false });
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const entregaSelecionada = entregas.data?.find((e) => e.id === entregaId);
@@ -64,60 +69,63 @@ function Formatacao() {
   const configurarFixos = useServerFn(configurarQuadrosFixos);
   const obterFrentes = useServerFn(listarFrentesLayout);
   const frentes = useQuery({ queryKey: ["frentes-layout", layout?.id], queryFn: () => obterFrentes({ data: { id: layout!.id } }), enabled: !!layout, retry: false });
-  const [frentePorAba, setFrentePorAba] = useState<Record<string, number>>({});
+  const [frentePorAba, setFrentePorAba] = useState<Record<string, number>>(inicial?.frentePorAba ?? {});
   const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
   const abas = layout?.estrutura.filter((a) => a.colunas.length) ?? [];
-  const [abaNome, setAbaNome] = useState("");
+  const [abaNome, setAbaNome] = useState(inicial?.abaNome ?? "");
   const destinoBase = abas.find((a) => a.aba === abaNome);
   const frenteAtual = frentes.data?.[abaNome]?.[frentePorAba[abaNome] ?? 0];
   const destino = destinoBase && frenteAtual ? { ...destinoBase, colunas: frenteAtual.colunas } : destinoBase;
   const estruturaModelo = layout?.estrutura.map((a) => ({ ...a, colunas: frentes.data?.[a.aba]?.[0]?.colunas ?? a.colunas })) ?? [];
-  const [selecionadas, setSelecionadas] = useState<string[]>([]);
+  const [selecionadas, setSelecionadas] = useState<string[]>(inicial?.selecionadas ?? []);
 
   const [distribuidoras] = useDistribuidoras();
   const opcoesDist = distribuidoras.map(rotuloDist);
-  const [dist, setDist] = useState("");
+  const [dist, setDist] = useState(inicial?.dist ?? "");
   useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
 
-  const [fontes, setFontes] = useState<Fonte[]>([]);
-  const [arquivosLeitura, setArquivosLeitura] = useState<ArquivoLeitura[]>([]);
+  const [fontes, setFontes] = useState<Fonte[]>(inicial?.fontes ?? []);
+  const [arquivosLeitura, setArquivosLeitura] = useState<ArquivoLeitura[]>(inicial?.arquivosLeitura ?? []);
   const [lendo, setLendo] = useState(false);
   const leitura = useRef<AbortController | null>(null);
   useEffect(() => () => { leitura.current?.abort(); }, []);
   const documentosDisponiveis = useDocumentos();
-  const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(null);
+  const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(inicial?.documentos ?? null);
   const documentos = selecaoDocumentos ?? (documentosDisponiveis.data ?? []).map((d) => d.id);
-  const [juncao, setJuncao] = useState<Juncao>({ base: "", ligacoes: [] });
-  const [mapa, setMapa] = useState<ItemMapa[]>([]);
-  const [observacoes, setObservacoes] = useState("");
+  const [juncao, setJuncao] = useState<Juncao>(inicial?.juncao ?? { base: "", ligacoes: [] });
+  const [mapa, setMapa] = useState<ItemMapa[]>(inicial?.mapa ?? []);
+  const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? "");
   const [progressoIA, setProgressoIA] = useState("");
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const [ocupado, setOcupado] = useState<"" | "ia" | "salvar">("");
-  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[] } | null>(null);
+  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[] } | null>(inicial?.saida ?? null);
 
   type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[] } | null };
-  const [estados, setEstados] = useState<Record<string, Estado>>({});
-  const [estadosFrentes, setEstadosFrentes] = useState<Record<string, Estado>>({});
+  const [estados, setEstados] = useState<Record<string, Estado>>(inicial?.estados ?? {});
+  const [estadosFrentes, setEstadosFrentes] = useState<Record<string, Estado>>(inicial?.estadosFrentes ?? {});
+  useEffect(() => { qc.setQueryDefaults(ESPACO_FORMATACAO,{gcTime:Infinity}); qc.setQueryData(ESPACO_FORMATACAO, {fontes, selecionadas, abaNome, frentePorAba, estados, estadosFrentes, dist, entregaId, documentos:selecaoDocumentos, arquivosLeitura, chavesPorAba, layoutId:layout?.id??"", juncao,mapa,observacoes,saida} satisfies EspacoFormatacao); }, [qc,fontes,selecionadas,abaNome,frentePorAba,estados,estadosFrentes,dist,entregaId,selecaoDocumentos,arquivosLeitura,chavesPorAba,layout?.id,juncao,mapa,observacoes,saida]);
   function abrirFrente(indice: number) {
     const guardados = { ...estadosFrentes, [`${abaNome}/${frentePorAba[abaNome] ?? 0}`]: { juncao, mapa, observacoes, saida } };
     setEstadosFrentes(guardados); setFrentePorAba({ ...frentePorAba, [abaNome]: indice });
     const e = guardados[`${abaNome}/${indice}`];
-    setJuncao(e ? ajustarJuncao(e.juncao, fontes) : { base: fontes[0]?.id ?? "", ligacoes: [] });
+    setJuncao(e ? e.juncao : { base: fontes[0]?.id ?? "", ligacoes: [] });
     const proxima = destinoBase ? { ...destinoBase, colunas: frentes.data?.[abaNome]?.[indice]?.colunas ?? destinoBase.colunas } : null;
-    setMapa(proxima ? validarMapa(e?.mapa ?? [], fontes, proxima) : []); setSaida(e?.saida ?? null); setObservacoes(e?.observacoes ?? "Frente diferente: use Sugerir com IA para propor seu DE × PARA com os documentos."); setCopiaPronta(null); setChavesPorAba({ ...chavesPorAba, [abaNome]: [] });
+    setMapa(proxima ? proxima.colunas.map(c=>e?.mapa.find(m=>m.codigo===c.codigo)??{codigo:c.codigo,origem:null}) : []); setSaida(e?.saida ?? null); setObservacoes(e?.observacoes ?? "Frente diferente: use Sugerir com IA para propor seu DE × PARA com os documentos."); setCopiaPronta(null); setChavesPorAba({ ...chavesPorAba, [abaNome]: [] });
   }
   const sugestoes = useMemo(() => sugerirAbas(fontes, abas), [fontes, layout?.id]);
 
   /** Guarda o trabalho da guia atual e abre outra aba de destino. */
   function abrirAba(nova: string, lista = fontes) {
     const guardados = abaNome ? { ...estados, [abaNome]: { juncao, mapa, observacoes, saida } } : estados;
+    if(abaNome) setEstadosFrentes({...estadosFrentes,[`${abaNome}/${frentePorAba[abaNome]??0}`]:{juncao,mapa,observacoes,saida}});
     setEstados(guardados);
-    const d = abas.find((a) => a.aba === nova);
-    const e = guardados[nova];
+    const baseD = abas.find((a) => a.aba === nova);
+    const d = baseD ? {...baseD,colunas:frentes.data?.[nova]?.[frentePorAba[nova]??0]?.colunas ?? baseD.colunas}:undefined;
+    const e = estadosFrentes[`${nova}/${frentePorAba[nova]??0}`] ?? guardados[nova];
     setAbaNome(nova);
-    setJuncao(e ? ajustarJuncao(e.juncao, lista) : { base: lista[0]?.id ?? "", ligacoes: [] });
-    setMapa(d ? validarMapa(e?.mapa ?? [], lista, d) : []);
+    setJuncao(e ? e.juncao : { base: lista[0]?.id ?? "", ligacoes: [] });
+    setMapa(d ? d.colunas.map(c=>e?.mapa.find(m=>m.codigo===c.codigo)??{codigo:c.codigo,origem:null}) : []);
     setObservacoes(e?.observacoes ?? "");
     setSaida(e?.saida ?? null);
   }
@@ -159,8 +167,9 @@ function Formatacao() {
       if (!novas.length) return;
       const todas = [...fontes.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
       setFontes(todas);
+      registro.mutate(novas);
       setJuncao((j) => ({ ...j, base: j.base || todas[0]?.id || "" }));
-      if (destino) setMapa((m) => validarMapa(m, todas, destino));
+      if (destino) setMapa((m) => validarMapa(m, todas, destino).map(v=>m.find(a=>a.codigo===v.codigo&&a.revisado)??v));
       setSaida(null);
       await proporAbas(todas, true);
     } catch (e) {
@@ -195,6 +204,7 @@ function Formatacao() {
       if (anterior.aba !== aba) throw new Error("As configurações recuperadas não correspondem à aba escolhida.");
       const config = reaproveitarConfiguracoes(anterior, fontes, atual);
       setEstados(abaNome ? { ...estados, [abaNome]: { juncao, mapa, observacoes, saida } } : estados);
+      setEstadosFrentes(prev=>({...prev,...(abaNome?{[`${abaNome}/${frentePorAba[abaNome]??0}`]:{juncao,mapa,observacoes,saida}}:{}),[`${aba}/${frentePorAba[aba]??0}`]:{...config,mapa:config.mapa.map(m=>({...m,revisado:true})),observacoes:`Configurações de ${anterior.nome}`,saida:null}}));
       setSelecionadas((lista) => lista.includes(aba) ? lista : [...lista, aba]);
       setAbaNome(aba); setJuncao(config.juncao); setMapa(config.mapa.map((m) => ({ ...m, revisado: true }))); setSaida(null);
       setObservacoes(`Configurações reaproveitadas de "${anterior.nome}". Revise todas as origens e ligações antes de aprovar.`);
@@ -222,7 +232,7 @@ function Formatacao() {
     const anteriores: Record<string, Estado> = abaNome ? { ...estados, [abaNome]: { juncao, mapa, observacoes, saida } } : { ...estados };
     const guardados: Record<string, Estado> = Object.fromEntries(Object.entries(anteriores).map(([nome, e]) => {
       const d = abas.find((a) => a.aba === nome);
-      return [nome, { ...e, juncao: ajustarJuncao(e.juncao, lista), mapa: d ? validarMapa(e.mapa, lista, d) : e.mapa, saida: automatico ? null : e.saida }];
+      return [nome, { ...e, juncao: e.mapa.some(m=>m.revisado) ? e.juncao : ajustarJuncao(e.juncao, lista), mapa: d ? validarMapa(e.mapa, lista, d).map(v=>e.mapa.find(a=>a.codigo===v.codigo&&a.revisado)??v) : e.mapa, saida: automatico ? null : e.saida }];
     }));
     if (!automatico && Object.values(guardados).some((e) => e.mapa.some((m) => m.revisado)) && !window.confirm("Gerar novas propostas para as abas selecionadas? Campos revisados serão preservados. As prévias serão limpas.")) return;
     if (automatico) setEstados(guardados);
@@ -236,18 +246,19 @@ function Formatacao() {
         if (!d) continue;
         setProgressoIA(`Propondo DE × PARA: ${indice + 1} de ${selecionadas.length} · ${nomeAba(nome)}`);
         try {
-          const r = await sugerir({ data: { destino: infoFrente && infoFrente.nome !== "Principal" ? { ...d, titulo: `${d.titulo} — ${infoFrente.nome}` } : d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist } });
+          const r = await sugerir({ data: { destino: infoFrente && infoFrente.nome !== "Principal" ? { ...d, titulo: `${d.titulo} — ${infoFrente.nome}` } : d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist, frente:frentePorAba[nome]??0 } });
           if (!montado.current) return;
           const anterior = guardados[nome];
-          const revisados = validarMapa(anterior?.mapa ?? [], lista, d).filter((m) => m.revisado);
+          const revisados = (anterior?.mapa ?? []).filter((m) => m.revisado&&d.colunas.some(c=>c.codigo===m.codigo));
           const novoMapa = validarMapa(r.mapa, lista, d).map((m) => revisados.find((a) => a.codigo === m.codigo) ?? { ...m, revisado: false });
-          let novaJuncao: Juncao = revisados.length && anterior ? ajustarJuncao(anterior.juncao, lista) : r.juncao.base ? ajustarJuncao(r.juncao, lista) : { base: "", ligacoes: [] };
+          let novaJuncao: Juncao = revisados.length && anterior ? anterior.juncao : r.juncao.base ? ajustarJuncao(r.juncao, lista) : { base: "", ligacoes: [] };
           if (revisados.length && anterior && novaJuncao.base === r.juncao.base) {
             const novasLigacoes = ajustarJuncao(r.juncao, lista).ligacoes.filter((l) => !novaJuncao.ligacoes.some((a) => a.fonte === l.fonte));
             novaJuncao = { ...novaJuncao, ligacoes: [...novaJuncao.ligacoes, ...novasLigacoes] };
           }
           guardados[nome] = { juncao: novaJuncao, mapa: novoMapa, observacoes: `${r.observacoes}${revisados.length ? " Campos revisados preservados; confira a ligação com as novas fontes." : ""}`, saida: null };
           setEstados({ ...guardados });
+          setEstadosFrentes(prev=>({...prev,[`${nome}/${frentePorAba[nome]??0}`]:guardados[nome]!}));
           if (nome === abaNome) { setJuncao(novaJuncao); setMapa(novoMapa); setObservacoes(guardados[nome]!.observacoes); setSaida(null); }
         } catch (e) {
           if (!montado.current) return;
@@ -325,7 +336,7 @@ function Formatacao() {
   const usadas = useMemo(() => new Set(mapa.flatMap((m) => m.calculo ? m.calculo.operandos.flatMap((o) => "fonte" in o ? [o.fonte] : []) : m.origem ? [m.origem.fonte] : [])), [mapa]);
   const outras = fontes.filter((f) => f.id !== juncao.base);
   const base = fontes.find((f) => f.id === juncao.base);
-  const preenchidas = mapa.filter(temPreenchimento).length;
+  const preenchidas = mapa.filter(m=>temPreenchimento(m)&&!fontesAusentes(m,fontes).length).length;
 
   return (
     <div className="workspace-page">
@@ -417,84 +428,10 @@ function Formatacao() {
           <p className="mt-3 text-xs text-muted-foreground">Destino: {nomeAba(destino.aba)} · modelo {layout?.nome}. A revisão abaixo determina como cada campo da cópia do layout será preenchido. Campos pendentes permanecem vazios.</p>
           {(frentes.data?.[destino.aba]?.length ?? 0) > 1 && <label className="my-3 block space-y-2 text-xs"><span>Frente de destino dentro da aba</span><select aria-label="Frente de destino" className={sel} disabled={lendo || !!ocupado} value={frentePorAba[destino.aba] ?? 0} onChange={(e) => abrirFrente(Number(e.target.value))}>{frentes.data?.[destino.aba]?.map((f, i) => <option key={f.nome} value={i}>{f.nome}</option>)}</select><p className="text-muted-foreground">Cada frente tem seu DE × PARA. Aprovar complementa a mesma aba, preservando as outras frentes; contas fixas são localizadas por chave, não pela posição do arquivo.</p></label>}
           <div className="my-3 flex flex-wrap gap-2">{fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}</div>
-          <div className="flex justify-end"><Button size="sm" variant="ghost" disabled={lendo || !!ocupado} onClick={() => { setFontes([]); setArquivosLeitura([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button></div>
-          <p className="p-3 text-sm font-medium">DE × PARA · {preenchidas} de {destino.colunas.length} com proposta · {destino.colunas.length - preenchidas} pendentes</p>
-          {observacoes && <p className="px-3 pb-3 text-xs text-muted-foreground">{observacoes}</p>}
-          <Table>
-            <TableHeader><TableRow><TableHead>Coluna Aneel</TableHead><TableHead className="w-[40%]">Origem ou cálculo</TableHead><TableHead>Justificativa</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {destino.colunas.map((c) => {
-                const m = mapa.find((x) => x.codigo === c.codigo);
-                const valor = m?.calculo ? "__calculo__" : m?.origem ? `${m.origem.fonte}${SEP}${m.origem.coluna}` : "";
-                return (
-                  <TableRow key={c.codigo}>
-                    <TableCell><span className="font-medium">{c.codigo}</span><span className="block text-xs text-muted-foreground">{c.nome}</span></TableCell>
-                    <TableCell>
-                      <select disabled={lendo || !!ocupado} aria-label={`Origem de ${c.codigo}`} className={sel} value={valor} onChange={(e) => {
-                        if (e.target.value === "__calculo__") return;
-                        const [fonte, coluna] = e.target.value.split(SEP);
-                        const item: ItemMapa = { codigo: c.codigo, origem: fonte && coluna ? { fonte, coluna } : null, justificativa: "Definido manualmente.", revisado: true };
-                        setMapa([...mapa.filter((x) => x.codigo !== c.codigo), item]);
-                        setSaida(null);
-                      }}>
-                        {m?.calculo && <option value="__calculo__">Preencher por cálculo / somatório</option>}
-                        <option value="">— deixar em branco —</option>
-                        {fontes.map((f) => <optgroup key={f.id} label={f.id}>{f.colunas.map((col) => <option key={col} value={`${f.id}${SEP}${col}`}>{col}</option>)}</optgroup>)}
-                      </select>
-                      {m?.origem && <p className="mt-2 break-words text-xs text-primary">{m.origem.fonte} · {m.origem.coluna}{m.origem.fonte !== juncao.base ? (() => { const l = juncao.ligacoes.find((x) => x.fonte === m.origem?.fonte); return l ? ` · Busca exata: ${l.chaveBase} → ${l.chaveFonte}` : " · Pendente: chave de busca não definida"; })() : " · Origem direta"}</p>}
-                      {m?.calculo && <p className="mt-2 text-xs text-primary">{descreverCalculo(m.calculo)}</p>}
-                      <details className="mt-2"><summary className="cursor-pointer text-xs text-primary">Cálculo de {c.codigo}</summary>
-                        <EditorCalculo codigo={c.codigo} calculo={m?.calculo ?? null} fontes={fontes} disabled={lendo || !!ocupado} onChange={(calculo) => {
-                          setMapa([...mapa.filter((x) => x.codigo !== c.codigo), { codigo: c.codigo, origem: null, calculo, justificativa: "Cálculo revisado manualmente. Confira a fundamentação e a ligação.", revisado: true }]); setSaida(null);
-                        }} />
-                      </details>
-                      {!temPreenchimento(m ?? { codigo: c.codigo, origem: null }) && <p className="mt-1 text-xs text-muted-foreground">Pendente · poderá receber nova extração.</p>}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{m?.justificativa ?? "Pendente: aguardando dados de origem."}
-                      <label className="mt-2 flex items-center gap-2"><input type="checkbox" aria-label={`Revisado ${c.codigo}`} checked={m?.revisado ?? false} disabled={lendo || !!ocupado} onChange={(e) => { setMapa([...mapa.filter((x) => x.codigo !== c.codigo), { ...m, codigo: c.codigo, origem: m?.origem ?? null, revisado: e.target.checked }]); }} />Revisado · preservar nas próximas sugestões</label>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          <details className="m-3 rounded-md border border-border p-3"><summary className="cursor-pointer text-xs font-medium text-primary">Configuração de apoio · buscas por chave e agrupamento</summary>
-          <p className="mb-2 mt-5 text-sm font-medium">Buscas por chave{destino ? ` · ${nomeAba(destino.aba)}` : ""}</p>
-          {!juncao.base && <p className="mb-2 text-xs text-destructive">Sem base fundamentada. Revise a proposta ou envie a extração necessária antes de gerar.</p>}
-          {base && <label className="mb-3 block text-xs">Agrupar linhas da base (opcional; uma linha por grupo)
-            <select aria-label="Agrupar linhas da base" multiple disabled={lendo || !!ocupado} className={sel} value={juncao.agrupamento ?? []} onChange={(e) => { setJuncao({ ...juncao, agrupamento: [...e.target.selectedOptions].map((o) => o.value) }); setSaida(null); }}>
-              {base.colunas.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select></label>}
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-            <label className="space-y-1 text-xs">
-              <span className="text-muted-foreground">Planilha base (uma linha de saída por linha dela)</span>
-              <select disabled={lendo || !!ocupado} className={sel} value={juncao.base} onChange={(e) => { setJuncao({ base: e.target.value, ligacoes: [] }); setSaida(null); }}>
-                <option value="">— escolha uma base fundamentada —</option>
-                {fontes.map((f) => <option key={f.id} value={f.id}>{f.id}</option>)}
-              </select>
-            </label>
-            <div className="space-y-2">
-              {outras.map((f) => {
-                const lig = juncao.ligacoes.find((l) => l.fonte === f.id);
-                const set = (chaveBase: string, chaveFonte: string) => { setJuncao({ ...juncao, ligacoes: [...juncao.ligacoes.filter((l) => l.fonte !== f.id), ...(chaveBase && chaveFonte ? [{ fonte: f.id, chaveBase, chaveFonte }] : [])] }); setSaida(null); };
-                return (
-                  <div key={f.id} className="grid grid-cols-1 items-end gap-2 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
-                    <span className="truncate pb-2" title={f.id}>{f.id}</span>
-                    <select disabled={lendo || !!ocupado} aria-label={`Chave da base para ${f.id}`} className={sel} value={lig?.chaveBase ?? ""} onChange={(e) => set(e.target.value, lig?.chaveFonte ?? e.target.value)}>
-                      <option value="">— sem ligação —</option>
-                      {base?.colunas.map((c) => <option key={c} value={c}>base: {c}</option>)}
-                    </select>
-                    <select disabled={lendo || !!ocupado} aria-label={`Chave em ${f.id}`} className={sel} value={lig?.chaveFonte ?? ""} onChange={(e) => set(lig?.chaveBase ?? "", e.target.value)}>
-                      <option value="">— coluna —</option>
-                      {f.colunas.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                );
-              })}
-              {!outras.length && <p className="text-xs text-muted-foreground">Uma origem: os campos podem usar valores diretos, cálculos ou somatórios.</p>}
-            </div>
-          </div>
-          </details>
+          <div className="my-4 flex flex-wrap items-center gap-3"><Button asChild disabled={lendo || !!ocupado}><Link to="/configuracao-de-para">Configurar DE × PARA</Link></Button><span className="text-sm">DE × PARA · {preenchidas} de {destino.colunas.length} com fonte disponível · {destino.colunas.length - preenchidas} pendentes</span></div>
+          <p className="mb-3 text-xs text-muted-foreground">Tabela de linhas: {juncao.base || "Pendente"} · {juncao.ligacoes.length} buscas por chave. Edite origens, composições, cálculos e referências na tela de configuração.</p>
+          {observacoes && <p className="mb-3 text-xs text-muted-foreground">{observacoes}</p>}
+          <Table><TableHeader><TableRow><TableHead>Campo Aneel</TableHead><TableHead>Preenchimento configurado</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{destino.colunas.map(c=>{const m=mapa.find(x=>x.codigo===c.codigo);return <TableRow key={c.codigo}><TableCell>{c.codigo} · {c.nome}</TableCell><TableCell>{m?.calculo?descreverCalculo(m.calculo):m?.origem?`${m.origem.fonte} · ${m.origem.coluna}`:"Pendente"}</TableCell><TableCell>{m&&fontesAusentes(m,fontes).length?"Fonte ausente":m?.revisado?"Revisado":temPreenchimento(m??{codigo:c.codigo,origem:null})?"Proposta IA":"Pendente"}</TableCell></TableRow>})}</TableBody></Table>
           {entregaId && <label className="m-3 block space-y-2 text-xs"><span>Chaves Aneel para complementar a aba (combinação única)</span><select aria-label="Chaves Aneel para complementar" multiple className={sel} value={chavesPorAba[destino.aba] ?? []} onChange={(e) => setChavesPorAba({ ...chavesPorAba, [destino.aba]: [...e.target.selectedOptions].map((o) => o.value) })}>{destino.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select><p className="text-muted-foreground">Ao complementar uma aba já aprovada, use as mesmas chaves. Valores existentes e linhas anteriores são preservados; conflitos impedem o salvamento.</p></label>}
           <div className="flex flex-wrap gap-2 p-3">
             <Button variant="outline" onClick={gerar} disabled={!juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
@@ -562,30 +499,3 @@ function Formatacao() {
   );
 }
 
-function EditorCalculo({ codigo, calculo, fontes, disabled, onChange }: { codigo: string; calculo: Calculo | null; fontes: Fonte[]; disabled: boolean; onChange: (c: Calculo | null) => void }) {
-  const referencia = () => ({ fonte: fontes[0]?.id ?? "", coluna: fontes[0]?.colunas[0] ?? "", agregacao: "soma" as const, escopo: "ligacao" as const, filtros: [] });
-  const atual: Calculo = calculo ?? { operacao: "soma", operandos: [referencia()] };
-  const alterar = (indice: number, operando: Calculo["operandos"][number]) => onChange({ ...atual, operandos: atual.operandos.map((o, i) => i === indice ? operando : o) });
-  return <fieldset disabled={disabled} className="mt-2 space-y-2 rounded-md border border-border p-2 text-xs">
-    <p>Use apenas operações fundamentadas. Ausência de dados não equivale a zero.</p>
-    <label>Operação<select aria-label={`Operação de ${codigo}`} className={sel} value={atual.operacao} onChange={(e) => { const operacao = calculoSchema.shape.operacao.parse(e.target.value); onChange({ ...atual, operacao }); }}>
-      <option value="soma">Soma</option><option value="subtracao">Subtração</option><option value="multiplicacao">Multiplicação</option><option value="divisao">Divisão</option>
-    </select></label>
-    {atual.operandos.map((o, i) => <div key={i} className="space-y-1 rounded border border-border p-2">
-      <label>Operando {i + 1}<select aria-label={`Tipo do operando ${i + 1} de ${codigo}`} className={sel} value={"constante" in o ? "constante" : "fonte"} onChange={(e) => alterar(i, e.target.value === "constante" ? { constante: 1 } : referencia())}><option value="fonte">Arquivo e coluna</option><option value="constante">Constante fundamentada</option></select></label>
-      {"constante" in o ? <Input type="number" step="any" aria-label={`Constante ${i + 1} de ${codigo}`} value={o.constante} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) alterar(i, { constante: n }); }} /> : <>
-        <select aria-label={`Fonte do operando ${i + 1} de ${codigo}`} className={sel} value={o.fonte} onChange={(e) => alterar(i, { ...o, fonte: e.target.value, coluna: fontes.find((f) => f.id === e.target.value)?.colunas[0] ?? "", filtros: [] })}>{fontes.map((f) => <option key={f.id} value={f.id}>{f.id}</option>)}</select>
-        <select aria-label={`Coluna do operando ${i + 1} de ${codigo}`} className={sel} value={o.coluna} onChange={(e) => alterar(i, { ...o, coluna: e.target.value })}>{fontes.find((f) => f.id === o.fonte)?.colunas.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <select aria-label={`Agregação do operando ${i + 1} de ${codigo}`} className={sel} value={o.agregacao} onChange={(e) => alterar(i, { ...o, agregacao: e.target.value === "soma" ? "soma" : "valor" })}><option value="valor">Valor único (sem escolha arbitrária)</option><option value="soma">Somar todos os registros correspondentes</option></select>
-        <select aria-label={`Escopo do operando ${i + 1} de ${codigo}`} className={sel} value={o.escopo} onChange={(e) => alterar(i, { ...o, escopo: e.target.value === "total" ? "total" : "ligacao" })}><option value="ligacao">Por chave de ligação / grupo da base</option><option value="total">Total da fonte (repete por linha de saída)</option></select>
-        <label>Filtro de igualdade (opcional)<select aria-label={`Filtro do operando ${i + 1} de ${codigo}`} className={sel} value={o.filtros[0]?.coluna ?? ""} onChange={(e) => alterar(i, { ...o, filtros: e.target.value ? [{ coluna: e.target.value, valor: o.filtros[0]?.valor ?? "" }] : [] })}><option value="">Sem filtro</option>{fontes.find((f) => f.id === o.fonte)?.colunas.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-        {o.filtros.map((f, n) => <Input key={n} aria-label={`Valor do filtro ${n + 1} do operando ${i + 1} de ${codigo}`} value={f.valor} onChange={(e) => alterar(i, { ...o, filtros: o.filtros.map((x, j) => j === n ? { ...x, valor: e.target.value } : x) })} />)}
-      </>}
-      {atual.operandos.length > 1 && <Button size="sm" variant="ghost" onClick={() => onChange({ ...atual, operandos: atual.operandos.filter((_, n) => n !== i) })}>Remover operando {i + 1}</Button>}
-    </div>)}
-    <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={atual.operandos.length >= 12} onClick={() => onChange({ ...atual, operandos: [...atual.operandos, referencia()] })}>Adicionar operando</Button>
-      {!calculo && <Button size="sm" variant="outline" onClick={() => onChange(atual)}>Usar este cálculo</Button>}
-      {calculo && <Button size="sm" variant="ghost" onClick={() => onChange(null)}>Remover cálculo</Button>}
-    </div>
-  </fieldset>;
-}

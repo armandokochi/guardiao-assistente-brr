@@ -71,6 +71,13 @@
       "when": 1797024939873,
       "tag": "0009_chaves_por_frente_aneel",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797026787337,
+      "tag": "0010_configuracao_dinamica_de_para",
+      "breakpoints": true
     }
   ]
 }

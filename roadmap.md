@@ -1,3 +1,10 @@
+# Configuração dinâmica DE × PARA
+- [x] Separar editor da operação, conservando arquivos e estados por aba/frente ao navegar.
+- [x] Catálogo histórico e configurações versionadas no Lovable Cloud, fontes ausentes e composição.
+- [x] IA com histórico/documentos e pesquisa externa explícita; revisão humana preservada.
+- [x] Testes de regras e navegação, verificação da tela e código: 186 testes; navegador com respostas controladas conferiu arquivos, composição, fonte ausente e duas frentes.
+- [ ] Conferir sugestões, catálogo e salvamento em sessão Lovable com extrações reais — sem identidade real no navegador de teste.
+
 # Correção do preenchimento Aneel
 - [x] Apenas 5A preserva linhas fixas inicialmente; seleção ajustável por layout na Formatação, sem alterar o arquivo original.
 - [x] Cópia do arquivo original com 27 abas, cabeçalhos, estilos e fórmulas preservados; exemplos antigos removidos. 5A mantém contas fixas e permite escolher suas seis frentes.

@@ -35,3 +35,5 @@
 - Extraction batches use one browser worker sequentially (`carregar-fontes.ts`), terminated on completion or unmount; commit sources only after the whole batch succeeds — avoids blocking the UI and preserves atomic imports.
 - Formatting review loads saved output with its original layout separately from working sources; reusing settings requires reuploaded extractions and produces a new processing on approval — prevents overwriting historical records. Configuration-only loading reads no saved output, applies to the matching current-layout tab and preserves other tab states — avoids heavy downloads and lost work.
 - Entregas merge cumulative snapshots by unique front keys; conflicts abort and choices use compare-and-swap. Final export requires front-aware coverage or approved waivers. Corrections atomically commit immutable file paths, coverage and findings — prevents data loss and stale exports.
+
+- See src/lib/AGENTS.md.

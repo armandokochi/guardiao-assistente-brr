@@ -29,3 +29,5 @@ describe("contexto de mapeamentos aprovados", () => {
   await expect(contextoMapeamentos("AIS", "layout")).rejects.toThrow("arquivos carregados foram preservados");
  });
 });
+
+it("filtra configurações pela frente escolhida",async()=>{preparar([]);await contextoMapeamentos("5A","layout","Empresa",4);expect(query.eq).toHaveBeenCalledWith("frente",4);});

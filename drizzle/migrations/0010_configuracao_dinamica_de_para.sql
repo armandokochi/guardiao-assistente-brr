@@ -1,0 +1,9 @@
+CREATE TABLE public.campos_origem_aneel (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), fonte text NOT NULL, arquivo text NOT NULL, tabela text NOT NULL, coluna text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(fonte,coluna));
+GRANT ALL ON public.campos_origem_aneel TO service_role;
+ALTER TABLE public.campos_origem_aneel ENABLE ROW LEVEL SECURITY;
+CREATE INDEX campos_origem_aneel_created_idx ON public.campos_origem_aneel(created_at DESC);
+CREATE TABLE public.configuracoes_de_para (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), layout_id uuid NOT NULL REFERENCES public.layouts_aneel(id), distribuidora text NOT NULL DEFAULT '', aba text NOT NULL, frente integer NOT NULL DEFAULT 0, nome text NOT NULL, versao integer NOT NULL DEFAULT 1, juncao jsonb NOT NULL DEFAULT '{"base":"","ligacoes":[]}', mapeamento jsonb NOT NULL DEFAULT '[]', referencias jsonb NOT NULL DEFAULT '[]', criado_por text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(layout_id,distribuidora,aba,frente,nome,versao));
+GRANT ALL ON public.configuracoes_de_para TO service_role;
+ALTER TABLE public.configuracoes_de_para ENABLE ROW LEVEL SECURITY;
+CREATE INDEX configuracoes_de_para_contexto_idx ON public.configuracoes_de_para(layout_id,distribuidora,aba,frente,created_at DESC);
+INSERT INTO public.campos_origem_aneel(fonte,arquivo,tabela,coluna) SELECT DISTINCT ref->>'fonte', split_part(ref->>'fonte',' › ',1), split_part(ref->>'fonte',' › ',2), ref->>'coluna' FROM public.processamentos_aneel p CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.mapeamento)='array' THEN p.mapeamento ELSE '[]'::jsonb END) m CROSS JOIN LATERAL jsonb_array_elements(jsonb_build_array(m->'origem') || CASE WHEN jsonb_typeof(m->'calculo'->'operandos')='array' THEN m->'calculo'->'operandos' ELSE '[]'::jsonb END) ref WHERE coalesce(ref->>'fonte','')<>'' AND coalesce(ref->>'coluna','')<>'' ON CONFLICT(fonte,coluna) DO NOTHING;
