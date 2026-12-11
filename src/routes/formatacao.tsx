@@ -258,7 +258,7 @@ function Formatacao() {
 
       {arquivosLeitura.length > 0 && (
         <Card role="region" className="mt-6 p-4" aria-label="Arquivos selecionados" aria-busy={lendo}>
-          <details open className="group/area"><summary className="cursor-pointer text-sm font-medium">Arquivos selecionados ({arquivosLeitura.length}) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+          <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Arquivos selecionados ({arquivosLeitura.length})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
           <p role="status" className="my-2 flex items-center gap-2 text-xs text-muted-foreground">
             {lendo && <Loader2 className="h-4 w-4 animate-spin" />}
             {lendo ? `Lendo arquivos: ${arquivosLeitura.filter((a) => ["Lido", "Ignorado", "Erro"].includes(a.situacao)).length} de ${arquivosLeitura.length} finalizados.` : `Leitura finalizada: ${arquivosLeitura.filter((a) => a.situacao === "Carregado").length} arquivo(s) carregado(s), ${arquivosLeitura.filter((a) => a.situacao === "Ignorado").length} ignorado(s).`}
@@ -279,7 +279,7 @@ function Formatacao() {
       )}
 
       <Card className="mt-6 p-4">
-        <details open className="group/area"><summary className="cursor-pointer text-sm font-medium">Abas Aneel de destino ({selecionadas.length} selecionadas) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+        <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         <p className="mb-3 text-xs text-muted-foreground">Selecione uma ou mais. Cada aba tem a sua junção, o seu mapeamento e a sua aprovação, e gera um processamento separado.</p>
         {fontes.length > 0 && (
           <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
@@ -308,7 +308,7 @@ function Formatacao() {
 
       {fontes.length > 0 && (
         <Card className="mt-6 p-4">
-          <details open className="group/area"><summary className="cursor-pointer text-sm font-medium">Planilhas carregadas ({fontes.length} abas) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+          <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Planilhas carregadas ({fontes.length} abas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
           <div className="my-3 flex justify-end">
             <Button size="sm" variant="ghost" disabled={lendo} onClick={() => { setFontes([]); setArquivosLeitura([]); setJuncao({ base: "", ligacoes: [] }); setSaida(null); setEstados({}); }}>Limpar</Button>
           </div>
@@ -403,7 +403,7 @@ function Formatacao() {
       )}
 
       <Card className="mt-6 overflow-x-auto p-2">
-        <details open className="group/area"><summary className="cursor-pointer p-3 text-sm font-medium">Processamentos gerados ({processamentos.data?.length ?? 0}) <span className="ml-2 text-xs font-normal text-muted-foreground"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+        <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary p-3"><span className="min-w-0">Processamentos gerados ({processamentos.data?.length ?? 0})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         {processamentos.isError && <p className="p-3 text-sm text-destructive">Não foi possível carregar os processamentos.</p>}
         {processamentos.data && !processamentos.data.length && <p className="p-3 text-sm text-muted-foreground">Nenhum processamento ainda.</p>}
         {!!processamentos.data?.length && (

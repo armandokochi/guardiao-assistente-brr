@@ -1,4 +1,5 @@
 # Ajustes da Formatação
+- [x] Destacar Expandir/Recolher à direita nas quatro áreas; alternância, posição e conservação de dados conferidas na tela com respostas controladas, sem erros de página.
 - [x] Recolher quatro áreas e carregar resultado/configurações antigos sem sobrescrever o registro; 40 testes passaram. Revisão, reenvio, reaproveitamento e download Excel conferidos na tela com respostas controladas; recuperação com sessão Lovable real não exercitada.
 - [x] Mostrar arquivos selecionados com tamanho, situação e progresso; leitura sequencial em worker, 39 testes passaram. Nove TXT de exemplo (10 mil registros cada) permitiram usar o menu durante a leitura; TXT real sem registros ignorado e falha de lote preservou fontes anteriores, sem erros de página. O lote real de nove arquivos não foi fornecido.
 - [x] Alinhar Distribuidora, Entrega Aneel e Extrações pelo topo; orientação TXT sob o arquivo e ações alinhadas em linha separada abaixo, conferidas no navegador.
