@@ -1,3 +1,4 @@
+import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -139,7 +140,7 @@ function Formatacao() {
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
 
       <section className="work-toolbar">
-        <Selecao label="Aba Aneel de destino" valor={abaNome} onChange={setAbaNome} opcoes={abas.map((a) => a.aba)} />
+        <Selecao label="Aba Aneel de destino" valor={abaNome} onChange={setAbaNome} opcoes={abas.map((a) => a.aba)} rotulo={nomeAba} />
         <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Extrações (várias)</p>
@@ -257,7 +258,7 @@ function Formatacao() {
             <TableHeader><TableRow><TableHead>Nome</TableHead><TableHead>Aba</TableHead><TableHead>Linhas</TableHead><TableHead>Arquivos</TableHead><TableHead>Por</TableHead><TableHead>Data</TableHead></TableRow></TableHeader>
             <TableBody>
               {processamentos.data.map((p) => (
-                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{p.aba}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell></TableRow>
+                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{nomeAba(p.aba)}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell></TableRow>
               ))}
             </TableBody>
           </Table>

@@ -1,3 +1,4 @@
+import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -124,7 +125,7 @@ function Analise() {
       {d && (
         <Card className="mt-6 p-2">
           <div className="flex flex-wrap items-center gap-2 border-b p-2">
-            <span className="rounded-t border border-b-0 bg-background px-3 py-1 text-xs font-medium">Aba {d.proc.aba}</span>
+            <span className="rounded-t border border-b-0 bg-background px-3 py-1 text-xs font-medium">Aba {nomeAba(d.proc.aba)}</span>
             <span className="text-xs text-muted-foreground">{d.linhas.length} linhas · {d.colunas.length} colunas · {pend} críticas pendentes</span>
             {celula && <Button size="sm" variant="ghost" onClick={() => setCelula(null)}>Limpar seleção de célula</Button>}
           </div>

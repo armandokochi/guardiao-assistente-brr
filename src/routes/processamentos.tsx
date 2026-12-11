@@ -1,3 +1,4 @@
+import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -56,14 +57,14 @@ function Processamentos() {
         <span className="text-muted-foreground">Processamento</span>
         <select aria-label="Processamento" className="h-9 w-full rounded-md border border-input bg-background px-2" value={id} onChange={(e) => setId(e.target.value)}>
           {!lista.data?.length && <option value="">Nenhum processamento salvo</option>}
-          {lista.data?.map((p) => <option key={p.id} value={p.id}>{p.nome} · {p.aba} · {data(p.created_at)}</option>)}
+          {lista.data?.map((p) => <option key={p.id} value={p.id}>{p.nome} · {nomeAba(p.aba)} · {data(p.created_at)}</option>)}
         </select>
       </label>
       {det.isError && <p className="text-sm text-destructive">Não foi possível abrir o processamento.</p>}
       {d && (
         <>
           <div className="flex flex-wrap gap-2 text-xs">
-            <Badge variant="outline">Aba {d.proc.aba}</Badge>
+            <Badge variant="outline">Aba {nomeAba(d.proc.aba)}</Badge>
             <Badge variant="outline">Distribuidora {mostrar(d.proc.distribuidora)}</Badge>
             <Badge variant="outline">{d.proc.linhas} linhas</Badge>
             <Badge variant="outline">Por {mostrar(d.proc.criado_por)} em {data(d.proc.created_at)}</Badge>
