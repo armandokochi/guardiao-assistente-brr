@@ -3,6 +3,7 @@ import { FileSearch, Wand2, ListChecks, MessagesSquare, ShieldAlert, ArrowRight,
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Route as RootRoute } from "./__root";
+import { FluxoOperacao } from "@/components/FluxoOperacao";
 import { useAnalises, useDistribuidoras, useRegras } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
@@ -46,6 +47,7 @@ function Painel() {
         <div className="metric"><p className="text-xs text-muted-foreground">Regras cadastradas</p><p className="mt-2 text-2xl text-success">{regras.length}</p><p className="mt-1 text-xs text-muted-foreground">Disponíveis para validação</p></div>
         <div className="metric"><p className="text-xs text-muted-foreground">Regras provisórias</p><p className="mt-2 text-2xl text-warning">{regras.filter((r) => r.provisoria).length}</p><p className="mt-1 text-xs text-muted-foreground">Aguardando regras oficiais</p></div>
       </div>
+      <FluxoOperacao />
       <section className="mt-8">
         <h2 className="mb-3 text-sm font-medium">Rotinas de apoio</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
