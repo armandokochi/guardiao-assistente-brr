@@ -37,5 +37,4 @@
 - Entregas merge cumulative snapshots by unique front keys; conflicts abort and choices use compare-and-swap. Final export requires front-aware coverage or approved waivers. Corrections atomically commit immutable file paths, coverage and findings — prevents data loss and stale exports.
 
 - See src/lib/AGENTS.md.
-- Menu/breadcrumb: `src/lib/navegacao.ts`; work context (`contexto-trabalho.ts`, incl. Formatação step) is browser-only and only pre-fills empty selections.
-- Formatação is a 7-step wizard; step states are derived in `passos-formatacao.ts`, all panels stay mounted (hidden) to keep state; every AI call passes `useConfirmarIA`.
+- UI navigation/wizard rules: see src/lib/AGENTS.md.

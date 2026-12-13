@@ -47,3 +47,7 @@
 - Each AI call asks for confirmation in the UI and stores prompt/response in `ia_registros` (service role, `registro-ia.server.ts`) — auditable data sharing.
 - Example PARA files stay in the browser; `inferir-dominios.ts` infers domain tables by counting (conflicts, anomalies, divergences) and saves only on user confirmation as "premissa" rows; accuracy uses `compararComGabarito`.
 - Layout columns keep `codigo` without spaces (stable for saved configs) and optional `codigoOficial` with the original text; export compares without spaces.
+
+# Navigation and Formatação wizard
+- Menu/breadcrumb: `navegacao.ts`; work context (`contexto-trabalho.ts`, incl. Formatação step) is browser-only and only pre-fills empty selections.
+- Formatação is a 7-step wizard; step states come from `passos-formatacao.ts`, all panels stay mounted (hidden) to keep state; every AI call passes `useConfirmarIA`.
