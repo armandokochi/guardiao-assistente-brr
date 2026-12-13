@@ -29,3 +29,6 @@
 
 # Composite joins
 - Ligações accept ordered `chavesBase`/`chavesFonte` (optional; `chaveBase`/`chaveFonte` stay as first pair) and `juncao.derivadas` builds key columns from fixed text and zero-padded columns, empty when any part is missing or too long; `consolidar` returns `resumoLigacoes` (matched/unmatched base rows) — keeps single-key configs valid and never invents keys.
+
+# Gabarito comparison
+- `comparar-gabarito.ts` compares by key column (tolerance 0.01, case/space-insensitive text, dates by day, leading zeros significant); the screen keeps files in the browser; the ROA end-to-end test skips until `src/test/fixtures/pacote/` holds the official package — never passes vacuously.
