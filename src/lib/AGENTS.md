@@ -73,3 +73,7 @@
 - Real-header regression tests use `lerFontes` on original header arrays; base scoring uses the complete reduced DE files, never row-count metadata on a tiny sample — retains duplicates and prevents sample-size bias.
 - `src/test/fixtures/pacote/README.md` identifies reduced versus full extractions; end-to-end tests apply the current profile and restore only `codigoOficial` column names before comparison, then export/re-read the official workbook — verifies values without adapting rules to expected output.
 - Step 3 origin choices may offer system-generated sequences through an optional callback; selecting one writes the existing typed `sequencia` rule, never a fake source reference — keeps origin-only consumers compatible and requires explicit human acceptance.
+
+# ROA conformity audit
+- `conformidade-roa.ts` only compares and exports audit metadata; `src/test/conformidade-roa.test.ts` runs the unchanged profile and engine against original C1–C12 expectations and official domain/package fixtures. Failures are findings, never adapted expected values — separates conformance from regression success.
+- `/conformidade-roa` displays a test-produced, timestamped snapshot with source hashes, not live Cloud configuration; simulated AI measures prompt/contract support only, and real AI stays disabled — prevents paid calls and misleading model-accuracy claims.

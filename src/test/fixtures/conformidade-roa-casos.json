@@ -1,0 +1,338 @@
+{
+  "descricao": "Entradas e esperados C1–C12 transcritos do pedido P12.1, sem ajuste para coincidir com a execução. Campos não fornecidos ficam nulos; chave_primaria técnica identifica o caso. A4–A6 no C1 não têm esperado fornecido e são reportados como cobertura parcial; seus vazios em C4 são testados. Avisos exigidos são conferidos separadamente.",
+  "casos": [
+    {
+      "id": "C1",
+      "entrada": {
+        "codcps": 56,
+        "codreg_ano": 1126,
+        "codobra": 18,
+        "codarea_lct": 190601032,
+        "codntz_lct_lct": 11,
+        "local_quantidade": "UC",
+        "cod_material": 90283,
+        "dsccpm_his_lct": "2/90283",
+        "qtdund_fsc_lct": 50,
+        "vallct_lct": 320.2,
+        "inddeb_crd_lct": "D",
+        "anoctz_lct": 2026,
+        "mesctz_lct": 7,
+        "diactz_lct": 1,
+        "numtip_ist": 93,
+        "tuc": 190,
+        "tb": 2,
+        "a2": 2,
+        "a3": 4,
+        "uar": 1,
+        "dscund_med_uc": "M",
+        "dschis_lct": "CABO ALUM MULTIPLEX 0,6/1",
+        "chave_primaria": "C1"
+      },
+      "esperado": {
+        "CD_ODI": 56,
+        "CD_SUBODI": "1126-18",
+        "CD_CLS_CUSTO": 190601032,
+        "COD_ITEM": "90283",
+        "CD_NG": 1,
+        "CD_CA": null,
+        "QTD": 50,
+        "UNIDADE": "M",
+        "VL_TOT": 320.2,
+        "DT_LCMTO": "2026-07-01",
+        "NR_TI": 93,
+        "NR_TUC": "190",
+        "NR_A1": "02",
+        "NR_A2": "02",
+        "NR_A3": "04",
+        "FLG_DOA_OE": 0,
+        "FLG_INCOR_OE": 0,
+        "DESCRICAO": "CABO ALUM MULTIPLEX 0,6/1",
+        "Cod_UAR": 1,
+        "Codigo da Natureza dos Gasto": 11,
+        "FLG_PLPT": null,
+        "CD_PEDIDO": null,
+        "IDE_RO_ANALITICO": 1,
+        "TXT_DOC": "C1"
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C2",
+      "entrada": {
+        "codntz_lct_lct": 11,
+        "local_quantidade": "UC",
+        "cod_material": null,
+        "dsccpm_his_lct": "2/619109",
+        "qtdund_fsc_lct": 1,
+        "vallct_lct": 3026.26,
+        "inddeb_crd_lct": "D",
+        "tuc": 230,
+        "tb": 10,
+        "a2": 0,
+        "uar": 1,
+        "dscund_med_uc": "PC",
+        "chave_primaria": "C2"
+      },
+      "esperado": {
+        "COD_ITEM": "619109",
+        "CD_NG": 1,
+        "QTD": 1,
+        "UNIDADE": "UN",
+        "NR_TUC": "230",
+        "NR_A1": "10",
+        "NR_A2": "00",
+        "VL_TOT": 3026.26,
+        "Cod_UAR": 1,
+        "IDE_RO_ANALITICO": 2
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C3",
+      "entrada": {
+        "codntz_lct_lct": 11,
+        "local_quantidade": "UC",
+        "cod_material": 90549,
+        "qtdund_fsc_lct": 3,
+        "vallct_lct": 3196.48,
+        "inddeb_crd_lct": "C",
+        "tuc": 160,
+        "tb": 4,
+        "a2": 15,
+        "uar": 1,
+        "chave_primaria": "C3"
+      },
+      "esperado": {
+        "QTD": -3,
+        "VL_TOT": -3196.48,
+        "NR_A1": "04",
+        "NR_A2": "15",
+        "UNIDADE": "UN",
+        "COD_ITEM": "90549",
+        "IDE_RO_ANALITICO": 3
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C4",
+      "entrada": {
+        "codntz_lct_lct": 62,
+        "dsccpm_his_lct": "NAT.184",
+        "vallct_lct": 12527.5,
+        "inddeb_crd_lct": "D",
+        "dschis_lct": "Alocacao Cto Superv/Engen",
+        "chave_primaria": "C4"
+      },
+      "esperado": {
+        "CD_NG": 3,
+        "CD_CA": 3,
+        "QTD": 0,
+        "VL_TOT": 12527.5,
+        "COD_ITEM": null,
+        "NR_TUC": null,
+        "UNIDADE": null,
+        "Cod_UAR": null,
+        "DESCRICAO": "Alocacao Cto Superv/Engen",
+        "NR_A1": null,
+        "NR_A2": null,
+        "NR_A3": null,
+        "NR_A4": null,
+        "NR_A5": null,
+        "NR_A6": null,
+        "IDE_RO_ANALITICO": 4
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C5",
+      "entrada": {
+        "codntz_lct_lct": 62,
+        "dsccpm_his_lct": "NAT.182",
+        "vallct_lct": 0.53,
+        "inddeb_crd_lct": "D",
+        "chave_primaria": "C5"
+      },
+      "esperado": {
+        "CD_NG": 3,
+        "CD_CA": 4,
+        "IDE_RO_ANALITICO": 5
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C6",
+      "entrada": {
+        "codntz_lct_lct": 62,
+        "dsccpm_his_lct": null,
+        "vallct_lct": 851.25,
+        "inddeb_crd_lct": "D",
+        "chave_primaria": "C6"
+      },
+      "esperado": {
+        "CD_NG": 3,
+        "CD_CA": 5,
+        "IDE_RO_ANALITICO": 6
+      },
+      "avisosEsperados": [
+        "CD_CA"
+      ],
+      "excluida": false
+    },
+    {
+      "id": "C7",
+      "entrada": {
+        "codntz_lct_lct": 20,
+        "nomecdr": "TRANSPORTADORA CATAGUASES LTDA",
+        "doccdr": "71.424.881/0001-16",
+        "numdoc_obr": 9344,
+        "serie_nf": 1,
+        "vallct_lct": 69.05,
+        "inddeb_crd_lct": "D",
+        "dschis_lct": "TRANSPORTADORA CATAGUASES LTDA",
+        "chave_primaria": "C7"
+      },
+      "esperado": {
+        "CD_NG": 4,
+        "CD_CA": 1,
+        "QTD": 0,
+        "TXT_NOM_FORN": "TRANSPORTADORA CATAGUASES LTDA",
+        "TXT_NF": "9344",
+        "NR_SERIENF": "1",
+        "CNPJ_FORN": "71424881000116",
+        "DESCRICAO": "TRANSPORTADORA CATAGUASES",
+        "TXT_ITEMNF": null,
+        "IDE_RO_ANALITICO": 7
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C8",
+      "entrada": {
+        "codntz_lct_lct": 2185,
+        "nomecdr": "ELETRICA LEOPOLDINENSE LTDA.",
+        "doccdr": "19.765.635/0001-08",
+        "numdoc_obr": 342,
+        "serie_nf": "J0X",
+        "vallct_lct": 5643.2,
+        "inddeb_crd_lct": "D",
+        "dschis_lct": "Plantão de Apoio à Manutenção",
+        "chave_primaria": "C8"
+      },
+      "esperado": {
+        "CD_NG": 4,
+        "CD_CA": 6,
+        "NR_SERIENF": "J0X",
+        "CNPJ_FORN": "19765635000108",
+        "TXT_NF": "342",
+        "DESCRICAO": "Plantão de Apoio à Manute",
+        "IDE_RO_ANALITICO": 8
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C9",
+      "entrada": {
+        "codntz_lct_lct": 9,
+        "vallct_lct": 3100,
+        "inddeb_crd_lct": "C",
+        "chave_primaria": "C9"
+      },
+      "esperado": {},
+      "avisosEsperados": [],
+      "excluida": true
+    },
+    {
+      "id": "C10",
+      "entrada": {
+        "codntz_lct_lct": 11,
+        "local_quantidade": "UC",
+        "cod_material": 90560,
+        "qtdund_fsc_lct": 46.75,
+        "tuc": 190,
+        "tb": 2,
+        "a2": 3,
+        "dscund_med_uc": "KG",
+        "chave_primaria": "C10"
+      },
+      "esperado": {
+        "UNIDADE": "M",
+        "QTD": 46.75,
+        "COD_ITEM": "90560",
+        "IDE_RO_ANALITICO": 9
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C11",
+      "entrada": {
+        "codntz_lct_lct": 11,
+        "local_quantidade": "COM",
+        "cod_material": 90442,
+        "dsccpm_his_lct": 90442,
+        "tuc": 255,
+        "tb": 0,
+        "a2": 0,
+        "dscund_med_uc": "PC",
+        "qtdund_fsc_lct": 1,
+        "vallct_lct": 93.79,
+        "inddeb_crd_lct": "D",
+        "anoctz_lct": 2026,
+        "mesctz_lct": 7,
+        "codorg_lct_lct": 86,
+        "numflc_lct": 123,
+        "numfol_lct": 1,
+        "numlin_lct": 11,
+        "chave_primaria": "02026-00007-00086-0000000123-00001-00011"
+      },
+      "esperado": {
+        "FLG_INCOR_OE": 1,
+        "CD_NG": 2,
+        "COD_ITEM": "90442",
+        "UNIDADE": "UN",
+        "NR_A1": "00",
+        "NR_A2": "00",
+        "Cod_UAR": null,
+        "IDE_RO_ANALITICO": 10
+      },
+      "avisosEsperados": [],
+      "excluida": false
+    },
+    {
+      "id": "C12",
+      "entrada": {
+        "codntz_lct_lct": 11,
+        "local_quantidade": "COM",
+        "cod_material": null,
+        "dsccpm_his_lct": "2026-13726",
+        "tuc": 190,
+        "tb": 0,
+        "a2": 0,
+        "dscund_med_uc": "M",
+        "qtdund_fsc_lct": 2,
+        "vallct_lct": 1065.85,
+        "inddeb_crd_lct": "D",
+        "chave_primaria": "C12"
+      },
+      "esperado": {
+        "CD_NG": 2,
+        "COD_ITEM": null,
+        "UNIDADE": "M",
+        "NR_A1": "00",
+        "IDE_RO_ANALITICO": 11
+      },
+      "avisosEsperados": [
+        "COD_ITEM",
+        "UNIDADE"
+      ],
+      "excluida": false
+    }
+  ]
+}

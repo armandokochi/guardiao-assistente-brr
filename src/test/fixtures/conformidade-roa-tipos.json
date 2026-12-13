@@ -1,0 +1,324 @@
+[
+  {
+    "id": "T1",
+    "nome": "Direto (coluna DE)",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Sim",
+    "evidencias": {
+      "schema": "src/lib/formatacao.ts: itemMapaSchema/origemSchema; src/lib/regras-campo.ts: passoSchema valor",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (valor)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (valor); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (valor); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (valor); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (valor); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T2",
+    "nome": "Constante / vazio",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (constante)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (constante)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (constante); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (constante); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (constante); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (constante); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T3",
+    "nome": "Sequência 1..n",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (sequencia)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (sequencia)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (sequencia); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (sequencia); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (sequencia); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (sequencia); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T4",
+    "nome": "Concatenação",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Parcial",
+    "evidencias": {
+      "schema": "src/lib/calculos-formatacao.ts: calculoSchema composicao; src/lib/formatacao.ts: colunaDerivadaSchema",
+      "editor": "src/components/EditorDePara.tsx: EditorCalculo / ColunasDerivadas",
+      "execucao": "src/lib/calculos-formatacao.ts: executarCalculo; src/lib/formatacao.ts: montarDerivada/consolidar",
+      "descricao": "src/lib/calculos-formatacao.ts: descreverCalculo",
+      "ia": "src/lib/sugestao-mapeamento.server.ts: promptDoLote composicao; src/lib/validacao-proposta-ia.ts: validarProposta",
+      "perfil": "src/lib/perfil-roa-padrao.ts: juncao.derivadas subodi_perfil; CD_SUBODI valor"
+    },
+    "limite": "Representado por cálculo composicao ou coluna derivada da junção; não é um passo concatenacao combinável na lista de regras.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T5",
+    "nome": "Data (ano, mês, dia)",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (data)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (data)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (data); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (data); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (data); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (data); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T6",
+    "nome": "Sinal D/C",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (sinal)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (sinal)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (sinal); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (sinal); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (sinal); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (sinal); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T7",
+    "nome": "Condicional",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (condicional)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (condicional)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (condicional); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (condicional); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (condicional); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (condicional); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T8",
+    "nome": "Coalesce",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Parcial"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (coalesce)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (coalesce)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (coalesce); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (coalesce); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (coalesce); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: COD_ITEM valor + regex seVazio, não coalesce nativo"
+    },
+    "limite": "COD_ITEM no perfil usa valor + regex seVazio (equivalente ao fallback neste caso), não o passo coalesce.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T9",
+    "nome": "Regex com grupo",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (regex)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (regex)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (regex); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (regex); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (regex); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (regex); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T10",
+    "nome": "Tabela de domínio",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Parcial",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (dominio)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (dominio)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (dominio); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (dominio); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (dominio); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (dominio); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Prompt e contrato conhecem domínio com chaves simples/compostas, mas o guia não explica o curinga * nem a prioridade da linha exata. A busca determinística conhece ambos; status premissa não é rastro específico de célula.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T11",
+    "nome": "Limpeza",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Parcial",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (limpeza)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (limpeza)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (limpeza); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (limpeza); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (limpeza); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (limpeza); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T12",
+    "nome": "Existência por chave composta",
+    "camadas": {
+      "schema": "Parcial",
+      "editor": "Parcial",
+      "execucao": "Sim",
+      "descricao": "Parcial",
+      "ia": "Parcial",
+      "perfil": "Parcial"
+    },
+    "vinculo": "Parcial",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (existencia)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (existencia)",
+      "execucao": "src/lib/formatacao.ts: aplicarDerivadas + consolidar existe; src/lib/regras-campo.ts: executarRegra existencia (1/0)",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (existencia); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (existencia); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: campos (existencia); src/lib/perfis.ts: aplicarPerfil"
+    },
+    "limite": "O passo existência aceita uma única chave. A composta deve ser materializada antes em juncao.derivadas; o perfil faz isso.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T13",
+    "nome": "Condição de aplicação",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Não",
+    "evidencias": {
+      "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (aplicarSe)",
+      "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (aplicarSe)",
+      "execucao": "src/lib/regras-campo.ts: executarRegra (aplicarSe); src/lib/formatacao.ts: consolidar",
+      "descricao": "src/lib/regras-campo.ts: descreverRegra (aplicarSe); src/components/EditorRegra.tsx: prévia",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (aplicarSe); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+      "perfil": "src/lib/perfil-roa-padrao.ts: COD_ITEM/NR_A1..A6/Cod_UAR aplicarSe; UNIDADE e NR_TUC sem aplicação por NG"
+    },
+    "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+    "contratoTestado": true
+  },
+  {
+    "id": "T14",
+    "nome": "Filtro de linhas",
+    "camadas": {
+      "schema": "Sim",
+      "editor": "Sim",
+      "execucao": "Sim",
+      "descricao": "Parcial",
+      "ia": "Sim",
+      "perfil": "Sim"
+    },
+    "vinculo": "Parcial",
+    "evidencias": {
+      "schema": "src/lib/formatacao.ts: filtroBaseSchema/juncaoSchema",
+      "editor": "src/components/EditorDePara.tsx: FiltrosBase",
+      "execucao": "src/lib/formatacao.ts: atendeFiltro/filtrarBaseComContagem/consolidar",
+      "descricao": "src/components/EditorDePara.tsx: FiltrosBase (controles, sem descritor dedicado)",
+      "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA juncao.filtros; src/lib/validacao-proposta-ia.ts: validarProposta",
+      "perfil": "src/lib/perfil-roa-padrao.ts: juncao.filtros exclui natureza 9"
+    },
+    "limite": "Editor configura condições e ações; sem descritor dedicado em linguagem natural equivalente a descreverRegra.",
+    "contratoTestado": true
+  }
+]

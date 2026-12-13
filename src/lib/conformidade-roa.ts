@@ -1,0 +1,64 @@
+import * as XLSX from 'xlsx';
+
+export type Suporte = 'Sim' | 'Parcial' | 'Não';
+export type StatusConformidade = 'OK' | 'PARCIAL' | 'FALHA';
+export const CAMADAS = ['schema', 'editor', 'execucao', 'descricao', 'ia', 'perfil'] as const;
+export type Camada = typeof CAMADAS[number];
+export const ROTULOS_CAMADA: Record<Camada, string> = {schema:'Schema',editor:'Editor',execucao:'Execução',descricao:'Descrição',ia:'Prompt/contrato da IA',perfil:'Perfil'};
+export type TipoAuditado = { id: string; nome: string; camadas: Record<Camada, Suporte>; vinculo: Suporte; evidencias: Record<Camada, string>; limite: string; contratoTestado: boolean };
+export type ComparacaoAuditada = { caso: string; esperado: unknown; obtido: unknown; status: StatusConformidade; nota: string };
+export type CampoAuditado = { numero: number; campo: string; tipos: string[]; editor: Suporte; ia: Suporte; perfil: Suporte; vinculo: Suporte; status: StatusConformidade; comparacoes: ComparacaoAuditada[]; descricao: string; causa: string; ajustar: string };
+export type Lacuna = { id: string; titulo: string; campos: string[]; impacto: 'afeta o gabarito do ROA' | 'não afeta'; evidencia: string; sugestao: string; situacao: string };
+export type RelatorioConformidade = { data: string; versao: string; comando: string; fontes: Record<string,string>; metodologia: string[]; tipos: TipoAuditado[]; campos: CampoAuditado[]; filtro: ComparacaoAuditada; bordas: {nome:string;status:StatusConformidade;evidencia:string}[]; lacunas: Lacuna[]; p11: {reconhecido:boolean;configurados:number;base:string;camposAutomaticos:string[];faltas:string[]}; gabarito: {percentual:number;linhas:number;soma:number;negativos:number;flags:number;ignorados:string[]}; ia: {rotulo:string;suportados:number;total:number;realExecutado:boolean;contexto:string}; bruto: string; suite: string };
+
+/** Matriz solicitada; metadados de auditoria, nunca uma configuração de processamento. */
+export const MATRIZ_CAMPOS: {campo:string;tipos:string[]}[] = [
+ ['IDE_RO_ANALITICO','T3'],['CD_ODI','T1'],['CD_SUBODI','T4'],['CD_CLS_CUSTO','T1'],['COD_ITEM','T8 T9 T13'],['CD_NG','T10 T7'],['CD_CA','T10 T9 T7'],['FLG_PLPT','T2'],['QTD','T6 T13'],['UNIDADE','T10 T7 T13'],['VL_TOT','T6'],['DT_LCMTO','T5'],['CD_PEDIDO','T2'],['TXT_DOC','T1'],['NR_TI','T1'],['NR_TUC','T1 T13'],['NR_A1','T1 T11 T13'],['NR_A2','T1 T11 T13'],['NR_A3','T1 T11 T13'],['NR_A4','T1 T11 T13'],['NR_A5','T1 T11 T13'],['NR_A6','T1 T11 T13'],['TXT_NOM_FORN','T1 T11'],['TXT_NF','T11'],['TXT_ITEMNF','T2'],['NR_SERIENF','T1'],['CNPJ_FORN','T11'],['FLG_DOA_OE','T2'],['FLG_INCOR_OE','T12'],['DESCRICAO','T1 T11'],['Cod_UAR','T1 T13'],['Codigo da Natureza dos Gasto','T1'],
+].map(([campo,tipos])=>({campo:campo!,tipos:tipos!.split(' ')}));
+
+/** Auditoria mais estrita que o comparador geral: texto exato e data numérica real. */
+export function conferirValor(campo: string, obtido: unknown, esperado: unknown): boolean {
+  if (esperado === null) return obtido === null || obtido === undefined || obtido === '';
+  if (campo === 'DT_LCMTO') {
+    if (typeof obtido !== 'number' || !Number.isFinite(obtido)) return false;
+    return new Date(Date.UTC(1899,11,30)+Math.round(obtido)*86400000).toISOString().slice(0,10) === esperado;
+  }
+  if (typeof esperado === 'number') return typeof obtido === 'number' && Number.isFinite(obtido) && Math.abs(obtido-esperado) <= (/^VL_/.test(campo) ? .01 + Number.EPSILON : 0);
+  return typeof obtido === 'string' && obtido === esperado;
+}
+export function statusCampo(comparacoes: ComparacaoAuditada[]): StatusConformidade {
+  return comparacoes.some(c=>c.status==='FALHA') ? 'FALHA' : !comparacoes.length || comparacoes.some(c=>c.status==='PARCIAL') ? 'PARCIAL' : 'OK';
+}
+export function ordenarLacunas(xs: Lacuna[]): Lacuna[] { return [...xs].sort((a,b)=>b.campos.length-a.campos.length || a.id.localeCompare(b.id)); }
+export function resumoConformidade(r: RelatorioConformidade) {
+  return {ok:r.campos.filter(c=>c.status==='OK').length,parcial:r.campos.filter(c=>c.status==='PARCIAL').length,falha:r.campos.filter(c=>c.status==='FALHA').length};
+}
+export function mostrarValor(v: unknown): string { return v == null || v === '' ? 'vazio' : typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v); }
+const esc = (s: string) => s.replace(/\|/g,'\\|').replace(/\n/g,'<br>');
+export function relatorioMarkdown(r: RelatorioConformidade): string {
+  const s=resumoConformidade(r);
+  return [`# Conformidade do ROA — P12.1`, `Data: ${r.data} · Código auditado: ${r.versao}`, `Comando: \`${r.comando}\``, `32 campos: ${s.ok} OK / ${s.parcial} PARCIAL / ${s.falha} FALHA. Filtro: ${r.filtro.status}.`, ...r.metodologia,
+    `\n## Tipos T1–T14`, `|Tipo|${CAMADAS.map(c=>ROTULOS_CAMADA[c]).join('|')}|Vínculo automático|Limite|`, '|---|---|---|---|---|---|---|---|---|',
+    ...r.tipos.map(t=>`|${t.id} ${t.nome}|${CAMADAS.map(c=>t.camadas[c]).join('|')}|${t.vinculo}|${esc(t.limite)}|`),
+    ...r.tipos.map(t=>`\n${t.id}: ${CAMADAS.map(c=>`${ROTULOS_CAMADA[c]}: ${t.evidencias[c]}`).join('; ')}`),
+    '\n## Campos e valores', '|#|Campo|Tipos|Editor|IA (suporte)|Perfil|Vínculo|Status|Obtido × esperado|Causa / arquivo a revisar|','|---|---|---|---|---|---|---|---|---|---|',
+    ...r.campos.map(c=>`|${c.numero}|${c.campo}|${c.tipos.join(', ')}|${c.editor}|${c.ia}|${c.perfil}|${c.vinculo}|${c.status}|${esc(c.comparacoes.map(x=>`${x.caso}: ${mostrarValor(x.obtido)} × ${mostrarValor(x.esperado)} (${x.status}${x.nota?`; ${x.nota}`:''})`).join('\n'))}|${esc(c.causa+' / '+c.ajustar)}|`),
+    `Filtro: ${JSON.stringify(r.filtro)}`, '\n## Perfil e vínculo automático', JSON.stringify(r.p11), '\n## Bordas', ...r.bordas.map(b=>`- ${b.status} — ${b.nome}: ${b.evidencia}`),
+    '\n## IA simulada', `${r.ia.rotulo}: ${r.ia.suportados}/${r.ia.total} contratos aceitos. Não é acerto de modelo. IA real: não executada (opção desligada, até 6 chamadas apenas após autorização).`, r.ia.contexto,
+    '\n## Gabarito oficial', JSON.stringify(r.gabarito), 'Comparador existente ignora IDE_RO_ANALITICO; a sequência é conferida separadamente nos casos C1–C12. Divergências dos casos não mudam o gabarito.',
+    '\n## Lacunas por impacto — nenhuma correção aplicada', ...ordenarLacunas(r.lacunas).map(l=>`\n### ${l.id} — ${l.titulo}\n${l.campos.length} campo(s): ${l.campos.join(', ')} · ${l.impacto}\n${l.evidencia}\nCorreção sugerida (P12.2, não executada): ${l.sugestao}\nSituação: ${l.situacao}`),
+    '\n## Impressões digitais dos arquivos auditados', ...Object.entries(r.fontes).map(([p,h])=>`- ${p}: ${h}`), '\n## Evidência bruta da auditoria', '```text', r.bruto, '```', '\n## Suíte completa', '```text',r.suite,'```',
+  ].join('\n');
+}
+export function relatorioExcel(r: RelatorioConformidade): Uint8Array {
+  const wb=XLSX.utils.book_new();
+  const aba=(nome:string,linhas:unknown[][])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(linhas),nome);
+  aba('Resumo',[['Conformidade do ROA — P12.1'],['Data',r.data],['Versão',r.versao],['Comando',r.comando],['Campos',JSON.stringify(resumoConformidade(r))],['Filtro',r.filtro.status],['IA',r.ia.rotulo],['Contratos aceitos',`${r.ia.suportados}/${r.ia.total}`],['IA real','Não executada'],['Gabarito',r.gabarito.percentual],['Ignorados no comparador',r.gabarito.ignorados.join(', ')],...r.metodologia.map(m=>[m])]);
+  aba('Tipos',[['Tipo','Nome',...CAMADAS.map(c=>ROTULOS_CAMADA[c]),'Vínculo','Limite'],...r.tipos.map(t=>[t.id,t.nome,...CAMADAS.map(c=>t.camadas[c]),t.vinculo,t.limite])]);
+  aba('Campos',[['#','Campo','Tipos','Editor','IA suporte','Perfil','Vínculo','Status','Descrição','Causa','Arquivo/função'],...r.campos.map(c=>[c.numero,c.campo,c.tipos.join(', '),c.editor,c.ia,c.perfil,c.vinculo,c.status,c.descricao,c.causa,c.ajustar])]);
+  aba('Valores',[['Campo','Caso','Obtido','Esperado','Status','Nota'],...r.campos.flatMap(c=>c.comparacoes.map(x=>[c.campo,x.caso,mostrarValor(x.obtido),mostrarValor(x.esperado),x.status,x.nota])),['Filtro',r.filtro.caso,mostrarValor(r.filtro.obtido),mostrarValor(r.filtro.esperado),r.filtro.status,r.filtro.nota]]);
+  aba('Lacunas',[['ID','Lacuna','Campos afetados','Quantidade','Impacto no gabarito','Evidência','Sugestão não aplicada','Situação'],...ordenarLacunas(r.lacunas).map(l=>[l.id,l.titulo,l.campos.join(', '),l.campos.length,l.impacto,l.evidencia,l.sugestao,l.situacao])]);
+  aba('Bordas',[['Caso','Status','Evidência'],...r.bordas.map(b=>[b.nome,b.status,b.evidencia])]);
+  aba('Evidências',[['Camada / arquivo','Evidência / SHA-256'],...r.tipos.flatMap(t=>CAMADAS.map(c=>[`${t.id} ${c}`,t.evidencias[c]])),...Object.entries(r.fontes),['Perfil',JSON.stringify(r.p11)],['Contexto IA',r.ia.contexto],['Saída bruta',r.bruto.slice(0,32000)],['Suíte',r.suite.slice(0,32000)]]);
+  return new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}) as ArrayBuffer);
+}

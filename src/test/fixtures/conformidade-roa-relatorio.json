@@ -1,0 +1,2013 @@
+{
+  "data": "2026-12-13T22:37:01.055Z",
+  "versao": "abe840d8feee9c9a2921c01676e007f8b544760d",
+  "comando": "bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=2",
+  "fontes": {
+    "src/lib/formatacao.ts": "f7f2000b9e9f82e63ab658128f1877cd87c58cbea2f2aee4ccd5e9d4b3c247ef",
+    "src/lib/calculos-formatacao.ts": "f2881fede1dd3bd99e38e334756ee770fa69e79acf06a64556eb9da8a425c076",
+    "src/lib/preencher-layout.ts": "a6e068dc8a7554f06f2ecb7fc392b08c784cd869f3fe17e894d8ad7dd0d286fc",
+    "src/lib/perfil-roa-padrao.ts": "5ef0f8377f1076fde0f17af40debc1a5c918fdcf6f2d7ba18ae657b01161153f",
+    "src/lib/regras-campo.ts": "8f09b9a4f418ad7ccd0c1889c0bbf781c1d0b9c2f5eafe3c1e0f2833dc52786b",
+    "src/lib/propostas-ia.ts": "396732bd8aca5f8aadd5f211d2fdf18e87a4615b919b9d9566d348a56a8134d8",
+    "src/lib/validacao-proposta-ia.ts": "0752c4d87cbc7854927d07b21f78c42f9c3946bbbbd5fe48b32f4a170ab864cc",
+    "src/lib/sugestao-mapeamento.server.ts": "41c7647d7270d41c1d305fd1530adf2edbffaa65aa1a6ac41074444ce5ebbff6",
+    "src/components/EditorRegra.tsx": "b3cb96b4c5e48bdfe6ae01e1aedd032239034ab1ced3996a8b86b2ee762583d9",
+    "src/components/EditorDePara.tsx": "d7bb5b99dfe0547543d30db5ee81341e61165a11cb68aade6a5d4f9ce9585d7c",
+    "src/components/SeletorOrigem.tsx": "1e51f00bd1fe15b6ad63afb49908194d40b26579db16d7252d40844ee5e8aff1",
+    "src/components/ResumoConfiguracao.tsx": "7f05a5b0a88a44711193dd7cbd55abb1a4046350e0a07224dcb62809c9c5c806",
+    "src/lib/formatacao.functions.ts": "dc315a50c2df203147234ac7a296c539a3b176636ba5086345f9e52f7bd3e4f0",
+    "src/lib/mapeamento-contexto.server.ts": "56bd7b10dfd31c50fd49e188a81654a5a7f62450860a0ce473732c63951243e5",
+    "src/lib/dominios.ts": "70298c609d84d68bb54574018acecf7c571d5af9e18d0a0388180475318a0f36",
+    "src/lib/conformidade-roa.ts": "eabf6ff3f5f9e9bfe35b1c35c7a97688175f8a538a3f03e0c5a5944555807445",
+    "src/test/conformidade-roa.test.ts": "5f8dd07e1f0f86923c85f109516ba0cd18f56de882ac0b634f1c6d61bb4b0393",
+    "src/test/fixtures/conformidade-roa-tipos.json": "a1006884e27a256f310fb24756d9fe797fe69130df18caf02fe3039225b7d8f2",
+    "src/test/fixtures/natureza.csv": "f6624d815b6e152979f85047535c0034ff7bac1fc370952b1722536efb80448e",
+    "src/test/fixtures/unidade-medida.xlsb": "645114294f911c03018ae56802bbbe448aaa7a88d9fe008c7538ba076afad76a",
+    "src/test/fixtures/conformidade-roa-casos.json": "f29330f6a2dc21dfdb9a5ab54c38660b32941cc5ccb082ae9fdce9986a28a3ae",
+    "src/test/fixtures/pacote/PARA/PARA_ROA_GABARITO.xlsx": "2fe5f7aee2286090a6d334362ab29f7226c956b6e4e0f1fd04970338b10e71f6"
+  },
+  "metodologia": [
+    "Entradas e esperados C1–C12 transcritos do pedido P12.1, sem ajuste para coincidir com a execução. Campos não fornecidos ficam nulos; chave_primaria técnica identifica o caso. A4–A6 no C1 não têm esperado fornecido e são reportados como cobertura parcial; seus vazios em C4 são testados. Avisos exigidos são conferidos separadamente.",
+    "Perfil ROA · padrão v1 atual aplicado por reconhecer → aplicarPerfil → consolidar, como na tela. Sem adaptação de regras ou esperados.",
+    "Domínios lidos das cópias oficiais de natureza.csv e unidade-medida.xlsb; não consulta nem modifica a versão atual no Lovable Cloud.",
+    "Textos exatos (incluindo zeros à esquerda); vazio é nulo/branco, nunca zero. Valores monetários: tolerância 0,01; datas obrigatoriamente seriais Excel.",
+    "Inventário estático com evidências de código + contratos simulados. Sim indica capacidade, não sucesso de uma proposta real nem validação normativa.",
+    "Comparador oficial existente usa tolerância 0,01 e ignora IDE_RO_ANALITICO. A comparação estrita dos C1–C12 é independente.",
+    "Suíte completa executada com --maxWorkers=1, sem ampliar limites: 453 testes em 62 arquivos, zero falhas/pulados. Execução inicial com 2 workers teve timeout de 5 s no gabarito; repetição sem concorrência passou."
+  ],
+  "tipos": [
+    {
+      "id": "T1",
+      "nome": "Direto (coluna DE)",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Sim",
+      "evidencias": {
+        "schema": "src/lib/formatacao.ts: itemMapaSchema/origemSchema; src/lib/regras-campo.ts: passoSchema valor",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (valor)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (valor); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (valor); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (valor); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (valor); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T2",
+      "nome": "Constante / vazio",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (constante)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (constante)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (constante); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (constante); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (constante); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (constante); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T3",
+      "nome": "Sequência 1..n",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (sequencia)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (sequencia)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (sequencia); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (sequencia); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (sequencia); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (sequencia); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T4",
+      "nome": "Concatenação",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/calculos-formatacao.ts: calculoSchema composicao; src/lib/formatacao.ts: colunaDerivadaSchema",
+        "editor": "src/components/EditorDePara.tsx: EditorCalculo / ColunasDerivadas",
+        "execucao": "src/lib/calculos-formatacao.ts: executarCalculo; src/lib/formatacao.ts: montarDerivada/consolidar",
+        "descricao": "src/lib/calculos-formatacao.ts: descreverCalculo",
+        "ia": "src/lib/sugestao-mapeamento.server.ts: promptDoLote composicao; src/lib/validacao-proposta-ia.ts: validarProposta",
+        "perfil": "src/lib/perfil-roa-padrao.ts: juncao.derivadas subodi_perfil; CD_SUBODI valor"
+      },
+      "limite": "Representado por cálculo composicao ou coluna derivada da junção; não é um passo concatenacao combinável na lista de regras.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T5",
+      "nome": "Data (ano, mês, dia)",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (data)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (data)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (data); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (data); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (data); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (data); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T6",
+      "nome": "Sinal D/C",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (sinal)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (sinal)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (sinal); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (sinal); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (sinal); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (sinal); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T7",
+      "nome": "Condicional",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (condicional)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (condicional)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (condicional); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (condicional); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (condicional); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (condicional); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T8",
+      "nome": "Coalesce",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Parcial"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (coalesce)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (coalesce)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (coalesce); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (coalesce); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (coalesce); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: COD_ITEM valor + regex seVazio, não coalesce nativo"
+      },
+      "limite": "COD_ITEM no perfil usa valor + regex seVazio (equivalente ao fallback neste caso), não o passo coalesce.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T9",
+      "nome": "Regex com grupo",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (regex)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (regex)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (regex); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (regex); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (regex); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (regex); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T10",
+      "nome": "Tabela de domínio",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Parcial",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (dominio)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (dominio)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (dominio); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (dominio); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (dominio); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (dominio); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Prompt e contrato conhecem domínio com chaves simples/compostas, mas o guia não explica o curinga * nem a prioridade da linha exata. A busca determinística conhece ambos; status premissa não é rastro específico de célula.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T11",
+      "nome": "Limpeza",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (limpeza)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (limpeza)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (limpeza); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (limpeza); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (limpeza); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (limpeza); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T12",
+      "nome": "Existência por chave composta",
+      "camadas": {
+        "schema": "Parcial",
+        "editor": "Parcial",
+        "execucao": "Sim",
+        "descricao": "Parcial",
+        "ia": "Parcial",
+        "perfil": "Parcial"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (existencia)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (existencia)",
+        "execucao": "src/lib/formatacao.ts: aplicarDerivadas + consolidar existe; src/lib/regras-campo.ts: executarRegra existencia (1/0)",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (existencia); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (existencia); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (existencia); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "O passo existência aceita uma única chave. A composta deve ser materializada antes em juncao.derivadas; o perfil faz isso.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T13",
+      "nome": "Condição de aplicação",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (aplicarSe)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (aplicarSe)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (aplicarSe); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (aplicarSe); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (aplicarSe); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: COD_ITEM/NR_A1..A6/Cod_UAR aplicarSe; UNIDADE e NR_TUC sem aplicação por NG"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T14",
+      "nome": "Filtro de linhas",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Parcial",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/formatacao.ts: filtroBaseSchema/juncaoSchema",
+        "editor": "src/components/EditorDePara.tsx: FiltrosBase",
+        "execucao": "src/lib/formatacao.ts: atendeFiltro/filtrarBaseComContagem/consolidar",
+        "descricao": "src/components/EditorDePara.tsx: FiltrosBase (controles, sem descritor dedicado)",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA juncao.filtros; src/lib/validacao-proposta-ia.ts: validarProposta",
+        "perfil": "src/lib/perfil-roa-padrao.ts: juncao.filtros exclui natureza 9"
+      },
+      "limite": "Editor configura condições e ações; sem descritor dedicado em linguagem natural equivalente a descreverRegra.",
+      "contratoTestado": true
+    }
+  ],
+  "campos": [
+    {
+      "numero": 1,
+      "campo": "IDE_RO_ANALITICO",
+      "tipos": [
+        "T3"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 2,
+          "esperado": 2,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": 3,
+          "esperado": 3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 4,
+          "esperado": 4,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C5",
+          "obtido": 5,
+          "esperado": 5,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C6",
+          "obtido": 6,
+          "esperado": 6,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": 7,
+          "esperado": 7,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": 8,
+          "esperado": 8,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": 9,
+          "esperado": 9,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": 10,
+          "esperado": 10,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": 11,
+          "esperado": 11,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "sequência a partir de 1",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 2,
+      "campo": "CD_ODI",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 56,
+          "esperado": 56,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › codcps",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 3,
+      "campo": "CD_SUBODI",
+      "tipos": [
+        "T4"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "1126-18",
+          "esperado": "1126-18",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › subodi_perfil",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 4,
+      "campo": "CD_CLS_CUSTO",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 190601032,
+          "esperado": 190601032,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › codarea_lct",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 5,
+      "campo": "COD_ITEM",
+      "tipos": [
+        "T8",
+        "T9",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Parcial",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 90283,
+          "esperado": "90283",
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "619109",
+          "esperado": "619109",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": 90549,
+          "esperado": "90549",
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": 90560,
+          "esperado": "90560",
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": 90442,
+          "esperado": "90442",
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12 · aviso",
+          "obtido": null,
+          "esperado": "Aviso específico no campo",
+          "status": "FALHA",
+          "nota": "Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › cod_material → se vazio: extrair /^2/(\\d+)/ grupo 1 de movimento-obra-odi.xlsx › movimento-obra-odi › dsccpm_his_lct; senão vazio",
+      "causa": "O layout sugere tipo inteiro; o perfil não força texto. Esperados entre aspas divergem em tipo, não no código. Aviso de material sem código ausente.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 6,
+      "campo": "CD_NG",
+      "tipos": [
+        "T10",
+        "T7"
+      ],
+      "editor": "Sim",
+      "ia": "Parcial",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "1",
+          "esperado": 1,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "1",
+          "esperado": 1,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": "3",
+          "esperado": 3,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C5",
+          "obtido": "3",
+          "esperado": 3,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C6",
+          "obtido": "3",
+          "esperado": 3,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": "4",
+          "esperado": 4,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "4",
+          "esperado": 4,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "2",
+          "esperado": 2,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": "2",
+          "esperado": 2,
+          "status": "FALHA",
+          "nota": ""
+        }
+      ],
+      "descricao": "quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct <> 11: tabela \"Natureza x NG/CA\" por movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct → CD_NG → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 11: se movimento-obra-odi.xlsx › movimento-obra-odi › local_quantidade = UC então 1; se movimento-obra-odi.xlsx › movimento-obra-odi › local_quantidade = COM então 2; senão vazio",
+      "causa": "O layout sugere texto; os esperados do pedido são números. Valor semântico coincide, mas a auditoria estrita registra a diferença de tipo. CD_CA também não avisa fallback de C6.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 7,
+      "campo": "CD_CA",
+      "tipos": [
+        "T10",
+        "T9",
+        "T7"
+      ],
+      "editor": "Sim",
+      "ia": "Parcial",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": "3",
+          "esperado": 3,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C5",
+          "obtido": "4",
+          "esperado": 4,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C6",
+          "obtido": "5",
+          "esperado": 5,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": "1",
+          "esperado": 1,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "6",
+          "esperado": 6,
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C6 · aviso",
+          "obtido": null,
+          "esperado": "Aviso específico no campo",
+          "status": "FALHA",
+          "nota": "Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha."
+        }
+      ],
+      "descricao": "quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62: extrair /(NAT\\.18\\d)/ grupo 1 de movimento-obra-odi.xlsx › movimento-obra-odi › dsccpm_his_lct → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62: Maiúsculas → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62 e valor atual não vazio: tabela \"Natureza x NG/CA\" por valor atual → CD_CA → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62: se vazio: constante 5 → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct <> 62: tabela \"Natureza x NG/CA\" por movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct → CD_CA",
+      "causa": "O layout sugere texto; os esperados do pedido são números. Valor semântico coincide, mas a auditoria estrita registra a diferença de tipo. CD_CA também não avisa fallback de C6.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 8,
+      "campo": "FLG_PLPT",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 9,
+      "campo": "QTD",
+      "tipos": [
+        "T6",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 50,
+          "esperado": 50,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": -3,
+          "esperado": -3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": null,
+          "esperado": 46.75,
+          "status": "FALHA",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › qtdund_fsc_lct → sinal por movimento-obra-odi.xlsx › movimento-obra-odi › inddeb_crd_lct (+: D; −: C) → quando campo › CD_NG <> 1;2: constante 0",
+      "causa": "C10 não fornece inddeb_crd_lct. O perfil exige D/C e retorna vazio; cenário subespecificado, não prova defeito no sinal.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 10,
+      "campo": "UNIDADE",
+      "tipos": [
+        "T10",
+        "T7",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Parcial",
+      "perfil": "Parcial",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "UN",
+          "esperado": "UN",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": "UN",
+          "esperado": "UN",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "UN",
+          "esperado": "UN",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12 · aviso",
+          "obtido": null,
+          "esperado": "Aviso específico no campo",
+          "status": "FALHA",
+          "nota": "Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha."
+        },
+        {
+          "caso": "C4 · borda com atributos residuais",
+          "obtido": "M",
+          "esperado": null,
+          "status": "FALHA",
+          "nota": "Contraprova suplementar de T13; entrada original C4 e seus esperados não foram alterados."
+        }
+      ],
+      "descricao": "quando movimento-obra-odi.xlsx › movimento-obra-odi › tuc não vazio: tabela \"Unidade de Medida\" por movimento-obra-odi.xlsx › movimento-obra-odi › tuc + movimento-obra-odi.xlsx › movimento-obra-odi › tb + movimento-obra-odi.xlsx › movimento-obra-odi › a2 → UNIDADE",
+      "causa": "Tabela retorna a unidade/premissa, mas o perfil não limita por NG e o motor não expõe aviso de premissa por célula.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 11,
+      "campo": "VL_TOT",
+      "tipos": [
+        "T6"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 320.2,
+          "esperado": 320.2,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 3026.26,
+          "esperado": 3026.26,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": -3196.48,
+          "esperado": -3196.48,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 12527.5,
+          "esperado": 12527.5,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › vallct_lct → sinal por movimento-obra-odi.xlsx › movimento-obra-odi › inddeb_crd_lct (+: D; −: C)",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 12,
+      "campo": "DT_LCMTO",
+      "tipos": [
+        "T5"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 46204,
+          "esperado": "2026-07-01",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "data(movimento-obra-odi.xlsx › movimento-obra-odi › anoctz_lct, movimento-obra-odi.xlsx › movimento-obra-odi › mesctz_lct, movimento-obra-odi.xlsx › movimento-obra-odi › diactz_lct)",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 13,
+      "campo": "CD_PEDIDO",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 14,
+      "campo": "TXT_DOC",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "C1",
+          "esperado": "C1",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › chave_primaria",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 15,
+      "campo": "NR_TI",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 93,
+          "esperado": 93,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › numtip_ist",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 16,
+      "campo": "NR_TUC",
+      "tipos": [
+        "T1",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Parcial",
+      "vinculo": "Parcial",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 190,
+          "esperado": "190",
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 230,
+          "esperado": "230",
+          "status": "FALHA",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4 · borda com atributos residuais",
+          "obtido": 190,
+          "esperado": null,
+          "status": "FALHA",
+          "nota": "Contraprova suplementar de T13; entrada original C4 e seus esperados não foram alterados."
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › tuc",
+      "causa": "O layout sugere inteiro e o perfil não força texto nem limita por NG; a contraprova com natureza 62 preenche indevidamente.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 17,
+      "campo": "NR_A1",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "10",
+          "esperado": "10",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": "04",
+          "esperado": "04",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › tb → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 18,
+      "campo": "NR_A2",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": "15",
+          "esperado": "15",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a2 → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 19,
+      "campo": "NR_A3",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "04",
+          "esperado": "04",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a3 → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 20,
+      "campo": "NR_A4",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "PARCIAL",
+      "comparacoes": [
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C1 · cobertura",
+          "obtido": null,
+          "esperado": null,
+          "status": "PARCIAL",
+          "nota": "C1 não fornece A4–A6 nem esperado não vazio. C4 verifica vazio; não inventamos atributos para fechar cobertura."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a4 → Zeros à esquerda 2; senão vazio",
+      "causa": "Esperado não especificado para todo o cenário solicitado.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 21,
+      "campo": "NR_A5",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "PARCIAL",
+      "comparacoes": [
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C1 · cobertura",
+          "obtido": null,
+          "esperado": null,
+          "status": "PARCIAL",
+          "nota": "C1 não fornece A4–A6 nem esperado não vazio. C4 verifica vazio; não inventamos atributos para fechar cobertura."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a5 → Zeros à esquerda 2; senão vazio",
+      "causa": "Esperado não especificado para todo o cenário solicitado.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 22,
+      "campo": "NR_A6",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "PARCIAL",
+      "comparacoes": [
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C1 · cobertura",
+          "obtido": null,
+          "esperado": null,
+          "status": "PARCIAL",
+          "nota": "C1 não fornece A4–A6 nem esperado não vazio. C4 verifica vazio; não inventamos atributos para fechar cobertura."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a6 → Zeros à esquerda 2; senão vazio",
+      "causa": "Esperado não especificado para todo o cenário solicitado.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 23,
+      "campo": "TXT_NOM_FORN",
+      "tipos": [
+        "T1",
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "TRANSPORTADORA CATAGUASES LTDA",
+          "esperado": "TRANSPORTADORA CATAGUASES LTDA",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › nomecdr → Truncar posições 40",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 24,
+      "campo": "TXT_NF",
+      "tipos": [
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "9344",
+          "esperado": "9344",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "342",
+          "esperado": "342",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › numdoc_obr → Remover caracteres +",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 25,
+      "campo": "TXT_ITEMNF",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 26,
+      "campo": "NR_SERIENF",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "1",
+          "esperado": "1",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "J0X",
+          "esperado": "J0X",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › serie_nf",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 27,
+      "campo": "CNPJ_FORN",
+      "tipos": [
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "71424881000116",
+          "esperado": "71424881000116",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "19765635000108",
+          "esperado": "19765635000108",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › doccdr → Só dígitos",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 28,
+      "campo": "FLG_DOA_OE",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante 0",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 29,
+      "campo": "FLG_INCOR_OE",
+      "tipos": [
+        "T12"
+      ],
+      "editor": "Parcial",
+      "ia": "Parcial",
+      "perfil": "Parcial",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "existe movimento-obra-odi.xlsx › movimento-obra-odi › chave_primaria em origem-86.xlsx › origem-86 › chave_perfil_86 (1/0)",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 30,
+      "campo": "DESCRICAO",
+      "tipos": [
+        "T1",
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "CABO ALUM MULTIPLEX 0,6/1",
+          "esperado": "CABO ALUM MULTIPLEX 0,6/1",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": "Alocacao Cto Superv/Engen",
+          "esperado": "Alocacao Cto Superv/Engen",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": "TRANSPORTADORA CATAGUASES",
+          "esperado": "TRANSPORTADORA CATAGUASES",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "Plantão de Apoio à Manute",
+          "esperado": "Plantão de Apoio à Manute",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › dschis_lct → Truncar posições 25",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 31,
+      "campo": "Cod_UAR",
+      "tipos": [
+        "T1",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1: movimento-obra-odi.xlsx › movimento-obra-odi › uar; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 32,
+      "campo": "Codigo da Natureza dos Gasto",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 11,
+          "esperado": 11,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    }
+  ],
+  "filtro": {
+    "caso": "C9",
+    "obtido": "linha ausente",
+    "esperado": "linha ausente",
+    "status": "OK",
+    "nota": "Filtro natureza 9; 12 entradas → 11 saídas."
+  },
+  "bordas": [
+    {
+      "nome": "Coluna ausente (vallct_lct)",
+      "status": "OK",
+      "evidencia": "Campo nulo; falta a coluna vallct_lct no arquivo movimento-obra-odi.xlsx; VL_TOT: falta a coluna vallct_lct no arquivo movimento-obra-odi.xlsx. Aviso na aplicação do perfil, não no motor."
+    },
+    {
+      "nome": "Cabeçalhos duplicados",
+      "status": "OK",
+      "evidencia": "Movimento: 85 colunas; codreg_ano__2 e dschis_lct__2 preservados. Teste lê os dois valores."
+    },
+    {
+      "nome": "Nota com +",
+      "status": "OK",
+      "evidencia": "Execução suplementar do perfil com numdoc_obr = +9344 resulta em TXT_NF = \"9344\"."
+    },
+    {
+      "nome": "Série alfanumérica e complemento numérico",
+      "status": "OK",
+      "evidencia": "C8: série J0X; C11: dsccpm_his_lct numérico 90442 e existência composta = 1."
+    },
+    {
+      "nome": "Natureza fora da tabela",
+      "status": "OK",
+      "evidencia": "{\"linhas\":1,\"semMapeamento\":[{\"tabela\":\"Natureza x NG/CA\",\"chaves\":[\"999999\"],\"linhas\":1,\"valor\":320.2}]}"
+    },
+    {
+      "nome": "Arquivo ou coluna obrigatória ausente",
+      "status": "OK",
+      "evidencia": "falta a coluna vallct_lct no arquivo movimento-obra-odi.xlsx; falta o arquivo origem-86 (existência)"
+    },
+    {
+      "nome": "Ligação real origem-86 → movimento",
+      "status": "OK",
+      "evidencia": "[{\"fonte\":\"origem-86.xlsx › origem-86\",\"chaveBase\":\"chave_primaria\",\"chaveFonte\":\"chave_auto_vinculo\",\"cobertura\":1,\"casadas\":67,\"naoCasadas\":0,\"casadasBase\":67,\"naoCasadasBase\":2748,\"unica\":true,\"criada\":true,\"motivo\":\"Chave única e cobertura suficiente\"}]"
+    },
+    {
+      "nome": "40.000 linhas no motor",
+      "status": "PARCIAL",
+      "evidencia": "VOLUME ROA: 40.000 linhas / 14636 ms; teste de motor, não de fluidez da tela.. Geração na tela não foi concluída no ensaio de listas controladas; fluidez permanece não confirmada."
+    }
+  ],
+  "lacunas": [
+    {
+      "id": "VOLUME",
+      "titulo": "Fluidez da tela com 40 mil linhas não aferida nesta auditoria",
+      "campos": [
+        "IDE_RO_ANALITICO",
+        "CD_ODI",
+        "CD_SUBODI",
+        "CD_CLS_CUSTO",
+        "COD_ITEM",
+        "CD_NG",
+        "CD_CA",
+        "FLG_PLPT",
+        "QTD",
+        "UNIDADE",
+        "VL_TOT",
+        "DT_LCMTO",
+        "CD_PEDIDO",
+        "TXT_DOC",
+        "NR_TI",
+        "NR_TUC",
+        "NR_A1",
+        "NR_A2",
+        "NR_A3",
+        "NR_A4",
+        "NR_A5",
+        "NR_A6",
+        "TXT_NOM_FORN",
+        "TXT_NF",
+        "TXT_ITEMNF",
+        "NR_SERIENF",
+        "CNPJ_FORN",
+        "FLG_DOA_OE",
+        "FLG_INCOR_OE",
+        "DESCRICAO",
+        "Cod_UAR",
+        "Codigo da Natureza dos Gasto"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Teste de motor não é teste de bloqueio da interface. Gabarito contém 2.786 linhas.",
+      "sugestao": "Separar ensaio de interface e medição de bloqueios no pacote integral.",
+      "situacao": "Limitação da evidência, não falha do motor."
+    },
+    {
+      "id": "AUTO",
+      "titulo": "Vínculo sem perfil não sintetiza regras de transformação",
+      "campos": [
+        "IDE_RO_ANALITICO",
+        "CD_SUBODI",
+        "COD_ITEM",
+        "CD_NG",
+        "CD_CA",
+        "FLG_PLPT",
+        "QTD",
+        "UNIDADE",
+        "VL_TOT",
+        "DT_LCMTO",
+        "CD_PEDIDO",
+        "NR_A1",
+        "TXT_NF",
+        "TXT_ITEMNF",
+        "FLG_DOA_OE",
+        "FLG_INCOR_OE",
+        "Codigo da Natureza dos Gasto"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "P11 aplica 32 campos pelo perfil; o vínculo isolado liga origens por confiança, sem síntese das demais regras. Não confundir campo ligado com saída correta.",
+      "sugestao": "Avaliar propostas determinísticas adicionais apenas após aprovação; não alterar o perfil nesta auditoria.",
+      "situacao": "Aberta; caminho com perfil preserva o gabarito."
+    },
+    {
+      "id": "TIPOS",
+      "titulo": "Contrato do tipo de saída difere dos exemplos C1–C12",
+      "campos": [
+        "COD_ITEM",
+        "CD_NG",
+        "CD_CA",
+        "NR_TUC"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Inteiro/texto do layout oficial gera diferenças estritas de tipo. O comparador do pacote mantém 100% por sua normalização existente.",
+      "sugestao": "Confirmar os tipos desejados por campo antes de aprovar qualquer alteração opcional de tipoSaida.",
+      "situacao": "Aberta; sem mudança de esperados ou tolerância."
+    },
+    {
+      "id": "AVISOS",
+      "titulo": "Fallback, código ausente e premissa sem aviso específico",
+      "campos": [
+        "CD_CA",
+        "COD_ITEM",
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C6 e C12 exigem avisos que não aparecem em r.avisos; status premissa está no domínio, não na célula.",
+      "sugestao": "Propor avisos rastreáveis por campo/linha sem mudar valores, apenas após aprovação.",
+      "situacao": "Aberta; divergência de explicabilidade."
+    },
+    {
+      "id": "COBERTURA",
+      "titulo": "A4–A6 de C1 sem entrada/esperado fornecidos",
+      "campos": [
+        "NR_A4",
+        "NR_A5",
+        "NR_A6"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Esperados de C4 vazios testados; não ajustamos o C1 para forçar cobertura completa.",
+      "sugestao": "Solicitar à área os atributos e os esperados não vazios do C1.",
+      "situacao": "Parcial; depende de dados da área."
+    },
+    {
+      "id": "T10-IA-CURINGA",
+      "titulo": "Guia da IA não explica curinga nem prioridade exata",
+      "campos": [
+        "CD_NG",
+        "CD_CA",
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "GUIA_REGRAS_IA descreve dominio e chaves, mas não explica * e prioridade da linha exata. buscarLinha executa ambos; IA real não foi chamada.",
+      "sugestao": "Revisar a documentação do prompt somente após aprovação separada; preservar as tabelas e valores.",
+      "situacao": "Parcial na camada prompt/contrato, sem alterar prompt nesta etapa."
+    },
+    {
+      "id": "APLICACAO",
+      "titulo": "Condição por NG não aplicada em NR_TUC e UNIDADE",
+      "campos": [
+        "NR_TUC",
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Natureza 62 com atributos residuais: {\"NR_TUC\":190,\"UNIDADE\":\"M\"}; a matriz exige ambos vazios.",
+      "sugestao": "Avaliar aplicarSe por NG no perfil somente depois da aprovação individual.",
+      "situacao": "Aberta; contraprova suplementar, sem alterar C4."
+    },
+    {
+      "id": "CAMPO-10",
+      "titulo": "UNIDADE: divergências dos casos",
+      "campos": [
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C12 · aviso: null × \"Aviso específico no campo\"; C4 · borda com atributos residuais: \"M\" × null",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-16",
+      "titulo": "NR_TUC: divergências dos casos",
+      "campos": [
+        "NR_TUC"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C1: 190 × \"190\"; C2: 230 × \"230\"; C4 · borda com atributos residuais: 190 × null",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-5",
+      "titulo": "COD_ITEM: divergências dos casos",
+      "campos": [
+        "COD_ITEM"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C1: 90283 × \"90283\"; C3: 90549 × \"90549\"; C10: 90560 × \"90560\"; C11: 90442 × \"90442\"; C12 · aviso: null × \"Aviso específico no campo\"",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-6",
+      "titulo": "CD_NG: divergências dos casos",
+      "campos": [
+        "CD_NG"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C1: \"1\" × 1; C2: \"1\" × 1; C4: \"3\" × 3; C5: \"3\" × 3; C6: \"3\" × 3; C7: \"4\" × 4; C8: \"4\" × 4; C11: \"2\" × 2; C12: \"2\" × 2",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-7",
+      "titulo": "CD_CA: divergências dos casos",
+      "campos": [
+        "CD_CA"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C4: \"3\" × 3; C5: \"4\" × 4; C6: \"5\" × 5; C7: \"1\" × 1; C8: \"6\" × 6; C6 · aviso: null × \"Aviso específico no campo\"",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-9",
+      "titulo": "QTD: divergências dos casos",
+      "campos": [
+        "QTD"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C10: null × 46.75",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "IDE-GABARITO",
+      "titulo": "Identificador sequencial não coincide com os identificadores históricos do gabarito",
+      "campos": [
+        "IDE_RO_ANALITICO"
+      ],
+      "impacto": "afeta o gabarito do ROA",
+      "evidencia": "Comparação sem ignorar IDE: 96.81471875506566%; 2751 diferenças. O comparador existente ignora este campo; a regra solicitada é 1..n.",
+      "sugestao": "Decidir se a comparação deve exigir a sequência atual ou preservar os IDs históricos; nenhuma alteração automática.",
+      "situacao": "Aguardando decisão da área."
+    },
+    {
+      "id": "SEQUENCIA-HISTORICO",
+      "titulo": "Sequência automática: motor existente, opção antes ausente no seletor",
+      "campos": [
+        "IDE_RO_ANALITICO"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Antes: src/lib/regras-campo.ts já executava sequencia; o seletor do passo 3 oferecia só fontes. Depois (28589cb): SeletorOrigem onSequencia + ResumoConfiguracao.escolherSequencia expõem Gerado pelo sistema; C1–C12 testam 1..11 após excluir C9. Comparação existente ignora IDE_RO_ANALITICO.",
+      "sugestao": "Nenhuma correção nesta auditoria; conservar a escolha explícita e os testes de regressão.",
+      "situacao": "Resolvida anteriormente; registrada como achado histórico."
+    },
+    {
+      "id": "T12-COMPOSTA",
+      "titulo": "Existência composta exige coluna derivada prévia",
+      "campos": [
+        "FLG_INCOR_OE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "O passo existência aceita uma chave escalar; chave_perfil_86 materializa a composta. C11 retorna 1.",
+      "sugestao": "Avaliar necessidade de um assistente para configurar a derivada; não mudar o motor agora.",
+      "situacao": "Limite de representação; perfil atual executa corretamente."
+    },
+    {
+      "id": "T4-COMPOSICAO",
+      "titulo": "Concatenação não é um passo combinável da regra",
+      "campos": [
+        "CD_SUBODI"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "T4 funciona por cálculo ou coluna derivada; o perfil produz 1126-18. Não há passo concat na lista tipada.",
+      "sugestao": "Decidir se a composição na junção/editor já atende ou se é necessário um passo futuro.",
+      "situacao": "Limite de representação; resultado atual correto."
+    },
+    {
+      "id": "T14-DESCRICAO",
+      "titulo": "Filtro da base sem descritor dedicado",
+      "campos": [],
+      "impacto": "não afeta",
+      "evidencia": "FiltrosBase mostra controles; C9 é excluído, mas não há descrição textual dedicada equivalente a descreverRegra.",
+      "sugestao": "Avaliar uma descrição de apresentação do filtro em etapa separada.",
+      "situacao": "Parcial na camada descrição; zero campos, afeta o filtro."
+    }
+  ],
+  "p11": {
+    "reconhecido": true,
+    "configurados": 32,
+    "base": "movimento-obra-odi.xlsx",
+    "camposAutomaticos": [
+      "CD_ODI",
+      "CD_CLS_CUSTO",
+      "TXT_DOC",
+      "NR_TI",
+      "NR_TUC",
+      "NR_A2",
+      "NR_A3",
+      "NR_A4",
+      "NR_A5",
+      "NR_A6",
+      "TXT_NOM_FORN",
+      "NR_SERIENF",
+      "CNPJ_FORN",
+      "DESCRICAO",
+      "Cod_UAR"
+    ],
+    "faltas": []
+  },
+  "gabarito": {
+    "percentual": 100,
+    "linhas": 2786,
+    "soma": 3774821.95,
+    "negativos": 87,
+    "flags": 67,
+    "ignorados": [
+      "IDE_RO_ANALITICO"
+    ]
+  },
+  "ia": {
+    "rotulo": "Verificação de suporte no prompt/contrato",
+    "suportados": 32,
+    "total": 32,
+    "realExecutado": false,
+    "contexto": "Código inclui referências de processamentos, configurações humanas e templates aprovados; contexto limitado a 5.000 caracteres. Presença verificada por código e marcador simulado, não por consulta de registros reais."
+  },
+  "bruto": "{\n  \"linhas\": [\n    {\n      \"IDE_RO_ANALITICO\": 1,\n      \"CD_ODI\": 56,\n      \"CD_SUBODI\": \"1126-18\",\n      \"CD_CLS_CUSTO\": 190601032,\n      \"CD_NG\": \"1\",\n      \"COD_ITEM\": 90283,\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 50,\n      \"UNIDADE\": \"M\",\n      \"VL_TOT\": 320.2,\n      \"DT_LCMTO\": 46204,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C1\",\n      \"NR_TI\": 93,\n      \"NR_TUC\": 190,\n      \"NR_A1\": \"02\",\n      \"NR_A2\": \"02\",\n      \"NR_A3\": \"04\",\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"CABO ALUM MULTIPLEX 0,6/1\",\n      \"Cod_UAR\": 1,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 2,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"1\",\n      \"COD_ITEM\": \"619109\",\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 1,\n      \"UNIDADE\": \"UN\",\n      \"VL_TOT\": 3026.26,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C2\",\n      \"NR_TI\": null,\n      \"NR_TUC\": 230,\n      \"NR_A1\": \"10\",\n      \"NR_A2\": \"00\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": 1,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 3,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"1\",\n      \"COD_ITEM\": 90549,\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": -3,\n      \"UNIDADE\": \"UN\",\n      \"VL_TOT\": -3196.48,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C3\",\n      \"NR_TI\": null,\n      \"NR_TUC\": 160,\n      \"NR_A1\": \"04\",\n      \"NR_A2\": \"15\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": 1,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 4,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"3\",\n      \"COD_ITEM\": null,\n      \"CD_CA\": \"3\",\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 12527.5,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C4\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"Alocacao Cto Superv/Engen\",\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 62\n    },\n    {\n      \"IDE_RO_ANALITICO\": 5,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"3\",\n      \"COD_ITEM\": null,\n      \"CD_CA\": \"4\",\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 0.53,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C5\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 62\n    },\n    {\n      \"IDE_RO_ANALITICO\": 6,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"3\",\n      \"COD_ITEM\": null,\n      \"CD_CA\": \"5\",\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 851.25,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C6\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 62\n    },\n    {\n      \"IDE_RO_ANALITICO\": 7,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"4\",\n      \"COD_ITEM\": null,\n      \"CD_CA\": \"1\",\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 69.05,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C7\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": \"TRANSPORTADORA CATAGUASES LTDA\",\n      \"TXT_NF\": \"9344\",\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": \"1\",\n      \"CNPJ_FORN\": \"71424881000116\",\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"TRANSPORTADORA CATAGUASES\",\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 20\n    },\n    {\n      \"IDE_RO_ANALITICO\": 8,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"4\",\n      \"COD_ITEM\": null,\n      \"CD_CA\": \"6\",\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 5643.2,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C8\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": \"ELETRICA LEOPOLDINENSE LTDA.\",\n      \"TXT_NF\": \"342\",\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": \"J0X\",\n      \"CNPJ_FORN\": \"19765635000108\",\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"Plantão de Apoio à Manute\",\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 2185\n    },\n    {\n      \"IDE_RO_ANALITICO\": 9,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"1\",\n      \"COD_ITEM\": 90560,\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": null,\n      \"UNIDADE\": \"M\",\n      \"VL_TOT\": null,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C10\",\n      \"NR_TI\": null,\n      \"NR_TUC\": 190,\n      \"NR_A1\": \"02\",\n      \"NR_A2\": \"03\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 10,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"2\",\n      \"COD_ITEM\": 90442,\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 1,\n      \"UNIDADE\": \"UN\",\n      \"VL_TOT\": 93.79,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"02026-00007-00086-0000000123-00001-00011\",\n      \"NR_TI\": null,\n      \"NR_TUC\": 255,\n      \"NR_A1\": \"00\",\n      \"NR_A2\": \"00\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 1,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 11,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": \"2\",\n      \"COD_ITEM\": null,\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 2,\n      \"UNIDADE\": \"M\",\n      \"VL_TOT\": 1065.85,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C12\",\n      \"NR_TI\": null,\n      \"NR_TUC\": 190,\n      \"NR_A1\": \"00\",\n      \"NR_A2\": \"00\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 11\n    }\n  ],\n  \"avisos\": [\n    \"QTD: Indicador \\\"\\\" sem sinal definido.\"\n  ],\n  \"semMapeamento\": [],\n  \"rastros\": [\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 1,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": 56,\n        \"valor\": 56,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": \"1126-18\",\n        \"valor\": \"1126-18\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": 190601032,\n        \"valor\": 190601032,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": \"1\",\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90283,\n        \"valor\": 90283,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 50,\n        \"valor\": 50,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 190,\n        \"valor\": \"M\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 320.2,\n        \"valor\": 320.2,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": 2026,\n        \"valor\": 46204,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C1\",\n        \"valor\": \"C1\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": 93,\n        \"valor\": 93,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 190,\n        \"valor\": 190,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 2,\n        \"valor\": \"02\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 2,\n        \"valor\": \"02\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": 4,\n        \"valor\": \"04\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C1\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"CABO ALUM MULTIPLEX 0,6/1\",\n        \"valor\": \"CABO ALUM MULTIPLEX 0,6/1\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 2,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": \"1\",\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": \"619109\",\n        \"regra\": \"Valor de coluna → Extração por expressão\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 230,\n        \"valor\": \"UN\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 3026.26,\n        \"valor\": 3026.26,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C2\",\n        \"valor\": \"C2\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 230,\n        \"valor\": 230,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 10,\n        \"valor\": \"10\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C2\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 3,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": \"1\",\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90549,\n        \"valor\": 90549,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 3,\n        \"valor\": -3,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 160,\n        \"valor\": \"UN\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 3196.48,\n        \"valor\": -3196.48,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C3\",\n        \"valor\": \"C3\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 160,\n        \"valor\": 160,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 4,\n        \"valor\": \"04\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 15,\n        \"valor\": \"15\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C3\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 4,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 62,\n        \"valor\": \"3\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 62,\n        \"valor\": \"3\",\n        \"regra\": \"Extração por expressão → Limpeza → Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 12527.5,\n        \"valor\": 12527.5,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C4\",\n        \"valor\": \"C4\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C4\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"Alocacao Cto Superv/Engen\",\n        \"valor\": \"Alocacao Cto Superv/Engen\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 62,\n        \"valor\": 62,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 5,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 62,\n        \"valor\": \"3\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 62,\n        \"valor\": \"4\",\n        \"regra\": \"Extração por expressão → Limpeza → Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 0.53,\n        \"valor\": 0.53,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C5\",\n        \"valor\": \"C5\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C5\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 62,\n        \"valor\": 62,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 6,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 62,\n        \"valor\": \"3\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 62,\n        \"valor\": \"5\",\n        \"regra\": \"Extração por expressão → Limpeza → Constante\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 851.25,\n        \"valor\": 851.25,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C6\",\n        \"valor\": \"C6\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C6\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 62,\n        \"valor\": 62,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 7,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 20,\n        \"valor\": \"4\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 20,\n        \"valor\": \"1\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 69.05,\n        \"valor\": 69.05,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C7\",\n        \"valor\": \"C7\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": \"TRANSPORTADORA CATAGUASES LTDA\",\n        \"valor\": \"TRANSPORTADORA CATAGUASES LTDA\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": 9344,\n        \"valor\": \"9344\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": 1,\n        \"valor\": \"1\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": \"71.424.881/0001-16\",\n        \"valor\": \"71424881000116\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C7\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"TRANSPORTADORA CATAGUASES LTDA\",\n        \"valor\": \"TRANSPORTADORA CATAGUASES\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 20,\n        \"valor\": 20,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 8,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 2185,\n        \"valor\": \"4\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 2185,\n        \"valor\": \"6\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 5643.2,\n        \"valor\": 5643.2,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C8\",\n        \"valor\": \"C8\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": \"ELETRICA LEOPOLDINENSE LTDA.\",\n        \"valor\": \"ELETRICA LEOPOLDINENSE LTDA.\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": 342,\n        \"valor\": \"342\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": \"J0X\",\n        \"valor\": \"J0X\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": \"19.765.635/0001-08\",\n        \"valor\": \"19765635000108\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C8\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"Plantão de Apoio à Manutenção\",\n        \"valor\": \"Plantão de Apoio à Manute\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 2185,\n        \"valor\": 2185,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 9,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": \"1\",\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90560,\n        \"valor\": 90560,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 46.75,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 190,\n        \"valor\": \"M\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C10\",\n        \"valor\": \"C10\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 190,\n        \"valor\": 190,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 2,\n        \"valor\": \"02\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 3,\n        \"valor\": \"03\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C10\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 10,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": \"2\",\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90442,\n        \"valor\": 90442,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 255,\n        \"valor\": \"UN\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 93.79,\n        \"valor\": 93.79,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": 2026,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"02026-00007-00086-0000000123-00001-00011\",\n        \"valor\": \"02026-00007-00086-0000000123-00001-00011\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 255,\n        \"valor\": 255,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"02026-00007-00086-0000000123-00001-00011\",\n        \"valor\": 1,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 11,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": \"2\",\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Extração por expressão\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 2,\n        \"valor\": 2,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 190,\n        \"valor\": \"M\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 1065.85,\n        \"valor\": 1065.85,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C12\",\n        \"valor\": \"C12\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 190,\n        \"valor\": 190,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C12\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    }\n  ],\n  \"excluidasPorFiltro\": [\n    1\n  ],\n  \"validacaoIA\": []\n}",
+  "suite": "$ vitest run \"--maxWorkers=1\"\n(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - `__dirname` (vitest.config.ts:14:32). Use `import.meta.dirname` instead\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\n\n RUN  v4.1.11 /dev-server\n\nstdout | src/test/roa-gabarito.test.ts > ROA ponta a ponta com o gabarito oficial > gera 2.786 linhas idênticas ao gabarito e exporta no layout oficial\nComparação ROA {\"percentual\":100,\"diferencas\":0,\"colunas\":[],\"amostra\":[]}\n\n ✓ src/test/roa-gabarito.test.ts (1 test) 4223ms\n     ✓ gera 2.786 linhas idênticas ao gabarito e exporta no layout oficial  4221ms\n ✓ src/lib/preencher-layout-desempenho.test.ts (2 tests) 19921ms\n     ✓ 5.000 linhas em poucos segundos, lidas de volta iguais às gravadas  3221ms\n     ✓ 41.728 linhas em menos de 60 s, em fatias com progresso, sem perda de linhas  16698ms\nstdout | src/test/conformidade-roa.test.ts > Conformidade ROA P12.1 — auditoria sem correções > gera evidências dos 32 campos, T1–T14 e C1–C12 sem esconder divergências\nAUDITORIA ROA {\"campos\":[{\"campo\":\"IDE_RO_ANALITICO\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"CD_ODI\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"CD_SUBODI\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"CD_CLS_CUSTO\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"COD_ITEM\",\"status\":\"FALHA\",\"falhas\":[{\"caso\":\"C1\",\"obtido\":90283,\"esperado\":\"90283\",\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C3\",\"obtido\":90549,\"esperado\":\"90549\",\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C10\",\"obtido\":90560,\"esperado\":\"90560\",\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C11\",\"obtido\":90442,\"esperado\":\"90442\",\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C12 · aviso\",\"obtido\":null,\"esperado\":\"Aviso específico no campo\",\"status\":\"FALHA\",\"nota\":\"Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha.\"}]},{\"campo\":\"CD_NG\",\"status\":\"FALHA\",\"falhas\":[{\"caso\":\"C1\",\"obtido\":\"1\",\"esperado\":1,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C2\",\"obtido\":\"1\",\"esperado\":1,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C4\",\"obtido\":\"3\",\"esperado\":3,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C5\",\"obtido\":\"3\",\"esperado\":3,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C6\",\"obtido\":\"3\",\"esperado\":3,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C7\",\"obtido\":\"4\",\"esperado\":4,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C8\",\"obtido\":\"4\",\"esperado\":4,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C11\",\"obtido\":\"2\",\"esperado\":2,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C12\",\"obtido\":\"2\",\"esperado\":2,\"status\":\"FALHA\",\"nota\":\"\"}]},{\"campo\":\"CD_CA\",\"status\":\"FALHA\",\"falhas\":[{\"caso\":\"C4\",\"obtido\":\"3\",\"esperado\":3,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C5\",\"obtido\":\"4\",\"esperado\":4,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C6\",\"obtido\":\"5\",\"esperado\":5,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C7\",\"obtido\":\"1\",\"esperado\":1,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C8\",\"obtido\":\"6\",\"esperado\":6,\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C6 · aviso\",\"obtido\":null,\"esperado\":\"Aviso específico no campo\",\"status\":\"FALHA\",\"nota\":\"Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha.\"}]},{\"campo\":\"FLG_PLPT\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"QTD\",\"status\":\"FALHA\",\"falhas\":[{\"caso\":\"C10\",\"obtido\":null,\"esperado\":46.75,\"status\":\"FALHA\",\"nota\":\"\"}]},{\"campo\":\"UNIDADE\",\"status\":\"FALHA\",\"falhas\":[{\"caso\":\"C12 · aviso\",\"obtido\":null,\"esperado\":\"Aviso específico no campo\",\"status\":\"FALHA\",\"nota\":\"Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha.\"},{\"caso\":\"C4 · borda com atributos residuais\",\"obtido\":\"M\",\"esperado\":null,\"status\":\"FALHA\",\"nota\":\"Contraprova suplementar de T13; entrada original C4 e seus esperados não foram alterados.\"}]},{\"campo\":\"VL_TOT\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"DT_LCMTO\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"CD_PEDIDO\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"TXT_DOC\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"NR_TI\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"NR_TUC\",\"status\":\"FALHA\",\"falhas\":[{\"caso\":\"C1\",\"obtido\":190,\"esperado\":\"190\",\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C2\",\"obtido\":230,\"esperado\":\"230\",\"status\":\"FALHA\",\"nota\":\"\"},{\"caso\":\"C4 · borda com atributos residuais\",\"obtido\":190,\"esperado\":null,\"status\":\"FALHA\",\"nota\":\"Contraprova suplementar de T13; entrada original C4 e seus esperados não foram alterados.\"}]},{\"campo\":\"NR_A1\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"NR_A2\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"NR_A3\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"NR_A4\",\"status\":\"PARCIAL\",\"falhas\":[]},{\"campo\":\"NR_A5\",\"status\":\"PARCIAL\",\"falhas\":[]},{\"campo\":\"NR_A6\",\"status\":\"PARCIAL\",\"falhas\":[]},{\"campo\":\"TXT_NOM_FORN\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"TXT_NF\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"TXT_ITEMNF\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"NR_SERIENF\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"CNPJ_FORN\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"FLG_DOA_OE\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"FLG_INCOR_OE\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"DESCRICAO\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"Cod_UAR\",\"status\":\"OK\",\"falhas\":[]},{\"campo\":\"Codigo da Natureza dos Gasto\",\"status\":\"OK\",\"falhas\":[]}],\"filtro\":{\"caso\":\"C9\",\"obtido\":\"linha ausente\",\"esperado\":\"linha ausente\",\"status\":\"OK\",\"nota\":\"Filtro natureza 9; 12 entradas → 11 saídas.\"},\"gabarito\":{\"percentual\":100,\"linhas\":2786,\"soma\":3774821.95,\"negativos\":87,\"flags\":67,\"ignorados\":[\"IDE_RO_ANALITICO\"]},\"ia\":{\"rotulo\":\"Verificação de suporte no prompt/contrato\",\"suportados\":32,\"total\":32,\"realExecutado\":false,\"contexto\":\"Código inclui referências de processamentos, configurações humanas e templates aprovados; contexto limitado a 5.000 caracteres. Presença verificada por código e marcador simulado, não por consulta de registros reais.\"}}\n\nstdout | src/test/conformidade-roa.test.ts > Conformidade ROA P12.1 — auditoria sem correções > processa 40.000 linhas com o perfil e preserva a sequência sem limite artificial\nVOLUME ROA: 40.000 linhas / 14636 ms; teste de motor, não de fluidez da tela.\n\n ✓ src/test/conformidade-roa.test.ts (18 tests) 18480ms\n     ✓ gera evidências dos 32 campos, T1–T14 e C1–C12 sem esconder divergências  3669ms\n     ✓ processa 40.000 linhas com o perfil e preserva a sequência sem limite artificial  14695ms\n ✓ src/test/formatacao-processamentos.test.tsx (8 tests) 13089ms\n     ✓ recupera resultado e layout antigo sem salvar ou exigir extrações  1289ms\n     ✓ permite reaproveitar configurações após reenvio e preserva o registro antigo  2089ms\n     ✓ recusar confirmação mantém a revisão anterior  585ms\n     ✓ exige extrações antes de carregar  316ms\n     ✓ aplica junção e mapeamento sem carregar resultado ou salvar  1788ms\n     ✓ preserva o trabalho da outra aba, inclusive a prévia  1944ms\n     ✓ recusar substituição conserva as configurações e a prévia  2366ms\n     ✓ aceitar substituição limpa somente a prévia da aba alvo  2699ms\nstderr | src/test/formatacao-depara.test.tsx > DE × PARA inicial com IA > propõe por ação explícita para cada aba sem documentos por padrão e com resumo, deixando pendências\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\nstderr | src/test/formatacao-depara.test.tsx > DE × PARA inicial com IA > preserva campo revisado ao adicionar extração e alimenta campo pendente\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\nstderr | src/test/formatacao-depara.test.tsx > DE × PARA inicial com IA > preserva campo revisado ao adicionar extração e alimenta campo pendente\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\nstderr | src/test/formatacao-depara.test.tsx > DE × PARA inicial com IA > falha de IA mantém fontes e não repete inferência automaticamente\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\nstderr | src/test/formatacao-depara.test.tsx > DE × PARA inicial com IA > aplica cálculo proposto, permite revisão e calcula na prévia\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\nAn update to Formatacao inside a test was not wrapped in act(...).\n\nWhen testing, code that causes React state updates should be wrapped into act(...):\n\nact(() => {\n  /* fire events that update state */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n\n ✓ src/test/formatacao-depara.test.tsx (7 tests) 9304ms\n     ✓ aplica perfil completo e abre a Prévia sem configuração avançada nem IA  1321ms\n     ✓ propõe por ação explícita para cada aba sem documentos por padrão e com resumo, deixando pendências  1531ms\n     ✓ vincula após leitura e pelo botão sem chamada de IA, deixando revisão humana  758ms\n     ✓ preserva campo revisado ao adicionar extração e alimenta campo pendente  2359ms\n     ✓ falha de IA mantém fontes e não repete inferência automaticamente  1218ms\n     ✓ aplica cálculo proposto, permite revisão e calcula na prévia  2031ms\n ✓ src/test/roa-cenario-real.test.ts (5 tests) 8613ms\n     ✓ lê 85 e 58 cabeçalhos e preserva ambos os valores das colunas duplicadas  421ms\n     ✓ escolhe movimento mesmo com origem-65 enviada primeiro, sem depender da ordem  2010ms\n     ✓ reconhece ROA · padrão com quatro arquivos e origem-51 vazia; aplica 32 propostas sem revisar  2397ms\n     ✓ informa precisamente arquivo ausente e coluna ausente, sem inventar o vínculo  2101ms\n     ✓ liga exatamente os campos de confiança alta esperados e as 67 chaves reais da origem-86 sem IA  1668ms\n ✓ src/test/formatacao-documentos.test.tsx (6 tests) 6150ms\n     ✓ começa sem documentos e permite aplicar os padrões explicitamente  2008ms\n     ✓ começa sem documentos quando nenhum padrão está marcado  434ms\n     ✓ não seleciona todos automaticamente, mas permite seleção explícita  781ms\n     ✓ não seleciona documentos que chegam depois da abertura  316ms\n     ✓ conserva a desmarcação individual ao atualizar a lista  1332ms\n     ✓ respeita Nenhum mesmo quando aparece um novo documento  1265ms\n ✓ src/test/formatacao-arquivos.test.tsx (3 tests) 1916ms\n     ✓ bloqueia nova seleção enquanto lê e inclui só arquivos com registros  981ms\n     ✓ conserva as fontes anteriores se o próximo lote falhar  615ms\n     ✓ cancela a leitura ao sair da tela  313ms\n ✓ src/test/analise-documentos.test.tsx (6 tests) 1640ms\n     ✓ seleciona apenas os padrões desse processo e permite reaplicá-los após escolha manual  607ms\n ✓ src/test/templates-de-para.test.tsx (2 tests) 1351ms\n     ✓ mantém o arquivo e o seletor de linha quando o primeiro cabeçalho é inválido  379ms\n     ✓ salvar arquivo adicional não apaga o campo já revisado nem muda os templates usados  968ms\n ✓ src/lib/processamento-compacto.test.ts (6 tests) 972ms\n     ✓ divide em partes de 50 mil linhas e a ida e volta é íntegra  714ms\n ✓ src/test/conformidade-roa-ui.test.tsx (13 tests) 741ms\n     ✓ mostra 32 campos, T1–T14, divergências e IA explicitamente simulada  571ms\n ✓ src/test/configuracao-editor.test.tsx (2 tests) 714ms\n     ✓ seleciona campo histórico e o mantém configurado como fonte ausente  524ms\n ✓ src/test/configuracao-passo3.test.tsx (10 tests) 299ms\n ✓ src/lib/preencher-layout.test.ts (9 tests) 533ms\n ✓ src/test/documentos-padrao.test.tsx (2 tests) 524ms\n     ✓ salva duas marcações independentes do mesmo documento com a versão lida  312ms\n ✓ src/lib/analise-correcao.test.ts (4 tests) 364ms\n     ✓ grava uma revisão nova e confirma caminho, cobertura e decisão juntos  353ms\n ✓ src/test/feedback-estados.test.tsx (13 tests) 188ms\n ✓ src/test/passos-formatacao.test.tsx (7 tests) 153ms\n ✓ src/lib/auto-vinculo.test.ts (15 tests) 188ms\n ✓ src/test/relatorio-auto-vinculo.test.tsx (3 tests) 125ms\n ✓ src/lib/tipos-saida.test.ts (10 tests) 134ms\n ✓ src/test/cartao-perfil.test.tsx (1 test) 174ms\n ✓ src/lib/entregas.functions.test.ts (10 tests) 83ms\n ✓ src/lib/formatacao.test.ts (30 tests) 51ms\n ✓ src/lib/templates-de-para.test.ts (9 tests) 70ms\n ✓ src/lib/templates-de-para.server.test.ts (4 tests) 73ms\n ✓ src/lib/store.test.ts (15 tests) 74ms\n ✓ src/lib/comparar-gabarito.test.ts (6 tests) 47ms\n ✓ src/lib/auto-vinculo-roa.test.ts (2 tests) 22ms\n ✓ src/lib/formatacao-salvar.test.ts (4 tests) 30ms\n ✓ src/lib/regras-campo.test.ts (17 tests) 26ms\n ✓ src/lib/mapeamento-contexto.test.ts (6 tests) 65ms\n ✓ src/test/navegacao.test.tsx (7 tests) 26ms\n ✓ src/lib/configuracao-de-para.server.test.ts (5 tests) 18ms\n ✓ src/lib/entregas-cobertura.test.ts (12 tests) 21ms\n ✓ src/lib/perfis.test.ts (4 tests) 29ms\n ✓ src/lib/sugestao-mapeamento.test.ts (12 tests) 37ms\n ✓ src/lib/criticas-roa.test.ts (14 tests) 18ms\n ✓ src/lib/validacao-proposta-ia.test.ts (9 tests) 13ms\n ✓ src/lib/abas-ativas.server.test.ts (5 tests) 11ms\n ✓ src/lib/calculos-formatacao.test.ts (13 tests) 19ms\n ✓ src/test/resultados-vista.test.tsx (5 tests) 17ms\n ✓ src/lib/configuracao-administrativa.server.test.ts (6 tests) 17ms\n ✓ src/test/editor-de-para-vista.test.ts (6 tests) 15ms\n ✓ src/lib/propostas-ia.test.ts (7 tests) 10ms\n ✓ src/lib/documentos-padrao.server.test.ts (3 tests) 13ms\n ✓ src/lib/roa.test.ts (10 tests) 18ms\n ✓ src/lib/entregas.test.ts (3 tests) 18ms\n ✓ src/lib/assistente.test.ts (8 tests) 11ms\n ✓ src/lib/conversa.server.test.ts (7 tests) 16ms\n ✓ src/lib/configuracao-de-para.test.ts (7 tests) 11ms\n ✓ src/lib/ligacoes-compostas.test.ts (6 tests) 9ms\n ✓ src/lib/documentos-padrao.test.ts (4 tests) 10ms\n ✓ src/lib/conversa.test.ts (6 tests) 7ms\n ✓ src/test/app-routing.test.tsx (1 test) 8ms\n ✓ src/lib/analise-aneel.test.ts (8 tests) 7ms\n ✓ src/lib/configuracao-administrativa.test.ts (7 tests) 7ms\n ✓ src/lib/ai-mapeamento.test.ts (2 tests) 8ms\n ✓ src/lib/local-access.test.ts (12 tests) 6ms\n ✓ src/lib/documentos.test.ts (4 tests) 3ms\n ✓ src/lib/planilha.test.ts (4 tests) 4ms\n\n Test Files  62 passed (62)\n      Tests  453 passed (453)\n   Start at  22:33:49\n   Duration  170.06s (transform 5.52s, setup 7.69s, import 27.80s, tests 90.74s, environment 29.50s)\n\n"
+}

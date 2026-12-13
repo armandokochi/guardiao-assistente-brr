@@ -15,6 +15,7 @@ import { Route as AssistenteRouteImport } from './routes/assistente'
 import { Route as CompararGabaritoRouteImport } from './routes/comparar-gabarito'
 import { Route as ConfiguracaoAdministrativaRouteImport } from './routes/configuracao-administrativa'
 import { Route as ConfiguracaoDeParaRouteImport } from './routes/configuracao-de-para'
+import { Route as ConformidadeRoaRouteImport } from './routes/conformidade-roa'
 import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as DocumentosRouteImport } from './routes/documentos'
 import { Route as DocumentosPadraoRouteImport } from './routes/documentos-padrao'
@@ -54,6 +55,11 @@ const ConfiguracaoAdministrativaRoute =
 const ConfiguracaoDeParaRoute = ConfiguracaoDeParaRouteImport.update({
   id: '/configuracao-de-para',
   path: '/configuracao-de-para',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConformidadeRoaRoute = ConformidadeRoaRouteImport.update({
+  id: '/conformidade-roa',
+  path: '/conformidade-roa',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DistribuidorasRoute = DistribuidorasRouteImport.update({
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/comparar-gabarito': typeof CompararGabaritoRoute
   '/configuracao-administrativa': typeof ConfiguracaoAdministrativaRoute
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
+  '/conformidade-roa': typeof ConformidadeRoaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/documentos-padrao': typeof DocumentosPadraoRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/comparar-gabarito': typeof CompararGabaritoRoute
   '/configuracao-administrativa': typeof ConfiguracaoAdministrativaRoute
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
+  '/conformidade-roa': typeof ConformidadeRoaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/documentos-padrao': typeof DocumentosPadraoRoute
@@ -144,6 +152,7 @@ export interface FileRoutesById {
   '/comparar-gabarito': typeof CompararGabaritoRoute
   '/configuracao-administrativa': typeof ConfiguracaoAdministrativaRoute
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
+  '/conformidade-roa': typeof ConformidadeRoaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
   '/documentos-padrao': typeof DocumentosPadraoRoute
@@ -163,6 +172,7 @@ export interface FileRouteTypes {
     | '/comparar-gabarito'
     | '/configuracao-administrativa'
     | '/configuracao-de-para'
+    | '/conformidade-roa'
     | '/distribuidoras'
     | '/documentos'
     | '/documentos-padrao'
@@ -180,6 +190,7 @@ export interface FileRouteTypes {
     | '/comparar-gabarito'
     | '/configuracao-administrativa'
     | '/configuracao-de-para'
+    | '/conformidade-roa'
     | '/distribuidoras'
     | '/documentos'
     | '/documentos-padrao'
@@ -197,6 +208,7 @@ export interface FileRouteTypes {
     | '/comparar-gabarito'
     | '/configuracao-administrativa'
     | '/configuracao-de-para'
+    | '/conformidade-roa'
     | '/distribuidoras'
     | '/documentos'
     | '/documentos-padrao'
@@ -215,6 +227,7 @@ export interface RootRouteChildren {
   CompararGabaritoRoute: typeof CompararGabaritoRoute
   ConfiguracaoAdministrativaRoute: typeof ConfiguracaoAdministrativaRoute
   ConfiguracaoDeParaRoute: typeof ConfiguracaoDeParaRoute
+  ConformidadeRoaRoute: typeof ConformidadeRoaRoute
   DistribuidorasRoute: typeof DistribuidorasRoute
   DocumentosRoute: typeof DocumentosRoute
   DocumentosPadraoRoute: typeof DocumentosPadraoRoute
@@ -268,6 +281,13 @@ declare module '@tanstack/react-router' {
       path: '/configuracao-de-para'
       fullPath: '/configuracao-de-para'
       preLoaderRoute: typeof ConfiguracaoDeParaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conformidade-roa': {
+      id: '/conformidade-roa'
+      path: '/conformidade-roa'
+      fullPath: '/conformidade-roa'
+      preLoaderRoute: typeof ConformidadeRoaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/distribuidoras': {
@@ -343,6 +363,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompararGabaritoRoute: CompararGabaritoRoute,
   ConfiguracaoAdministrativaRoute: ConfiguracaoAdministrativaRoute,
   ConfiguracaoDeParaRoute: ConfiguracaoDeParaRoute,
+  ConformidadeRoaRoute: ConformidadeRoaRoute,
   DistribuidorasRoute: DistribuidorasRoute,
   DocumentosRoute: DocumentosRoute,
   DocumentosPadraoRoute: DocumentosPadraoRoute,

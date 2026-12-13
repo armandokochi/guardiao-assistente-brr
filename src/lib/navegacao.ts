@@ -18,6 +18,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
   { id: "configuracao", label: "Configuração do DE × PARA", icon: SlidersHorizontal, itens: [
     { to: "/configuracao-de-para", label: "Configuração DE × PARA", icon: ArrowLeftRight },
     { to: "/configuracao-de-para", label: "Tabelas de domínio", icon: Table2, search: { secao: "dominios" } },
+    { to: "/conformidade-roa", label: "Conformidade do ROA", icon: ListChecks },
     { to: "/layout-aneel", label: "Layout Aneel", icon: FileSpreadsheet },
   ] },
   { id: "governanca", label: "Governança", icon: Scale, itens: [

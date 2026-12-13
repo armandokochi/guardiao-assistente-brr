@@ -179,3 +179,10 @@
 ## Campos gerados pelo sistema — aprovado
 - [x] Oferecer sequência automática no seletor do passo 3 e sugerir explicitamente para IDE_RO_ANALITICO.
 - [x] Escolha explícita e sequência após filtros testadas; navegador com respostas controladas confirmou opção e Prévia 1,2 sem IA. Suíte: 422 testes passaram, nenhum pulado/falhou; gabarito e exportação/relitura em 100%, compilação OK antes da pausa.
+
+## Auditoria de conformidade ROA — aprovada
+- [x] Fixtures C1–C12, bordas e T1–T14 nas seis camadas: 23 OK, 3 parciais, 6 com divergências, filtro OK; regras/esperados preservados.
+- [x] Tela somente leitura no menu, matrizes, lacunas por impacto e exportação Markdown/Excel; navegador desktop/estreito e downloads/teclado conferidos.
+- [x] Suíte completa sem concorrência: 453 testes em 62 arquivos, nenhum pulado/falhou. Gabarito existente 100% (ignora IDE); com IDE 96,8147%, 2.751 diferenças. Data, versão e hashes registrados. Motor: 40.000 linhas; ensaio de fluidez da tela inconclusivo, explicitado no relatório.
+
+- [x] Antes/depois de sequência registrado; lacunas classificadas por impacto; modo real desligado e P12.2 não executado.

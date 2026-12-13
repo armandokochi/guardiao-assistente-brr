@@ -9,7 +9,7 @@ describe("Menu em grupos", () => {
   it("mostra os grupos pedidos com a Configuração DE × PARA", () => {
     expect(GRUPOS_MENU.map((g) => g.label)).toEqual(["Início", "Operação do mês", "Configuração do DE × PARA", "Governança", "Conhecimento"]);
     const config = GRUPOS_MENU.find((g) => g.id === "configuracao")!;
-    expect(config.itens.map((i) => i.label)).toEqual(["Configuração DE × PARA", "Tabelas de domínio", "Layout Aneel"]);
+    expect(config.itens.map((i) => i.label)).toEqual(["Configuração DE × PARA", "Tabelas de domínio", "Conformidade do ROA", "Layout Aneel"]);
   });
 
   it("todas as rotas do menu existem", () => {
