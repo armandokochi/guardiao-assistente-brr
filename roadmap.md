@@ -1,3 +1,11 @@
+# Correções de conformidade ROA — uma por vez
+- [x] Primeira correção aprovada: tipos opcionais COD_ITEM/NR_TUC em texto, CD_NG/CD_CA em inteiro; guia da IA com C1/C11 e testes de conservação.
+- [x] Conformidade e gabarito após ajuste: 31 testes específicos passaram, 2.786 linhas, 3.774.821,95, 87 negativos, 67 flags e 100% após exportação/relitura; nenhum caso anteriormente OK regrediu.
+- [ ] Executar suíte completa, conservar o P12.1 original e entregar novo relatório desta correção.
+- [ ] Demais tipos aguardam aprovação individual. IA real exige identidade válida e confirmação de custo na tela; não executada nesta correção.
+- [x] Complementos de Luis em C1/C10 e C13/C14: valores de sinal nulos corretos nas bordas, aviso sem linha permanece FALHA. a6=0 confirmado como "00"; motor de sinal e condição por NG inalterados.
+- [x] IDE sequencial após filtro/reordenação; IDs históricos excluídos da igualdade por decisão de Luis. Partes começam em 1 e 400001: PARCIAL para premissa de reinício, aguardando Contabilidade, sem implementação.
+
 # Vínculo automático sem IA — aprovado
 - [x] Motor determinístico, sinônimos ROA, base por pontuação, ligações únicas com cobertura e cabeçalhos duplicados.
 - [x] Integrar após leitura e botão manual, relatório com evidências, preservar configurações e revisão.

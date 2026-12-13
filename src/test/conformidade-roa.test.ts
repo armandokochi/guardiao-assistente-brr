@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import casosFixture from './fixtures/conformidade-roa-casos.json';
 import cabecalhos from './fixtures/roa-cenario-real.json';
 import inventario from './fixtures/conformidade-roa-tipos.json';
+import retratoOriginal from './fixtures/conformidade-roa-relatorio.json';
 import { aplicarPerfil, reconhecer, codigoNorm } from '@/lib/perfis';
 import { NOME_PERFIL_ROA, PERFIL_ROA_PADRAO } from '@/lib/perfil-roa-padrao';
 import { autoVincular } from '@/lib/auto-vinculo';
@@ -18,7 +19,8 @@ import { GUIA_REGRAS_IA } from '@/lib/propostas-ia';
 import { validarProposta, SAIDA_MAPEAMENTO } from '@/lib/validacao-proposta-ia';
 import { promptDoLote } from '@/lib/sugestao-mapeamento.server';
 import { compararComGabarito, lerTabelaComChave } from '@/lib/comparar-gabarito';
-import { MATRIZ_CAMPOS, conferirValor, statusCampo, ordenarLacunas, relatorioMarkdown, relatorioExcel, type CampoAuditado, type ComparacaoAuditada, type RelatorioConformidade, type TipoAuditado, type Suporte } from '@/lib/conformidade-roa';
+import { partesExportacao } from '@/lib/processamento-compacto';
+import { MATRIZ_CAMPOS, compararAuditorias, conferirValor, statusCampo, ordenarLacunas, relatorioMarkdown, relatorioExcel, type CampoAuditado, type ComparacaoAuditada, type RelatorioConformidade, type TipoAuditado, type Suporte } from '@/lib/conformidade-roa';
 
 const fixture=(p:string)=>readFileSync(join(__dirname,'fixtures',p));
 const arquivo=(p:string)=>({name:p.split('/').pop()!,arrayBuffer:async()=>Uint8Array.from(fixture(p)).buffer}) as File;
@@ -65,7 +67,6 @@ async function auditar() {
       // Domain premissa status belongs to the matched lookup row; the engine exposes no per-cell premissa.
       comparacoes.push({caso:`${c.id} · aviso`,obtido:aviso||null,esperado:'Aviso específico no campo',status:aviso?'OK':'FALHA',nota:'Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha.'});
     }
-    if(/^NR_A[456]$/.test(f.campo)) comparacoes.push({caso:'C1 · cobertura',obtido:porCaso.get('C1')?.[coluna.codigo]??null,esperado:null,status:'PARCIAL',nota:'C1 não fornece A4–A6 nem esperado não vazio. C4 verifica vazio; não inventamos atributos para fechar cobertura.'});
     const ts=f.tipos.map(id=>tipos.find(t=>t.id===id)!);
     const falhas=comparacoes.filter(c=>c.status==='FALHA');
     return {numero:i+1,campo:f.campo,tipos:f.tipos,editor:minSuporte(ts.map(t=>t.camadas.editor)),ia:minSuporte(ts.map(t=>t.camadas.ia)),perfil:m.regra||m.origem?'Sim':'Não',vinculo:'Não',status:statusCampo(comparacoes),comparacoes,descricao:m.regra?descreverRegra(m.regra):m.justificativa??'',causa:falhas.length?'Divergência observada; revisar regra declarativa, tipo oficial ou aviso. Nenhuma correção aplicada.':comparacoes.some(c=>c.status==='PARCIAL')?'Esperado não especificado para todo o cenário solicitado.':'Nenhuma divergência nos casos especificados.',ajustar:falhas.length?'src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida':'—'};
@@ -79,10 +80,50 @@ async function auditar() {
     c.comparacoes.push({caso:'C4 · borda com atributos residuais',obtido:residualSaida[nome]??null,esperado:null,status:conferirValor(nome,residualSaida[nome],null)?'OK':'FALHA',nota:'Contraprova suplementar de T13; entrada original C4 e seus esperados não foram alterados.'});
     c.status=statusCampo(c.comparacoes);
   }
-  campos.find(c=>c.campo==='QTD')!.causa='C10 não fornece inddeb_crd_lct. O perfil exige D/C e retorna vazio; cenário subespecificado, não prova defeito no sinal.';
-  campos.find(c=>c.campo==='COD_ITEM')!.causa='O layout sugere tipo inteiro; o perfil não força texto. Esperados entre aspas divergem em tipo, não no código. Aviso de material sem código ausente.';
-  for(const nome of ['CD_NG','CD_CA'])campos.find(c=>c.campo===nome)!.causa='O layout sugere texto; os esperados do pedido são números. Valor semântico coincide, mas a auditoria estrita registra a diferença de tipo. CD_CA também não avisa fallback de C6.';
-  campos.find(c=>c.campo==='NR_TUC')!.causa='O layout sugere inteiro e o perfil não força texto nem limita por NG; a contraprova com natureza 62 preenche indevidamente.';
+  for (const caso of casosFixture.bordasSinal) {
+    const fontesBorda=fs.map(f=>f.arquivo==='movimento-obra-odi.xlsx'?{...f,linhas:[caso.entrada]}:f);
+    const borda=consolidar(fontesBorda,config.juncao,config.mapa,destino,{dominios});
+    expect(borda.linhas).toHaveLength(1);
+    for(const [nome,esperado] of Object.entries(caso.esperado)) {
+      const c=campos.find(c=>c.campo===nome)!;
+      const obtido=borda.linhas[0]?.[nome]??null;
+      c.comparacoes.push({caso:caso.id,obtido,esperado,status:conferirValor(nome,obtido,esperado)?'OK':'FALHA',nota:'Caso suplementar aprovado por Luis, sem alteração da regra de sinal.'});
+      if(nome==='QTD'||nome==='VL_TOT') {
+        const aviso=borda.avisos.find(a=>a.includes(caso.avisoEsperado))??null;
+        c.comparacoes.push({caso:`${caso.id} · aviso D/C`,obtido:aviso??borda.avisos.join('; '),esperado:caso.avisoEsperado,status:aviso?'OK':'FALHA',nota:'O aviso deve identificar o indicador ausente/inválido e a linha. Não aceitar um aviso genérico como equivalente.'});
+      }
+      c.status=statusCampo(c.comparacoes);
+    }
+  }
+  for(const nome of ['NR_A1','NR_A2','NR_A3','NR_A4','NR_A5','NR_A6']) {
+    const campo=campos.find(c=>c.campo===nome)!;
+    for(const id of ['C4','C5','C6','C7','C8']) {
+      const obtido=porCaso.get(id)?.[nome]??null;
+      campo.comparacoes.push({caso:`${id} · não-material`,obtido,esperado:null,status:conferirValor(nome,obtido,null)?'OK':'FALHA',nota:'Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca "00".'});
+    }
+    campo.status=statusCampo(campo.comparacoes);
+  }
+  const a6=campos.find(c=>c.campo==='NR_A6')!;
+  a6.comparacoes.push({caso:'C1 · zero textual',obtido:porCaso.get('C1')?.['NR_A6']??null,esperado:'00',status:conferirValor('NR_A6',porCaso.get('C1')?.['NR_A6'],'00')?'OK':'FALHA',nota:'a6=0 deve ser texto "00", diferente de nulo e do número 0.'});
+  a6.status=statusCampo(a6.comparacoes);
+  const ide=campos.find(c=>c.campo==='IDE_RO_ANALITICO')!;
+  const ids=r.linhas.map(l=>l['IDE_RO_ANALITICO']);
+  const sequenciaOk=ids.every((id,i)=>id===i+1)&&new Set(ids).size===ids.length;
+  ide.comparacoes.push({caso:'Sequência após filtro',obtido:ids,esperado:Array.from({length:r.linhas.length},(_,i)=>i+1),status:sequenciaOk?'OK':'FALHA',nota:'Começo em 1, incremento 1, sem repetição/lacuna; não exige igualdade com IDs históricos do gabarito.'});
+  const fontesOrdenadas=fs.map(f=>f.id===config.juncao.base?{...f,linhas:[...f.linhas].reverse()}:f);
+  const reordenado=consolidar(fontesOrdenadas,config.juncao,config.mapa,destino,{dominios});
+  ide.comparacoes.push({caso:'Sequência após reordenar entradas',obtido:reordenado.linhas.map(l=>l['IDE_RO_ANALITICO']),esperado:Array.from({length:reordenado.linhas.length},(_,i)=>i+1),status:reordenado.linhas.every((l,i)=>l['IDE_RO_ANALITICO']===i+1)?'OK':'FALHA',nota:'Reexecutar o motor com outra ordem recalcula a sequência, sem coluna DE e sem IA.'});
+  const partes=partesExportacao(Array.from({length:400001},(_,i)=>({IDE_RO_ANALITICO:i+1})),'razao-analitico');
+  const inicioPartes=partes.map(p=>p.linhas[0]?.IDE_RO_ANALITICO);
+  const reinicio=inicioPartes.every(id=>id===1);
+  ide.comparacoes.push({caso:'Reinício por parte · premissa',obtido:inicioPartes,esperado:[1,1],status:reinicio?'OK':'PARCIAL',nota:'Premissa a confirmar com a Contabilidade. Divisão real de 400.001 linhas pelo helper existente; nenhuma renumeração implementada.'});
+  ide.status=statusCampo(ide.comparacoes);
+  ide.causa='Sequência atual 1..n prevalece, sem igualdade exigida com o gabarito; reinício por parte é premissa pendente, não corrigida.';
+  for(const nome of ['QTD','VL_TOT'])campos.find(c=>c.campo===nome)!.causa='C10 completo tem indicador D; C13/C14 mantêm a linha e valores nulos, mas o aviso deve ser conferido literalmente com a linha, sem corrigir o motor nesta etapa.';
+  campos.find(c=>c.campo==='COD_ITEM')!.causa='Tipo de saída texto corrigido por aprovação; aviso de material sem código permanece pendente.';
+  campos.find(c=>c.campo==='CD_NG')!.causa='Tipo de saída inteiro declarado no perfil; regras e tabelas preservadas.';
+  campos.find(c=>c.campo==='CD_CA')!.causa='Tipo de saída inteiro corrigido por aprovação; aviso de fallback de C6 permanece pendente.';
+  campos.find(c=>c.campo==='NR_TUC')!.causa='Tipo de saída texto corrigido por aprovação; condição por NG não alterada e contraprova de natureza 62 permanece divergente.';
   campos.find(c=>c.campo==='UNIDADE')!.causa='Tabela retorna a unidade/premissa, mas o perfil não limita por NG e o motor não expõe aviso de premissa por célula.';
   for(const nome of ['COD_ITEM','NR_TUC','UNIDADE','FLG_INCOR_OE'])campos.find(c=>c.campo===nome)!.perfil='Parcial';
   const pacote=(await Promise.all(['origem-65','movimento-obra-odi','materiais','origem-86','origem-51'].map(n=>lerFontes(arquivo(`pacote/DE/${n}.xlsx`))))).flat();
@@ -94,7 +135,6 @@ async function auditar() {
   const esperado=lerTabelaComChave(XLSX.read(fixture('pacote/PARA/PARA_ROA_GABARITO.xlsx'),{cellDates:true}),'TXT_DOC');
   const oficiais=result.linhas.map(l=>Object.fromEntries(destino.colunas.map(c=>[c.codigoOficial??c.codigo,l[c.codigo]])));
   const cmp=compararComGabarito(oficiais,esperado,{chave:'TXT_DOC',ignorar:['IDE_RO_ANALITICO']});
-  const cmpExato=compararComGabarito(oficiais,esperado,{chave:'TXT_DOC',ignorar:[]});
   const gabarito={percentual:cmp.percentual,linhas:result.linhas.length,soma:Math.round(result.linhas.reduce((s,l)=>s+Number(l['VL_TOT']??0),0)*100)/100,negativos:result.linhas.filter(l=>Number(l['VL_TOT'])<0).length,flags:result.linhas.filter(l=>String(l['FLG_INCOR_OE'])==='1').length,ignorados:['IDE_RO_ANALITICO']};
   const ausentes=fs.map(f=>f.arquivo==='movimento-obra-odi.xlsx'?{...f,colunas:f.colunas.filter(c=>c!=='vallct_lct')}:f);
   const ca=aplicarPerfil(NOME_PERFIL_ROA,PERFIL_ROA_PADRAO,reconhecer(PERFIL_ROA_PADRAO,ausentes),ausentes,destino,dominios);
@@ -115,7 +155,7 @@ async function auditar() {
   const falhos=campos.filter(c=>c.status==='FALHA');
   const lacunas:RelatorioConformidade['lacunas']=falhos.map(c=>({id:`CAMPO-${c.numero}`,titulo:`${c.campo}: divergências dos casos`,campos:[c.campo],impacto:cmp.colunas.some(x=>codigoNorm(x.coluna)===codigoNorm(c.campo)&&x.percentual<100)?'afeta o gabarito do ROA':'não afeta',evidencia:c.comparacoes.filter(x=>x.status==='FALHA').map(x=>`${x.caso}: ${JSON.stringify(x.obtido)} × ${JSON.stringify(x.esperado)}`).join('; '),sugestao:`Revisar separadamente ${c.ajustar}; confirmar a semântica e manter os esperados originais.`,situacao:'Aberta; aguardando aprovação individual (P12.2 não executado).'}));
   lacunas.push({id:'AUTO',titulo:'Vínculo sem perfil não sintetiza regras de transformação',campos:campos.filter(c=>c.vinculo==='Não').map(c=>c.campo),impacto:'não afeta',evidencia:'P11 aplica 32 campos pelo perfil; o vínculo isolado liga origens por confiança, sem síntese das demais regras. Não confundir campo ligado com saída correta.',sugestao:'Avaliar propostas determinísticas adicionais apenas após aprovação; não alterar o perfil nesta auditoria.',situacao:'Aberta; caminho com perfil preserva o gabarito.'},
-    {id:'TIPOS',titulo:'Contrato do tipo de saída difere dos exemplos C1–C12',campos:['COD_ITEM','CD_NG','CD_CA','NR_TUC'],impacto:'não afeta',evidencia:'Inteiro/texto do layout oficial gera diferenças estritas de tipo. O comparador do pacote mantém 100% por sua normalização existente.',sugestao:'Confirmar os tipos desejados por campo antes de aprovar qualquer alteração opcional de tipoSaida.',situacao:'Aberta; sem mudança de esperados ou tolerância.'},
+    {id:'TIPOS',titulo:'Tipos de saída explícitos nos quatro campos',campos:['COD_ITEM','CD_NG','CD_CA','NR_TUC'],impacto:'não afeta',evidencia:'COD_ITEM e NR_TUC como texto; CD_NG e CD_CA como inteiros. Casos C1/C11, validação e reaproveitamento testados; gabarito preservado.',sugestao:'Manter o contrato opcional; não alterar os outros passos nem configurações antigas.',situacao:'Resolvida nesta primeira correção aprovada; demais lacunas dos campos continuam abertas.'},
     {id:'AVISOS',titulo:'Fallback, código ausente e premissa sem aviso específico',campos:['CD_CA','COD_ITEM','UNIDADE'],impacto:'não afeta',evidencia:'C6 e C12 exigem avisos que não aparecem em r.avisos; status premissa está no domínio, não na célula.',sugestao:'Propor avisos rastreáveis por campo/linha sem mudar valores, apenas após aprovação.',situacao:'Aberta; divergência de explicabilidade.'},
     {id:'APLICACAO',titulo:'Condição por NG não aplicada em NR_TUC e UNIDADE',campos:['NR_TUC','UNIDADE'],impacto:'não afeta',evidencia:`Natureza 62 com atributos residuais: ${JSON.stringify({NR_TUC:residualSaida['NR_TUC'],UNIDADE:residualSaida['UNIDADE']})}; a matriz exige ambos vazios.`,sugestao:'Avaliar aplicarSe por NG no perfil somente depois da aprovação individual.',situacao:'Aberta; contraprova suplementar, sem alterar C4.'},
     {id:'T4-COMPOSICAO',titulo:'Concatenação não é um passo combinável da regra',campos:['CD_SUBODI'],impacto:'não afeta',evidencia:'T4 funciona por cálculo ou coluna derivada; o perfil produz 1126-18. Não há passo concat na lista tipada.',sugestao:'Decidir se a composição na junção/editor já atende ou se é necessário um passo futuro.',situacao:'Limite de representação; resultado atual correto.'},
@@ -123,37 +163,52 @@ async function auditar() {
     {id:'T10-IA-CURINGA',titulo:'Guia da IA não explica curinga nem prioridade exata',campos:['CD_NG','CD_CA','UNIDADE'],impacto:'não afeta',evidencia:'GUIA_REGRAS_IA descreve dominio e chaves, mas não explica * e prioridade da linha exata. buscarLinha executa ambos; IA real não foi chamada.',sugestao:'Revisar a documentação do prompt somente após aprovação separada; preservar as tabelas e valores.',situacao:'Parcial na camada prompt/contrato, sem alterar prompt nesta etapa.'},
     {id:'T14-DESCRICAO',titulo:'Filtro da base sem descritor dedicado',campos:[],impacto:'não afeta',evidencia:'FiltrosBase mostra controles; C9 é excluído, mas não há descrição textual dedicada equivalente a descreverRegra.',sugestao:'Avaliar uma descrição de apresentação do filtro em etapa separada.',situacao:'Parcial na camada descrição; zero campos, afeta o filtro.'},
     {id:'VOLUME',titulo:'Fluidez da tela com 40 mil linhas não aferida nesta auditoria',campos:MATRIZ_CAMPOS.map(c=>c.campo),impacto:'não afeta',evidencia:'Teste de motor não é teste de bloqueio da interface. Gabarito contém 2.786 linhas.',sugestao:'Separar ensaio de interface e medição de bloqueios no pacote integral.',situacao:'Limitação da evidência, não falha do motor.'},
-    {id:'COBERTURA',titulo:'A4–A6 de C1 sem entrada/esperado fornecidos',campos:['NR_A4','NR_A5','NR_A6'],impacto:'não afeta',evidencia:'Esperados de C4 vazios testados; não ajustamos o C1 para forçar cobertura completa.',sugestao:'Solicitar à área os atributos e os esperados não vazios do C1.',situacao:'Parcial; depende de dados da área.'},
+    {id:'COBERTURA',titulo:'C1 complementado pela área: A4–A6 e zero textual',campos:['NR_A4','NR_A5','NR_A6'],impacto:'não afeta',evidencia:'Luis forneceu a4=67, a5=2 e a6=0; esperados "67", "02" e "00". Comparação estrita e NG não-material verificados sem corrigir regras.',sugestao:'Conservar o complemento aprovado, o retrato anterior e o teste próprio de a6=0.',situacao:'Dados complementados por Luis; não é correção do motor.'},
     {id:'SEQUENCIA-HISTORICO',titulo:'Sequência automática: motor existente, opção antes ausente no seletor',campos:['IDE_RO_ANALITICO'],impacto:'não afeta',evidencia:'Antes: src/lib/regras-campo.ts já executava sequencia; o seletor do passo 3 oferecia só fontes. Depois (28589cb): SeletorOrigem onSequencia + ResumoConfiguracao.escolherSequencia expõem Gerado pelo sistema; C1–C12 testam 1..11 após excluir C9. Comparação existente ignora IDE_RO_ANALITICO.',sugestao:'Nenhuma correção nesta auditoria; conservar a escolha explícita e os testes de regressão.',situacao:'Resolvida anteriormente; registrada como achado histórico.'});
-  if(cmpExato.diferencas.some(d=>d.coluna==='IDE_RO_ANALITICO'))lacunas.push({id:'IDE-GABARITO',titulo:'Identificador sequencial não coincide com os identificadores históricos do gabarito',campos:['IDE_RO_ANALITICO'],impacto:'afeta o gabarito do ROA',evidencia:`Comparação sem ignorar IDE: ${cmpExato.percentual}%; ${cmpExato.diferencas.filter(d=>d.coluna==='IDE_RO_ANALITICO').length} diferenças. O comparador existente ignora este campo; a regra solicitada é 1..n.`,sugestao:'Decidir se a comparação deve exigir a sequência atual ou preservar os IDs históricos; nenhuma alteração automática.',situacao:'Aguardando decisão da área.'});
+  lacunas.push({id:'IDE-PARTES',titulo:'Reinício da sequência por parte — premissa',campos:['IDE_RO_ANALITICO'],impacto:'não afeta',evidencia:`Primeiros identificadores de duas partes: ${JSON.stringify(inicioPartes)}; premissa esperada [1,1]. IDs históricos não são critério de igualdade do campo, por decisão de Luis.`,sugestao:'Confirmar a premissa com a Contabilidade antes de aprovar renumeração por parte.',situacao:reinicio?'Premissa atendida pelo comportamento atual.':'PARCIAL: numeração continua entre partes; nenhuma correção aplicada.'});
   const v=validarProposta({juncao:config.juncao,mapa:config.mapa,observacoes:''},destino,fs,undefined,dominios.map(d=>({id:d.id,chaves:d.colunasChave,resultados:d.colunasResultado})));
   const historico=readFileSync('src/lib/formatacao.functions.ts','utf8');
   const prompt=promptDoLote(destino,fs.map(f=>({id:f.id,colunas:f.colunas,amostra:f.linhas.slice(0,5)})),'EXEMPLO_APROVADO_SIMULADO');
   expect(prompt).toContain('EXEMPLO_APROVADO_SIMULADO');expect(historico).toContain('historico.slice(0,5000)');
   expect(rec.reconhecido).toBe(true);expect(cfgPacote.configurados).toBe(32);
   expect(gabarito).toMatchObject({percentual:100,linhas:2786,soma:3774821.95,negativos:87,flags:67});
-  const paths=['src/lib/formatacao.ts','src/lib/calculos-formatacao.ts','src/lib/preencher-layout.ts','src/lib/perfil-roa-padrao.ts','src/lib/regras-campo.ts','src/lib/propostas-ia.ts','src/lib/validacao-proposta-ia.ts','src/lib/sugestao-mapeamento.server.ts','src/components/EditorRegra.tsx','src/components/EditorDePara.tsx','src/components/SeletorOrigem.tsx','src/components/ResumoConfiguracao.tsx','src/lib/formatacao.functions.ts','src/lib/mapeamento-contexto.server.ts','src/lib/dominios.ts','src/lib/conformidade-roa.ts','src/test/conformidade-roa.test.ts','src/test/fixtures/conformidade-roa-tipos.json','src/test/fixtures/natureza.csv','src/test/fixtures/unidade-medida.xlsb','src/test/fixtures/conformidade-roa-casos.json','src/test/fixtures/pacote/PARA/PARA_ROA_GABARITO.xlsx'];
+  const paths=['src/lib/formatacao.ts','src/lib/calculos-formatacao.ts','src/lib/preencher-layout.ts','src/lib/perfil-roa-padrao.ts','src/lib/regras-campo.ts','src/lib/propostas-ia.ts','src/lib/propostas-ia.test.ts','src/lib/tipos-saida.ts','src/lib/processamento-compacto.ts','src/lib/validacao-proposta-ia.ts','src/lib/sugestao-mapeamento.server.ts','src/components/EditorRegra.tsx','src/components/EditorDePara.tsx','src/components/SeletorOrigem.tsx','src/components/ResumoConfiguracao.tsx','src/lib/formatacao.functions.ts','src/lib/mapeamento-contexto.server.ts','src/lib/dominios.ts','src/lib/conformidade-roa.ts','src/test/conformidade-roa.test.ts','src/test/fixtures/conformidade-roa-relatorio.json','src/test/fixtures/conformidade-roa-tipos.json','src/test/fixtures/natureza.csv','src/test/fixtures/unidade-medida.xlsb','src/test/fixtures/conformidade-roa-casos.json','src/test/fixtures/pacote/PARA/PARA_ROA_GABARITO.xlsx'];
   const fontes=Object.fromEntries(paths.map(p=>[p,createHash('sha256').update(readFileSync(p)).digest('hex')]));
-  const report:RelatorioConformidade={data:new Date().toISOString(),versao:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),comando:'bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=2',fontes,metodologia:[casosFixture.descricao,'Perfil ROA · padrão v1 atual aplicado por reconhecer → aplicarPerfil → consolidar, como na tela. Sem adaptação de regras ou esperados.','Domínios lidos das cópias oficiais de natureza.csv e unidade-medida.xlsb; não consulta nem modifica a versão atual no Lovable Cloud.','Textos exatos (incluindo zeros à esquerda); vazio é nulo/branco, nunca zero. Valores monetários: tolerância 0,01; datas obrigatoriamente seriais Excel.','Inventário estático com evidências de código + contratos simulados. Sim indica capacidade, não sucesso de uma proposta real nem validação normativa.','Comparador oficial existente usa tolerância 0,01 e ignora IDE_RO_ANALITICO. A comparação estrita dos C1–C12 é independente.'],tipos,campos,filtro:{caso:'C9',obtido:porCaso.has('C9')?'linha presente':'linha ausente',esperado:'linha ausente',status:!porCaso.has('C9')&&r.excluidasPorFiltro[0]===1?'OK':'FALHA',nota:'Filtro natureza 9; 12 entradas → 11 saídas.'},bordas,lacunas:ordenarLacunas(lacunas),p11:{reconhecido:recPacote.reconhecido,configurados:cfgPacote.configurados,base:pacote.find(f=>f.id===vinculo.juncao.base)?.arquivo??'',camposAutomaticos:vinculo.relatorio.campos.filter(c=>c.situacao==='Ligado'&&c.confianca==='alta').map(c=>c.codigo),faltas:cfgPacote.faltas},gabarito,ia:{rotulo:'Verificação de suporte no prompt/contrato',suportados:v.validos.length,total:32,realExecutado:false,contexto:'Código inclui referências de processamentos, configurações humanas e templates aprovados; contexto limitado a 5.000 caracteres. Presença verificada por código e marcador simulado, não por consulta de registros reais.'},bruto:JSON.stringify({linhas:r.linhas,avisos:r.avisos,semMapeamento:r.semMapeamento,rastros:r.rastros,excluidasPorFiltro:r.excluidasPorFiltro,validacaoIA:v.erros},null,2),suite:'Suíte completa ainda não registrada.'};
+  const report:RelatorioConformidade={data:new Date().toISOString(),versao:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),comando:'bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=1',fontes,metodologia:[casosFixture.descricao,'Primeira correção aprovada: somente tipoSaida de COD_ITEM/NR_TUC (texto) e CD_NG/CD_CA (inteiro), sem alterar passos, motor, schemas ou registros no Lovable Cloud.','C1 e C10 foram complementados por Luis; C13/C14 são novos casos de borda, não regressões do motor. O retrato original P12.1 permanece preservado.','Domínios lidos das cópias oficiais de natureza.csv e unidade-medida.xlsb; não consulta nem modifica a versão atual no Lovable Cloud.','Textos exatos (incluindo zeros à esquerda); vazio é nulo/branco, nunca zero. Valores monetários: tolerância 0,01; datas obrigatoriamente seriais Excel.','Inventário estático com evidências de código + contratos simulados. Sim indica capacidade, não sucesso de uma proposta real nem validação normativa.','Comparador oficial existente usa tolerância 0,01 e ignora IDE_RO_ANALITICO. A comparação estrita dos casos é independente.'],tipos,campos,filtro:{caso:'C9',obtido:porCaso.has('C9')?'linha presente':'linha ausente',esperado:'linha ausente',status:!porCaso.has('C9')&&r.excluidasPorFiltro[0]===1?'OK':'FALHA',nota:'Filtro natureza 9; 12 entradas → 11 saídas; C13/C14 executados separadamente.'},bordas,lacunas:ordenarLacunas(lacunas),p11:{reconhecido:recPacote.reconhecido,configurados:cfgPacote.configurados,base:pacote.find(f=>f.id===vinculo.juncao.base)?.arquivo??'',camposAutomaticos:vinculo.relatorio.campos.filter(c=>c.situacao==='Ligado'&&c.confianca==='alta').map(c=>c.codigo),faltas:cfgPacote.faltas},gabarito,ia:{rotulo:'Verificação de suporte no prompt/contrato',suportados:v.validos.length,total:32,realExecutado:false,contexto:'Código inclui referências de processamentos, configurações humanas e templates aprovados; contexto limitado a 5.000 caracteres. Guia inclui tipos opcionais e exemplos aprovados C1/C11; não houve treinamento de modelo, consulta de registros reais ou chamada de IA.'},bruto:JSON.stringify({linhas:r.linhas,avisos:r.avisos,semMapeamento:r.semMapeamento,rastros:r.rastros,excluidasPorFiltro:r.excluidasPorFiltro,validacaoIA:v.erros},null,2),suite:'Suíte completa ainda não registrada.'};
+  report.versao+=' + alterações locais aprovadas (identificadas pelos SHA-256)';
+  report.evolucao=compararAuditorias(retratoOriginal as RelatorioConformidade,report,['COD_ITEM','NR_TUC','CD_NG','CD_CA']);
   return report;
 }
 
-describe('Conformidade ROA P12.1 — auditoria sem correções',()=>{
+describe('Conformidade ROA — primeira correção aprovada e demais lacunas preservadas',()=>{
   it('gera evidências dos 32 campos, T1–T14 e C1–C12 sem esconder divergências',async()=>{
     const r=await auditar();
     expect(r.campos).toHaveLength(32);expect(r.tipos.map(t=>t.id)).toEqual(Array.from({length:14},(_,i)=>`T${i+1}`));
     expect(r.filtro).toMatchObject({status:'OK',obtido:'linha ausente'});
-    expect(r.campos.find(c=>c.campo==='IDE_RO_ANALITICO')?.comparacoes.map(c=>c.obtido)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
-    for(const c of r.campos)for(const x of c.comparacoes.filter(x=>!x.caso.includes(' · ')))expect(x.status).toBe(conferirValor(c.campo,x.obtido,x.esperado)?'OK':'FALHA');
-    expect(r.campos.find(c=>c.campo==='COD_ITEM')?.comparacoes.find(c=>c.caso==='C11')).toMatchObject({obtido:90442,esperado:'90442',status:'FALHA'});
+    expect(r.campos.find(c=>c.campo==='IDE_RO_ANALITICO')?.comparacoes.filter(c=>/^C\d+$/.test(c.caso)).map(c=>c.obtido)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
+    for(const c of r.campos)for(const x of c.comparacoes.filter(x=>/^C\d+$/.test(x.caso)))expect(x.status).toBe(conferirValor(c.campo,x.obtido,x.esperado)?'OK':'FALHA');
+    expect(r.campos.find(c=>c.campo==='COD_ITEM')?.comparacoes.find(c=>c.caso==='C11')).toMatchObject({obtido:'90442',esperado:'90442',status:'OK'});
+    for(const nome of ['COD_ITEM','NR_TUC','CD_NG','CD_CA'])expect(r.campos.find(c=>c.campo===nome)?.comparacoes.filter(x=>/^C\d+$/.test(x.caso)).every(x=>x.status==='OK')).toBe(true);
+    // Não permitir regressão de nenhum caso já OK no retrato original.
+    for(const campo of retratoOriginal.campos)for(const anterior of campo.comparacoes.filter(x=>x.status==='OK'))expect(r.campos.find(c=>c.campo===campo.campo)?.comparacoes.find(x=>x.caso===anterior.caso)?.status,`${campo.campo} ${anterior.caso}`).toBe('OK');
+    for(const [nome,esperado] of [['NR_A4','67'],['NR_A5','02'],['NR_A6','00']] as const)expect(r.campos.find(c=>c.campo===nome)?.comparacoes.find(x=>x.caso==='C1')).toMatchObject({obtido:esperado,esperado,status:'OK'});
+    expect(r.evolucao?.resumoAntes).toEqual({ok:23,parcial:3,falha:6});
+    expect(r.evolucao?.comparacoes.find(x=>x.campo==='COD_ITEM'&&x.caso==='C11')).toMatchObject({antes:90442,depois:'90442',motivo:'Ajuste aprovado do tipo de saída.'});
+    expect(r.campos.find(c=>c.campo==='IDE_RO_ANALITICO')?.comparacoes.find(x=>x.caso==='Reinício por parte · premissa')).toMatchObject({obtido:[1,400001],esperado:[1,1],status:'PARCIAL'});
+    expect(r.lacunas.some(l=>l.id==='IDE-GABARITO')).toBe(false);
+    for(const caso of ['C13','C14'])for(const nome of ['QTD','VL_TOT']) {
+      const xs=r.campos.find(c=>c.campo===nome)?.comparacoes;
+      expect(xs?.find(x=>x.caso===caso)).toMatchObject({obtido:null,esperado:null,status:'OK'});
+      expect(xs?.find(x=>x.caso===`${caso} · aviso D/C`)?.status).toBe('FALHA');
+    }
     expect(r.campos.find(c=>c.campo==='NR_SERIENF')?.comparacoes.find(c=>c.caso==='C8')).toMatchObject({obtido:'J0X',status:'OK'});
     expect(r.campos.find(c=>c.campo==='CD_CA')?.comparacoes.find(c=>c.caso==='C6 · aviso')?.status).toBe('FALHA');
     expect(r.ia.realExecutado).toBe(false);expect(r.ia.suportados).toBe(32);
     expect(r.lacunas.some(l=>l.id==='SEQUENCIA-HISTORICO')).toBe(true);
     expect(r.lacunas.every(l=>['afeta o gabarito do ROA','não afeta'].includes(l.impacto))).toBe(true);
     expect(r.lacunas.map(l=>l.campos.length)).toEqual(r.lacunas.map(l=>l.campos.length).sort((a,b)=>b-a));
-    const md=relatorioMarkdown(r);expect(md).toContain('Verificação de suporte no prompt/contrato');expect(md).toContain('FALHA');
-    const wb=XLSX.read(relatorioExcel(r),{type:'array'});expect(wb.SheetNames).toContain('Lacunas');expect(XLSX.utils.sheet_to_json(wb.Sheets['Campos']!)).toHaveLength(32);
+    const md=relatorioMarkdown(r);expect(md).toContain('Verificação de suporte no prompt/contrato');expect(md).toContain('FALHA');expect(md).toContain('Antes e depois');
+    const wb=XLSX.read(relatorioExcel(r),{type:'array'});expect(wb.SheetNames).toContain('Lacunas');expect(wb.SheetNames).toContain('Antes e depois');expect(XLSX.utils.sheet_to_json(wb.Sheets['Campos']!)).toHaveLength(32);
     if(process.env['ROA_AUDIT_OUTPUT']){
       mkdirSync(process.env['ROA_AUDIT_OUTPUT'],{recursive:true});writeFileSync(join(process.env['ROA_AUDIT_OUTPUT'],'relatorio.json'),JSON.stringify(r,null,2));
       const {fs,destino,config}=await preparar();writeFileSync(join(process.env['ROA_AUDIT_OUTPUT'],'runtime-input.json'),JSON.stringify({fontes:fs,destino,config,dominios}));
@@ -164,6 +219,15 @@ describe('Conformidade ROA P12.1 — auditoria sem correções',()=>{
     expect(conferirValor('COD_ITEM',0,null)).toBe(false);expect(conferirValor('DT_LCMTO','2026-07-01','2026-07-01')).toBe(false);
     expect(conferirValor('NR_A1','2','02')).toBe(false);expect(conferirValor('TXT_DOC',' c1 ','C1')).toBe(false);
     expect(conferirValor('VL_TOT',320.205,320.20)).toBe(true);expect(conferirValor('VL_TOT',320.22,320.20)).toBe(false);
+    expect(conferirValor('NR_A6',0,'00')).toBe(false);expect(conferirValor('NR_A6',null,'00')).toBe(false);expect(conferirValor('NR_A6','00','00')).toBe(true);
+  });
+  it('C1 completo preserva seis atributos textuais e zero de a6 sem criar valores para não-material',async()=>{
+    const {fs,destino,config,r}=await preparar();
+    expect(r.linhas.find(l=>l['TXT_DOC']==='C1')).toMatchObject({NR_TUC:'190',NR_A1:'02',NR_A2:'02',NR_A3:'04',NR_A4:'67',NR_A5:'02',NR_A6:'00'});
+    const residual=fs.map(f=>f.id===config.juncao.base?{...f,linhas:[{...casos[0]!.entrada,codntz_lct_lct:62,dsccpm_his_lct:'NAT.184'}]}:f);
+    const linha=consolidar(residual,config.juncao,config.mapa,destino,{dominios}).linhas[0]!;
+    expect(linha['CD_NG']).toBe(3);
+    for(const nome of ['NR_A1','NR_A2','NR_A3','NR_A4','NR_A5','NR_A6'])expect(linha[nome],nome).toBeNull();
   });
   it('preserva cabeçalhos duplicados e o perfil nos casos de borda',async()=>{
     const {fs,destino,config,r}=await preparar();const mov=fs.find(f=>f.arquivo==='movimento-obra-odi.xlsx')!;

@@ -77,3 +77,4 @@
 # ROA conformity audit
 - `conformidade-roa.ts` only compares and exports audit metadata; `src/test/conformidade-roa.test.ts` runs the unchanged profile and engine against original C1–C12 expectations and official domain/package fixtures. Failures are findings, never adapted expected values — separates conformance from regression success.
 - `/conformidade-roa` displays a test-produced, timestamped snapshot with source hashes, not live Cloud configuration; simulated AI measures prompt/contract support only, and real AI stays disabled — prevents paid calls and misleading model-accuracy claims.
+- Approved conformity corrections change one contract at a time; keep the original P12.1 snapshot immutable, compare every previously OK case, and rerun conformity plus official workbook export/re-read before the next correction — prevents masking regressions with changed expectations.

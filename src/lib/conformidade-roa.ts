@@ -9,7 +9,19 @@ export type TipoAuditado = { id: string; nome: string; camadas: Record<Camada, S
 export type ComparacaoAuditada = { caso: string; esperado: unknown; obtido: unknown; status: StatusConformidade; nota: string };
 export type CampoAuditado = { numero: number; campo: string; tipos: string[]; editor: Suporte; ia: Suporte; perfil: Suporte; vinculo: Suporte; status: StatusConformidade; comparacoes: ComparacaoAuditada[]; descricao: string; causa: string; ajustar: string };
 export type Lacuna = { id: string; titulo: string; campos: string[]; impacto: 'afeta o gabarito do ROA' | 'não afeta'; evidencia: string; sugestao: string; situacao: string };
-export type RelatorioConformidade = { data: string; versao: string; comando: string; fontes: Record<string,string>; metodologia: string[]; tipos: TipoAuditado[]; campos: CampoAuditado[]; filtro: ComparacaoAuditada; bordas: {nome:string;status:StatusConformidade;evidencia:string}[]; lacunas: Lacuna[]; p11: {reconhecido:boolean;configurados:number;base:string;camposAutomaticos:string[];faltas:string[]}; gabarito: {percentual:number;linhas:number;soma:number;negativos:number;flags:number;ignorados:string[]}; ia: {rotulo:string;suportados:number;total:number;realExecutado:boolean;contexto:string}; bruto: string; suite: string };
+export type EvolucaoConformidade = { dataAntes: string; versaoAntes: string; escopo: string[]; resumoAntes: {ok:number;parcial:number;falha:number}; resumoDepois: {ok:number;parcial:number;falha:number}; comparacoes: {campo:string;caso:string;antes:unknown;depois:unknown;esperado:unknown;statusAntes:string;statusDepois:StatusConformidade;motivo:string}[] };
+export type RelatorioConformidade = { data: string; versao: string; comando: string; fontes: Record<string,string>; metodologia: string[]; tipos: TipoAuditado[]; campos: CampoAuditado[]; filtro: ComparacaoAuditada; bordas: {nome:string;status:StatusConformidade;evidencia:string}[]; lacunas: Lacuna[]; p11: {reconhecido:boolean;configurados:number;base:string;camposAutomaticos:string[];faltas:string[]}; gabarito: {percentual:number;linhas:number;soma:number;negativos:number;flags:number;ignorados:string[]}; ia: {rotulo:string;suportados:number;total:number;realExecutado:boolean;contexto:string}; bruto: string; suite: string; evolucao?: EvolucaoConformidade };
+
+/** Compara evidências sem mudar esperados; distingue correção de complemento fornecido pela área. */
+export function compararAuditorias(antes: RelatorioConformidade, depois: RelatorioConformidade, escopo: string[]): EvolucaoConformidade {
+  const comparacoes = depois.campos.flatMap(c => c.comparacoes.flatMap(x => {
+    const anterior = antes.campos.find(a => a.campo === c.campo)?.comparacoes.find(a => a.caso === x.caso);
+    if (anterior && JSON.stringify([anterior.obtido, anterior.esperado, anterior.status]) === JSON.stringify([x.obtido, x.esperado, x.status])) return [];
+    const complemento = !anterior || JSON.stringify(anterior.esperado) !== JSON.stringify(x.esperado);
+    return [{ campo:c.campo, caso:x.caso, antes:anterior?.obtido ?? null, depois:x.obtido, esperado:x.esperado, statusAntes:anterior?.status ?? 'Não auditado', statusDepois:x.status, motivo:complemento ? 'Complemento/caso aprovado por Luis; não é correção do motor.' : escopo.includes(c.campo) ? 'Ajuste aprovado do tipo de saída.' : 'Entrada complementada pela área; regra preservada.' }];
+  }));
+  return {dataAntes:antes.data,versaoAntes:antes.versao,escopo,resumoAntes:resumoConformidade(antes),resumoDepois:resumoConformidade(depois),comparacoes};
+}
 
 /** Matriz solicitada; metadados de auditoria, nunca uma configuração de processamento. */
 export const MATRIZ_CAMPOS: {campo:string;tipos:string[]}[] = [
@@ -38,6 +50,7 @@ const esc = (s: string) => s.replace(/\|/g,'\\|').replace(/\n/g,'<br>');
 export function relatorioMarkdown(r: RelatorioConformidade): string {
   const s=resumoConformidade(r);
   return [`# Conformidade do ROA — P12.1`, `Data: ${r.data} · Código auditado: ${r.versao}`, `Comando: \`${r.comando}\``, `32 campos: ${s.ok} OK / ${s.parcial} PARCIAL / ${s.falha} FALHA. Filtro: ${r.filtro.status}.`, ...r.metodologia,
+    ...(r.evolucao ? ['\n## Antes e depois — primeira correção aprovada', `Retrato original preservado: ${r.evolucao.dataAntes} · ${r.evolucao.versaoAntes}.`, `Escopo da correção: ${r.evolucao.escopo.join(', ')} — somente tipos de saída.`, `Antes: ${JSON.stringify(r.evolucao.resumoAntes)}. Depois: ${JSON.stringify(r.evolucao.resumoDepois)}. Os novos casos e complementos de Luis estão separados das correções.`, '|Campo|Caso|Antes|Depois|Esperado|Status antes → depois|Motivo|', '|---|---|---|---|---|---|---|', ...r.evolucao.comparacoes.map(x=>`|${x.campo}|${x.caso}|${esc(mostrarValor(x.antes))}|${esc(mostrarValor(x.depois))}|${esc(mostrarValor(x.esperado))}|${x.statusAntes} → ${x.statusDepois}|${esc(x.motivo)}|`)] : []),
     `\n## Tipos T1–T14`, `|Tipo|${CAMADAS.map(c=>ROTULOS_CAMADA[c]).join('|')}|Vínculo automático|Limite|`, '|---|---|---|---|---|---|---|---|---|',
     ...r.tipos.map(t=>`|${t.id} ${t.nome}|${CAMADAS.map(c=>t.camadas[c]).join('|')}|${t.vinculo}|${esc(t.limite)}|`),
     ...r.tipos.map(t=>`\n${t.id}: ${CAMADAS.map(c=>`${ROTULOS_CAMADA[c]}: ${t.evidencias[c]}`).join('; ')}`),
@@ -46,7 +59,7 @@ export function relatorioMarkdown(r: RelatorioConformidade): string {
     `Filtro: ${JSON.stringify(r.filtro)}`, '\n## Perfil e vínculo automático', JSON.stringify(r.p11), '\n## Bordas', ...r.bordas.map(b=>`- ${b.status} — ${b.nome}: ${b.evidencia}`),
     '\n## IA simulada', `${r.ia.rotulo}: ${r.ia.suportados}/${r.ia.total} contratos aceitos. Não é acerto de modelo. IA real: não executada (opção desligada, até 6 chamadas apenas após autorização).`, r.ia.contexto,
     '\n## Gabarito oficial', JSON.stringify(r.gabarito), 'Comparador existente ignora IDE_RO_ANALITICO; a sequência é conferida separadamente nos casos C1–C12. Divergências dos casos não mudam o gabarito.',
-    '\n## Lacunas por impacto — nenhuma correção aplicada', ...ordenarLacunas(r.lacunas).map(l=>`\n### ${l.id} — ${l.titulo}\n${l.campos.length} campo(s): ${l.campos.join(', ')} · ${l.impacto}\n${l.evidencia}\nCorreção sugerida (P12.2, não executada): ${l.sugestao}\nSituação: ${l.situacao}`),
+    r.evolucao ? '\n## Lacunas por impacto — demais correções não executadas' : '\n## Lacunas por impacto — nenhuma correção aplicada', ...ordenarLacunas(r.lacunas).map(l=>`\n### ${l.id} — ${l.titulo}\n${l.campos.length} campo(s): ${l.campos.join(', ')} · ${l.impacto}\n${l.evidencia}\nPróxima ação: ${l.sugestao}\nSituação: ${l.situacao}`),
     '\n## Impressões digitais dos arquivos auditados', ...Object.entries(r.fontes).map(([p,h])=>`- ${p}: ${h}`), '\n## Evidência bruta da auditoria', '```text', r.bruto, '```', '\n## Suíte completa', '```text',r.suite,'```',
   ].join('\n');
 }
@@ -54,6 +67,7 @@ export function relatorioExcel(r: RelatorioConformidade): Uint8Array {
   const wb=XLSX.utils.book_new();
   const aba=(nome:string,linhas:unknown[][])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(linhas),nome);
   aba('Resumo',[['Conformidade do ROA — P12.1'],['Data',r.data],['Versão',r.versao],['Comando',r.comando],['Campos',JSON.stringify(resumoConformidade(r))],['Filtro',r.filtro.status],['IA',r.ia.rotulo],['Contratos aceitos',`${r.ia.suportados}/${r.ia.total}`],['IA real','Não executada'],['Gabarito',r.gabarito.percentual],['Ignorados no comparador',r.gabarito.ignorados.join(', ')],...r.metodologia.map(m=>[m])]);
+  if (r.evolucao) aba('Antes e depois', [['Correção aprovada',r.evolucao.escopo.join(', ')],['Versão anterior',r.evolucao.versaoAntes],['Antes',JSON.stringify(r.evolucao.resumoAntes)],['Depois',JSON.stringify(r.evolucao.resumoDepois)],['Campo','Caso','Antes','Depois','Esperado','Status antes','Status depois','Motivo'],...r.evolucao.comparacoes.map(x=>[x.campo,x.caso,mostrarValor(x.antes),mostrarValor(x.depois),mostrarValor(x.esperado),x.statusAntes,x.statusDepois,x.motivo])]);
   aba('Tipos',[['Tipo','Nome',...CAMADAS.map(c=>ROTULOS_CAMADA[c]),'Vínculo','Limite'],...r.tipos.map(t=>[t.id,t.nome,...CAMADAS.map(c=>t.camadas[c]),t.vinculo,t.limite])]);
   aba('Campos',[['#','Campo','Tipos','Editor','IA suporte','Perfil','Vínculo','Status','Descrição','Causa','Arquivo/função'],...r.campos.map(c=>[c.numero,c.campo,c.tipos.join(', '),c.editor,c.ia,c.perfil,c.vinculo,c.status,c.descricao,c.causa,c.ajustar])]);
   aba('Valores',[['Campo','Caso','Obtido','Esperado','Status','Nota'],...r.campos.flatMap(c=>c.comparacoes.map(x=>[c.campo,x.caso,mostrarValor(x.obtido),mostrarValor(x.esperado),x.status,x.nota])),['Filtro',r.filtro.caso,mostrarValor(r.filtro.obtido),mostrarValor(r.filtro.esperado),r.filtro.status,r.filtro.nota]]);

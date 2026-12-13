@@ -3,6 +3,7 @@
 - `conformidade-roa-casos.json`: transcrição dos C1–C12 fornecidos por Luis. Entradas não informadas são nulas; não são preenchidas com dados de outro caso. Os esperados nunca são derivados da saída.
 - `conformidade-roa-tipos.json`: inventário de suporte T1–T14 por camada, com evidências de código. “Sim” indica representação disponível, não acerto de uma proposta real de IA.
 - `conformidade-roa-relatorio.json`: retrato produzido pelo teste, com data, commit auditado, SHA-256 das fontes, comparação estrita, evidências e divergências. A tela somente leitura não consulta nem modifica configurações atuais do Lovable Cloud.
+- `conformidade-roa-relatorio-pos-tipos.json`: relatório posterior da primeira correção aprovada, com antes/depois; o retrato original acima continua intacto. Só quatro tipos de saída foram ajustados; os complementos de casos fornecidos pela área não são correções do motor.
 - Domínios: cópias oficiais `natureza.csv` e `unidade-medida.xlsb`; pacote e gabarito: `pacote/README.md`.
 
 ## Reprodução
@@ -24,8 +25,8 @@ O teste escreve `relatorio.json` e `runtime-input.json` apenas no destino explic
 
 - 32 campos + filtro da base. O teste confirma que cada status reflete o valor obtido x o esperado original, não exige que todas as regras estejam conformes.
 - Texto exato, inclusive tipo e zeros à esquerda; números em tipo numérico, tolerância 0,01 só em monetários; data obrigatoriamente serial Excel; vazio não pode ser zero.
-- C10 não fornece D/C: divergência QTD é registrada como cenário subespecificado, não como causa confirmada de defeito.
-- C1 não fornece A4–A6 não vazios: cobertura parcial, sem inventar esperados.
+- Luis completou C10 com indicador D e valor 1199,93; C13/C14 são contraprovas com indicador ausente/X, mantêm valores nulos e exigem aviso específico com a linha, sem corrigir o motor de sinal.
+- Luis completou C1 com a4=67, a5=2 e a6=0; esperados textuais "67", "02" e "00", com verificação própria de zero textual. O restante de C1 foi conservado.
 - Contraprova adicional de T13 usa natureza 62 com atributos residuais, sem alterar o C4 original.
-- Gabarito é conferido separadamente pelo comparador existente, que ignora IDE_RO_ANALITICO. A auditoria informa também as diferenças quando o identificador deixa de ser ignorado.
-- IA real desligada; no máximo seis chamadas apenas após nova autorização. P12.2 e correções fora deste escopo.
+- Gabarito é comparado por TXT_DOC, ignorando IDE_RO_ANALITICO por decisão de Luis. A sequência atual 1..n é conferida após filtro e reordenação; reinício por parte é premissa a confirmar com a Contabilidade, sem implementação nesta etapa.
+- IA real desligada; no máximo seis chamadas apenas após confirmação de custo na tela. Somente a primeira correção de tipos de saída foi autorizada; não executar outros tipos juntos.

@@ -1,5 +1,5 @@
 {
-  "descricao": "Entradas e esperados C1–C12 transcritos do pedido P12.1, sem ajuste para coincidir com a execução. Campos não fornecidos ficam nulos; chave_primaria técnica identifica o caso. A4–A6 no C1 não têm esperado fornecido e são reportados como cobertura parcial; seus vazios em C4 são testados. Avisos exigidos são conferidos separadamente.",
+  "descricao": "Entradas e esperados C1–C12 aprovados por Luis. Complementos de C1 (a4=67, a5=2, a6=0) e C10 (indicador D, valor 1199,93 e demais campos) fornecidos explicitamente em 13/12/2026. O restante dos casos foi preservado. C13/C14 são contraprovas suplementares de sinal, executadas separadamente, sem alterar a sequência original. Nenhum esperado é derivado da saída; avisos exigidos são conferidos separadamente.",
   "casos": [
     {
       "id": "C1",
@@ -26,7 +26,10 @@
         "uar": 1,
         "dscund_med_uc": "M",
         "dschis_lct": "CABO ALUM MULTIPLEX 0,6/1",
-        "chave_primaria": "C1"
+        "chave_primaria": "C1",
+        "a4": 67,
+        "a5": 2,
+        "a6": 0
       },
       "esperado": {
         "CD_ODI": 56,
@@ -52,7 +55,10 @@
         "FLG_PLPT": null,
         "CD_PEDIDO": null,
         "IDE_RO_ANALITICO": 1,
-        "TXT_DOC": "C1"
+        "TXT_DOC": "C1",
+        "NR_A4": "67",
+        "NR_A5": "02",
+        "NR_A6": "00"
       },
       "avisosEsperados": [],
       "excluida": false
@@ -259,13 +265,23 @@
         "tb": 2,
         "a2": 3,
         "dscund_med_uc": "KG",
-        "chave_primaria": "C10"
+        "chave_primaria": "C10",
+        "dsccpm_his_lct": "2/90560",
+        "vallct_lct": 1199.93,
+        "inddeb_crd_lct": "D",
+        "uar": 1
       },
       "esperado": {
         "UNIDADE": "M",
         "QTD": 46.75,
         "COD_ITEM": "90560",
-        "IDE_RO_ANALITICO": 9
+        "IDE_RO_ANALITICO": 9,
+        "VL_TOT": 1199.93,
+        "NR_TUC": "190",
+        "NR_A1": "02",
+        "NR_A2": "03",
+        "CD_NG": 1,
+        "Cod_UAR": 1
       },
       "avisosEsperados": [],
       "excluida": false
@@ -333,6 +349,68 @@
         "UNIDADE"
       ],
       "excluida": false
+    }
+  ],
+  "bordasSinal": [
+    {
+      "id": "C13",
+      "entrada": {
+        "codntz_lct_lct": 11,
+        "local_quantidade": "UC",
+        "cod_material": 90560,
+        "qtdund_fsc_lct": 46.75,
+        "tuc": 190,
+        "tb": 2,
+        "a2": 3,
+        "dscund_med_uc": "KG",
+        "chave_primaria": "C13",
+        "dsccpm_his_lct": "2/90560",
+        "vallct_lct": 1199.93,
+        "inddeb_crd_lct": null,
+        "uar": 1
+      },
+      "esperado": {
+        "UNIDADE": "M",
+        "QTD": null,
+        "COD_ITEM": "90560",
+        "VL_TOT": null,
+        "NR_TUC": "190",
+        "NR_A1": "02",
+        "NR_A2": "03",
+        "CD_NG": 1,
+        "Cod_UAR": 1
+      },
+      "avisoEsperado": "indicador D/C ausente ou inválido na linha 1"
+    },
+    {
+      "id": "C14",
+      "entrada": {
+        "codntz_lct_lct": 11,
+        "local_quantidade": "UC",
+        "cod_material": 90560,
+        "qtdund_fsc_lct": 46.75,
+        "tuc": 190,
+        "tb": 2,
+        "a2": 3,
+        "dscund_med_uc": "KG",
+        "chave_primaria": "C14",
+        "dsccpm_his_lct": "2/90560",
+        "vallct_lct": 1199.93,
+        "inddeb_crd_lct": "X",
+        "uar": 1
+      },
+      "esperado": {
+        "UNIDADE": "M",
+        "QTD": null,
+        "COD_ITEM": "90560",
+        "VL_TOT": null,
+        "NR_TUC": "190",
+        "NR_A1": "02",
+        "NR_A2": "03",
+        "CD_NG": 1,
+        "Cod_UAR": 1
+      },
+      "avisoEsperado": "indicador D/C ausente ou inválido na linha 1"
     }
   ]
 }

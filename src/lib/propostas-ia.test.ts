@@ -1,10 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { exemplosAntesDepois, normalizarPropostaIA } from "./propostas-ia";
+import { exemplosAntesDepois, GUIA_REGRAS_IA, normalizarPropostaIA } from "./propostas-ia";
 import { anomalias, divergencias, inferirTabela, paraLinhasDominio } from "./inferir-dominios";
-import { validarMapa, type Fonte } from "./formatacao";
+import { consolidar, itemMapaSchema, reaproveitarMapa, validarMapa, type Fonte, type ItemMapa } from "./formatacao";
+import { PERFIL_ROA_PADRAO } from "./perfil-roa-padrao";
 import { lerEstrutura } from "./layout-aneel";
 
 describe("propostas da IA", () => {
+  it.each([
+    ["COD_ITEM", "texto", "cod_material", "0090283", "0090283"],
+    ["NR_TUC", "texto", "tuc", 190, "190"],
+    ["CD_NG", "inteiro", "ng", "2", 2],
+    ["CD_CA", "inteiro", "ca", "3", 3],
+  ] as const)("preserva o contrato aprovado de %s na validação, no reaproveitamento e na saída", (codigo, tipoSaida, coluna, entrada, esperado) => {
+    expect(PERFIL_ROA_PADRAO.campos.find(m => m.codigo === codigo)?.tipoSaida).toBe(tipoSaida);
+    const fontes: Fonte[] = [{ id: "mov", arquivo: "mov.xlsx", aba: "DE", colunas: [coluna], linhas: [{ [coluna]: entrada }, { [coluna]: null }] }];
+    // O layout sugere o tipo oposto: a escolha explícita deve prevalecer.
+    const destino = { aba: "ROA", titulo: "ROA", colunas: [{ codigo, nome: codigo, tipo: tipoSaida === "texto" ? "inteiro" as const : "texto" as const }] };
+    const proposta = itemMapaSchema.parse({ codigo, origem: null, regra: { passos: [{ tipo: "valor", de: { tipo: "coluna", fonte: "mov", coluna } }] }, tipoSaida, propostaIA: true, revisado: false });
+    for (const mapa of [validarMapa([proposta], fontes, destino), reaproveitarMapa([proposta], fontes, destino)]) {
+      expect(mapa[0]).toMatchObject({ tipoSaida, revisado: false });
+      expect(consolidar(fontes, { base: "mov", ligacoes: [] }, mapa, destino).linhas).toEqual([{ [codigo]: esperado }, { [codigo]: null }]);
+    }
+    const antiga: ItemMapa = { codigo, origem: { fonte: "mov", coluna } };
+    expect(itemMapaSchema.safeParse(antiga).success).toBe(true);
+    expect(validarMapa([antiga], fontes, destino)[0]?.tipoSaida).toBeUndefined();
+  });
+  it("o guia explica a conversão opcional e os exemplos aprovados C1/C11 sem aplicar propostas", () => {
+    expect(GUIA_REGRAS_IA).toContain('"tipoSaida" é opcional no item do mapa, fora de "regra"');
+    expect(GUIA_REGRAS_IA).toContain('COD_ITEM e NR_TUC têm tipoSaida:"texto"');
+    expect(GUIA_REGRAS_IA).toContain('CD_NG e CD_CA têm tipoSaida:"inteiro"');
+    expect(GUIA_REGRAS_IA).toContain('Exemplo aprovado C1');
+    expect(GUIA_REGRAS_IA).toContain('Exemplo aprovado C11');
+    const exemplo = GUIA_REGRAS_IA.match(/Item JSON para NR_TUC: (\{.*\})\./)?.[1];
+    expect(exemplo).toBeDefined();
+    expect(itemMapaSchema.safeParse(JSON.parse(exemplo!)).success).toBe(true);
+    expect(GUIA_REGRAS_IA).toContain('vazio permanece vazio, nunca vira zero');
+    expect(GUIA_REGRAS_IA).toContain('A proposta é revisada pelo usuário');
+  });
   it("nunca vêm revisadas, descartam regra inválida e normalizam a confiança", () => {
     const r = normalizarPropostaIA([
       { codigo: "A", origem: { fonte: "f", coluna: "x" }, confianca: "Média", revisado: true },
