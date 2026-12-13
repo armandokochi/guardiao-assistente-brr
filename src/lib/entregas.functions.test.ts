@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { usuario, from, chamadas } = vi.hoisted(() => ({ usuario: vi.fn(), from: vi.fn(), chamadas: [] as string[] }));
 vi.mock("./auth.server", () => ({ getSessionUser: usuario }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from } }));
-vi.mock("./formatacao.server", () => ({ ler: async () => JSON.stringify([{ ID: 1, VALOR: null }]), link: async (p: string) => `https://example.org/${p}`, lerFrentesModelo: async () => ({ AIS: [{ nome: "Principal", colunas: [{ nome: "ID", codigo: "ID" }, { nome: "Valor", codigo: "VALOR" }] }] }) }));
+vi.mock("./formatacao.server", () => ({ ler: async () => JSON.stringify([{ ID: 1, VALOR: null }]), lerLinhas: async () => [{ ID: 1, VALOR: null }], linksLinhas: async (p: string) => ({ url: `https://example.org/${p}` }), link: async (p: string) => `https://example.org/${p}`, lerFrentesModelo: async () => ({ AIS: [{ nome: "Principal", colunas: [{ nome: "ID", codigo: "ID" }, { nome: "Valor", codigo: "VALOR" }] }] }) }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   let validar: (d: unknown) => unknown = (d) => d;
   const builder = { inputValidator: (v: (d: unknown) => unknown) => { validar = v; return builder; }, handler: (h: (a: { data: unknown }) => Promise<unknown>) => async (a: { data: unknown }) => h({ data: validar(a.data) }) };

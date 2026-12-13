@@ -15,12 +15,12 @@ const idSchema = z.object({ id: z.string().uuid() });
 
 async function carregar(id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { ler } = await import("./formatacao.server");
+  const { lerLinhas } = await import("./formatacao.server");
   const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento,cobertura").eq("id", id).single();
   if (error || !p?.dados_path) throw new Error("Processamento não encontrado.");
   const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
   if (!(await lerAbasAtivas(p.layout_id)).some(a => a.aba === p.aba)) throw new Error("Aba desabilitada no painel administrativo.");
-  const linhas = JSON.parse(await ler(p.dados_path)) as Linha[];
+  const linhas = (await lerLinhas(p.dados_path)) as Linha[];
   let colunas: { nome: string; codigo: string }[] = Object.keys(linhas[0] ?? {}).map((c) => ({ nome: c, codigo: c }));
   if (p.layout_id) {
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura").eq("id", p.layout_id).single();
@@ -118,7 +118,7 @@ export const decidirAchado = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { guardar } = await import("./formatacao.server");
+    const { guardarLinhas } = await import("./formatacao.server");
     const { data: a } = await supabaseAdmin.from("analise_achados").select("*").eq("id", data.id).single();
     if (!a) throw new Error("Achado não encontrado.");
     const { exigirProcessamentoAtivo } = await import("./configuracao-administrativa.server"); await exigirProcessamentoAtivo(a.processamento_id);
@@ -132,8 +132,7 @@ export const decidirAchado = createServerFn({ method: "POST" })
       if (!linhas[a.linha]) throw new Error("Linha não encontrada.");
       linhas[a.linha]![a.coluna] = final;
       pathAnterior = proc.dados_path!;
-      pathNovo = `processamentos/${proc.id}/${crypto.randomUUID()}.json`;
-      await guardar(pathNovo, new TextEncoder().encode(JSON.stringify(linhas)), "application/json");
+      pathNovo = await guardarLinhas(`processamentos/${proc.id}/${crypto.randomUUID()}`, linhas as never);
       const { medirCobertura } = await import("./entregas");
       const anterior = proc.cobertura as unknown as import("./entregas").Cobertura | null;
       cobertura = medirCobertura({ aba: proc.aba, titulo: proc.aba, colunas }, linhas, anterior?.frentesEsperadas, anterior?.colunasPorFrente);

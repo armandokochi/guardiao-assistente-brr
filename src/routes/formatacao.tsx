@@ -26,7 +26,7 @@ import { ajustarJuncao, baixarAneel, consolidar, reaproveitarMapa, reaproveitarC
 import { calculoSchema, descreverCalculo, type Calculo } from "@/lib/calculos-formatacao";
 import { carregarFontes, type ArquivoLeitura } from "@/lib/carregar-fontes";
 import { listarEntregas, prepararCopiaEntrega } from "@/lib/entregas.functions";
-import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
+import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, prepararEnvioProcessamento, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
   head: () => ({
@@ -42,7 +42,9 @@ export const Route = createFileRoute("/formatacao")({
   component: Formatacao,
 });
 
-import { preencherLayout, baixarBytesLayout } from "@/lib/preencher-layout";
+import { baixarBytesLayout } from "@/lib/preencher-layout";
+import { baixarLinhasFonte, enviarLinhas, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
+import { BarraProgresso } from "@/components/BarraProgresso";
 
 const SEP = "|||";
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
@@ -57,6 +59,8 @@ function Formatacao() {
   const sugerir = useServerFn(sugerirMapeamentoIA);
   const ultimo = useServerFn(ultimoMapeamento);
   const salvar = useServerFn(salvarProcessamento);
+  const prepararEnvio = useServerFn(prepararEnvioProcessamento);
+  const [progresso, setProgresso] = useState<Progresso | null>(null);
   const listarE = useServerFn(listarEntregas);
   const prepararEntrega = useServerFn(prepararCopiaEntrega);
   const obterLayout = useServerFn(linkLayout);
@@ -315,7 +319,10 @@ function Formatacao() {
     setOcupado("salvar");
     const nome = `${destino.aba} - ${dist} - ${new Date().toLocaleDateString("pt-BR")}`;
     try {
-      const salvo = await salvar({ data: { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino.aba, frente: frentePorAba[destino.aba] ?? 0, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, chaves: chavesPorAba[destino.aba] ?? [], linhas: saida.linhas.length, dados: JSON.stringify(saida.linhas) } });
+      const inicioEnvio = Date.now();
+      const envio = await enviarLinhas(saida.linhas as never, (partes) => prepararEnvio({ data: { partes } }), (feitas, total) => setProgresso({ etapa: "Enviando linhas compactadas", feitas, total, inicio: inicioEnvio }));
+      setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
+      const salvo = await salvar({ data: { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino.aba, frente: frentePorAba[destino.aba] ?? 0, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, chaves: chavesPorAba[destino.aba] ?? [], linhas: saida.linhas.length, envio } });
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
       qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
@@ -327,15 +334,15 @@ function Formatacao() {
       const modelo = new Uint8Array(await respostaModelo.arrayBuffer());
       const dados: Record<string, Record<string, unknown>[]> = {};
       if (preparado) for (const fonte of preparado.fontes) {
-        const resposta = await fetch(fonte.url);
-        if (!resposta.ok) throw new Error("O preenchimento foi salvo, mas um resultado da entrega não pôde ser baixado.");
-        dados[fonte.aba] = await resposta.json();
+        try { dados[fonte.aba] = await baixarLinhasFonte(fonte); } catch { throw new Error("O preenchimento foi salvo, mas um resultado da entrega não pôde ser baixado."); }
       } else {
         const resultado = await recuperar({ data: { id: salvo.id } });
         dados[destino.aba] = resultado.linhas;
       }
-      const bytes = preencherLayout(modelo, preparado?.layout ?? estruturaModelo, dados, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"]);
-      const baixar = () => baixarBytesLayout(bytes, `${nome.replace(/[^\w-]+/g, "_")}_ANEEL.xlsx`);
+      const inicioGeracao = Date.now();
+      const nomeBase = /^ROA$/i.test(destino.aba) ? "razao-analitico" : `${nome.replace(/[^\w-]+/g, "_")}_ANEEL`;
+      const arquivos = await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }));
+      const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
@@ -344,7 +351,7 @@ function Formatacao() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao salvar.");
     } finally {
-      setOcupado("");
+      setOcupado(""); setProgresso(null);
     }
   }
 
@@ -457,6 +464,7 @@ function Formatacao() {
             </Button>
             {copiaPronta && <Button variant="outline" onClick={copiaPronta}>Baixar cópia do layout preenchida</Button>}
           </div>
+          {progresso && <div className="px-3 pb-3"><BarraProgresso p={progresso} /></div>}
           </details>
         </Card>
       )}

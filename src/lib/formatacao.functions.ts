@@ -18,7 +18,7 @@ export const carregarProcessamentoAntigo = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { ler } = await import("./formatacao.server");
+    const { lerLinhas } = await import("./formatacao.server");
     const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,arquivos,juncao,mapeamento,dados_path,layout_id,created_at").eq("id", data.id).single();
     if (error || !p?.dados_path || !p.layout_id) throw new Error("Não foi possível recuperar o processamento e seu layout original.");
     const { exigirAbaHabilitada } = await import("./configuracao-administrativa.server"); await exigirAbaHabilitada(p.layout_id, p.aba);
@@ -26,7 +26,7 @@ export const carregarProcessamentoAntigo = createServerFn({ method: "POST" })
     const estrutura = estruturaSchema.safeParse(l?.estrutura);
     const destino = estrutura.success ? estrutura.data.find((a) => a.aba === p.aba) : null;
     if (erroLayout || !destino) throw new Error("O layout original deste processamento não está disponível.");
-    const linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(JSON.parse(await ler(p.dados_path)));
+    const linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(await lerLinhas(p.dados_path));
     const juncao = juncaoSchema.safeParse(p.juncao);
     const mapa = z.array(itemMapaSchema).safeParse(p.mapeamento);
     return { id: p.id, nome: p.nome, distribuidora: p.distribuidora, arquivos: p.arquivos, created_at: p.created_at, layoutNome: l?.nome ?? "Layout original", destino, linhas,
@@ -221,7 +221,8 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       arquivos: z.array(z.string().max(300)).max(30),
       juncao: juncaoSchema,
       mapa: z.array(itemMapaSchema).max(400),
-      dados: z.string().max(40_000_000),
+      dados: z.string().max(40_000_000).optional(),
+      envio: z.object({ id: z.string().uuid(), partes: z.number().int().min(1).max(200) }).optional(),
       linhas: z.number().int().min(0),
       chaves: z.array(z.string().max(120)).max(10).default([]),
       frente: z.number().int().min(0).max(199).default(0),
@@ -229,9 +230,10 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const user = await exigirUsuario();
+    if (!data.envio && data.dados === undefined) throw new Error("Envie as linhas do processamento.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.layoutId) { const { exigirAbaHabilitada } = await import("./configuracao-administrativa.server"); await exigirAbaHabilitada(data.layoutId, data.aba, data.entregaId ?? undefined); }
-    const { guardar, ler, lerFrentesModelo } = await import("./formatacao.server");
+    const { guardarLinhas, lerLinhas, lerEnvio, lerFrentesModelo } = await import("./formatacao.server");
     const { medirCobertura } = await import("./entregas");
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path,quadros_fixos").eq("id", data.layoutId ?? "").maybeSingle();
     const estrutura = estruturaSchema.parse(l?.estrutura ?? []);
@@ -245,7 +247,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     const fixa = l.quadros_fixos.includes(data.aba);
     const chaves = fixa && regioes[0] ? ["__chave_fixa", "__frente"] : data.chaves.length ? [...data.chaves, "__frente"] : [];
     if (data.chaves.some((c) => !destino.colunas.some((col) => col.codigo === c))) throw new Error("Chave de complementação não pertence à aba Aneel.");
-    let linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(JSON.parse(data.dados));
+    let linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(data.envio ? await lerEnvio(data.envio.id, data.envio.partes) : JSON.parse(data.dados ?? "[]"));
     linhas = linhas.map((linha) => ({ ...linha, __frente: frente }));
     if (fixa && regioes[0]) {
       const base: Record<string, string | number | boolean | null>[] = regioes.flatMap((f) => f.linhasFixas.map((linha) => ({ ...linha, __frente: f.nome, __chave_fixa: String(linha[f.chave]) })));
@@ -271,7 +273,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       if (erroAnterior) throw new Error("Não foi possível recuperar o preenchimento anterior.");
       if (anterior?.dados_path) {
         const config = z.record(z.array(z.string())).safeParse(anterior.chaves_por_frente);
-        const anteriores: Record<string, string | number | boolean | null>[] = (JSON.parse(await ler(anterior.dados_path)) as Record<string, string | number | boolean | null>[]).map((linha) => ({ ...linha, __frente: linha["__frente"] ?? nomesFrentes[0]! }));
+        const anteriores: Record<string, string | number | boolean | null>[] = ((await lerLinhas(anterior.dados_path)) as Record<string, string | number | boolean | null>[]).map((linha) => ({ ...linha, __frente: linha["__frente"] ?? nomesFrentes[0]! }));
         const anterioresDaFrente = anteriores.filter((linha) => linha["__frente"] === frente);
         const chaveAnterior = config.success ? config.data[frente] : undefined;
         if (chaveAnterior?.length && JSON.stringify(chaveAnterior) !== JSON.stringify(data.chaves)) throw new Error("Use as mesmas chaves de complementação desta frente no preenchimento aprovado anterior.");
@@ -292,8 +294,8 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
         });
       }
     }
-    const id = crypto.randomUUID();
-    const path = await guardar(`processamentos/${id}.json`, new TextEncoder().encode(JSON.stringify(linhas)), "application/json");
+    const id = data.envio?.id ?? crypto.randomUUID();
+    const path = await guardarLinhas(`processamentos/${id}`, linhas);
     const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
       id, layout_id: data.layoutId, aba: data.aba, distribuidora: data.distribuidora, nome: data.nome, arquivos,
       juncao: data.juncao, mapeamento: mapa, linhas: linhas.length, dados_path: path, entrega_id: data.entregaId ?? null, criado_por: user.displayName ?? user.userId, processamento_anterior_id: anteriorId,
@@ -319,3 +321,13 @@ export const listarProcessamentos = createServerFn({ method: "GET" }).handler(as
   const { filtrarRegistrosAtivos } = await import("./configuracao-administrativa.server");
   return filtrarRegistrosAtivos(data ?? []);
 });
+
+/** Prepara endereços temporários para o navegador enviar as linhas em partes compactadas. */
+export const prepararEnvioProcessamento = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ partes: z.number().int().min(1).max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { urlsEnvio } = await import("./formatacao.server");
+    const id = crypto.randomUUID();
+    return { id, urls: await urlsEnvio(id, data.partes) };
+  });

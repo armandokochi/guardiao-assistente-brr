@@ -14,7 +14,9 @@ import { Selecao } from "@/components/Selecao";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { progressoEntrega } from "@/lib/entregas";
-import { preencherLayout, baixarBytesLayout } from "@/lib/preencher-layout";
+import { baixarBytesLayout } from "@/lib/preencher-layout";
+import { baixarLinhasFonte, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
+import { BarraProgresso } from "@/components/BarraProgresso";
 import { criarEntrega, prepararCopiaEntrega, aprovarNaoAplicavel, detalharEntrega, escolherProcessamento, listarEntregas, resumirEntregas } from "@/lib/entregas.functions";
 
 export const Route = createFileRoute("/entregas")({
@@ -64,7 +66,8 @@ function Entregas() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["entrega", id] }); qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setArquivoPronto(null); },
   });
   const [baixando, setBaixando] = useState(false);
-  const [arquivoPronto, setArquivoPronto] = useState<{ bytes: Uint8Array; nome: string } | null>(null);
+  const [arquivoPronto, setArquivoPronto] = useState<{ bytes: Uint8Array; nome: string }[] | null>(null);
+  const [progresso, setProgresso] = useState<Progresso | null>(null);
   const [abaJust, setAbaJust] = useState("");
   const [colunaJust, setColunaJust] = useState("");
   const [textoJust, setTextoJust] = useState("");
@@ -89,16 +92,15 @@ function Entregas() {
       const modelo = new Uint8Array(await resposta.arrayBuffer());
       const dados: Record<string, Record<string, unknown>[]> = {};
       for (const f of copia.fontes) {
-        const resultado = await fetch(f.url);
-        if (!resultado.ok) throw new Error(`Não foi possível ler o preenchimento de ${f.aba}.`);
-        dados[f.aba] = await resultado.json();
+        try { dados[f.aba] = await baixarLinhasFonte(f); } catch { throw new Error(`Não foi possível ler o preenchimento de ${f.aba}.`); }
       }
       const base = `${d.entrega.distribuidora}_${d.entrega.referencia}_${d.entrega.tipo_laudo}`.replace(/[^\w-]+/g, "_");
-      setArquivoPronto({ bytes: preencherLayout(modelo, copia.layout, dados, copia.quadrosFixos ?? ["5A"]), nome: `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}.xlsx` });
+      const inicio = Date.now();
+      setArquivoPronto(await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio })));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
     } finally {
-      setBaixando(false);
+      setBaixando(false); setProgresso(null);
     }
   }
 
@@ -164,7 +166,8 @@ function Entregas() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => baixar(false)} disabled={baixando || !d.entrega.abas.length}><Download className="h-4 w-4" /> Baixar parcial</Button>
                 <Button onClick={() => baixar(true)} disabled={!r.completa || baixando}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar planilha Aneel completa</Button>
-                {arquivoPronto && <Button variant="outline" onClick={() => baixarBytesLayout(arquivoPronto.bytes, arquivoPronto.nome)}>Baixar arquivo preparado</Button>}
+                {arquivoPronto && <Button variant="outline" onClick={() => { for (const a of arquivoPronto) baixarBytesLayout(a.bytes, a.nome); }}>{arquivoPronto.length > 1 ? `Baixar ${arquivoPronto.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
+                {progresso && <div className="w-full sm:w-80"><BarraProgresso p={progresso} /></div>}
               </div>
             </div>
             {!d.entrega.abas.length && <p role="status" className="mt-4 text-sm">Nenhuma aba ativa. Habilite uma aba na Configuração administrativa para processar ou concluir esta entrega.</p>}

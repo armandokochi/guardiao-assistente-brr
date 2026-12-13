@@ -11,10 +11,29 @@ const xml = (v: Uint8Array) => {
   if (doc.getElementsByTagName("parsererror").length) throw new Error("O modelo contém XML inválido.");
   return doc;
 };
+const escaparXml = (t: string) => t.replace(/[&<>"]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&quot;")).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 const elems = (doc: Document | Element, nome: string) => [...doc.getElementsByTagNameNS("*", nome)];
 
+export type ProgressoLayout = { feitas: number; total: number };
 /** Patch only worksheet XML inside a copy of the original XLSX; keep every other ZIP part intact. Browser event only. */
 export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[] = ["5A"]) {
+  const it = gerarLayout(modelo, layout, dados, quadrosFixos);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+/** Mesma gravação, em fatias: devolve o controle à tela entre fatias e informa o progresso. */
+export async function preencherLayoutAsync(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, opcoes: { quadrosFixos?: string[]; progresso?: (p: ProgressoLayout) => void } = {}) {
+  const it = gerarLayout(modelo, layout, dados, opcoes.quadrosFixos ?? ["5A"]);
+  for (;;) {
+    const r = it.next();
+    if (r.done) { const total = Object.values(dados).reduce((t, l) => t + l.length, 0); opcoes.progresso?.({ feitas: total, total }); return r.value; }
+    opcoes.progresso?.(r.value);
+    await new Promise((ok) => setTimeout(ok, 0));
+  }
+}
+const FATIA = 2000;
+function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[]): Generator<ProgressoLayout, Uint8Array> {
+  const totalLinhas = layout.reduce((t, a) => t + (dados[a.aba]?.length ?? 0), 0);
+  let feitas = 0;
   const zip = unzipSync(modelo);
   const workbook = zip["xl/workbook.xml"], rels = zip["xl/_rels/workbook.xml.rels"];
   if (!workbook || !rels) throw new Error("O layout deve ser um arquivo XLSX válido.");
@@ -109,10 +128,29 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
         }
       }
     }
-    const modeloEstilos = elems(sheetData, "row").find((r) => Number(r.getAttribute("r")) === inicio + 1);
+    const modeloEstilos = rows.get(inicio + 1);
+    // Índices construídos uma única vez: estilo-modelo por coluna, linhas originais ordenadas e células por linha.
+    const estiloColuna = new Map<number, string>();
+    if (modeloEstilos) for (const e of elems(modeloEstilos, "c")) { const ref = e.getAttribute("r"); if (ref && e.hasAttribute("s")) estiloColuna.set(XLSX.utils.decode_cell(ref).c, e.getAttribute("s")!); }
+    const numerosOriginais = originais.map(([n]) => n);
+    const proximaOriginal = (numero: number) => { let lo = 0, hi = numerosOriginais.length; while (lo < hi) { const m = (lo + hi) >> 1; if (numerosOriginais[m]! > numero) hi = m; else lo = m + 1; } return lo < originais.length ? originais[lo]![1] : null; };
+    const celulasPorLinha = new Map<Element, { cols: number[]; els: Element[] }>();
+    const celulas = (row: Element) => {
+      let c = celulasPorLinha.get(row);
+      if (!c) { const els = elems(row, "c").map((e) => [XLSX.utils.decode_cell(e.getAttribute("r")!).c, e] as const).sort((x, y) => x[0] - y[0]); c = { cols: els.map((x) => x[0]), els: els.map((x) => x[1]) }; celulasPorLinha.set(row, c); }
+      return c;
+    };
+    const posicao = (cols: number[], col: number) => { let lo = 0, hi = cols.length; while (lo < hi) { const m = (lo + hi) >> 1; if (cols[m]! < col) lo = m + 1; else hi = m; } return lo; };
+    const temFormula = (cell: Element) => cell.getElementsByTagNameNS("*", "f").length > 0;
+    // Linhas novas (fora do modelo) são montadas como texto XML e inseridas depois da serialização: evita milhões de nós DOM.
+    const novasPorPosicao = new Map<Element | null, { numero: number; xml: string }[]>();
+    const marcadores = new Map<Element | null, string>();
     const porFrente = new Map<string, number>();
     let ultimaLinha = inicio;
-    linhas.forEach((linha, i) => {
+    let i = -1;
+    for (const linha of linhas) {
+      i++;
+      if (i > 0 && i % FATIA === 0) yield { feitas: feitas + i, total: totalLinhas };
       const nomeFrente = typeof linha["__frente"] === "string" ? linha["__frente"] : areas[0]?.nome ?? "Principal";
       const area = areas.find((f) => f.nome === nomeFrente);
       if (areas.length && !area) throw new Error(`Frente de ${a.aba} não encontrada no modelo original.`);
@@ -129,17 +167,40 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
       ultimaLinha = Math.max(ultimaLinha, numero - 1);
       let row = rows.get(numero);
       if (!row) {
-        row = doc.createElementNS(NS, "row"); row.setAttribute("r", String(numero));
-        const next = originais.find(([r]) => r > numero)?.[1];
-        sheetData.insertBefore(row, next ?? null); rows.set(numero, row);
+        const cels: [number, string][] = [];
+        (area?.colunas ?? a.colunas).forEach((c, j) => {
+          let valor = linha[c.codigo];
+          const col = area?.indices[j] ?? cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
+          if (fixa && (area ? area.colunasFixas.includes(c.codigo) : colunasFixas.has(col))) return;
+          if (valor == null || String(valor).trim() === "") return;
+          const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
+          const estilo = estiloColuna.get(col);
+          if (valor instanceof Date || typeof valor === "string" && estiloData.has(estilo ?? "")) { const serial = paraSerialData(valor); if (serial !== null) valor = serial; }
+          const sAttr = estilo ? ` s="${estilo}"` : "";
+          if (typeof valor === "number" && Number.isFinite(valor) || typeof valor === "boolean") cels.push([col, `<c r="${ref}"${sAttr} t="${typeof valor === "boolean" ? "b" : "n"}"><v>${typeof valor === "boolean" ? (valor ? "1" : "0") : String(valor)}</v></c>`]);
+          else cels.push([col, `<c r="${ref}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${escaparXml(String(valor))}</t></is></c>`]);
+        });
+        if (cels.length) {
+          alterada = true;
+          cels.sort((x, y) => x[0] - y[0]);
+          const prox = proximaOriginal(numero);
+          let grupo = novasPorPosicao.get(prox);
+          if (!grupo) { grupo = []; novasPorPosicao.set(prox, grupo); const m = `GUARDIAO_LINHAS_${marcadores.size}`; marcadores.set(prox, m); sheetData.insertBefore(doc.createComment(m), prox); }
+          grupo.push({ numero, xml: `<row r="${numero}">${cels.map((x) => x[1]).join("")}</row>` });
+          rows.set(numero, sheetData);
+        }
+        continue;
       }
+      if (row === sheetData) throw new Error(`Duas linhas de ${a.aba} cairiam na mesma posição do modelo. Revise as frentes.`);
+      const indiceCelulas = celulas(row);
       (area?.colunas ?? a.colunas).forEach((c, j) => {
         let valor = linha[c.codigo];
         const col = area?.indices[j] ?? cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
         if (fixa && (area ? area.colunasFixas.includes(c.codigo) : colunasFixas.has(col))) return;
         const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
-        let cell = elems(row!, "c").find((e) => e.getAttribute("r") === ref);
-        if (cell && elems(cell, "f").length) {
+        const pos = posicao(indiceCelulas.cols, col);
+        let cell = indiceCelulas.cols[pos] === col ? indiceCelulas.els[pos] : undefined;
+        if (cell && temFormula(cell)) {
           if (valor != null && String(valor).trim() !== "") throw new Error(`O campo ${a.aba}!${ref} contém uma fórmula do modelo. Revise o destino antes de substituir.`);
           return;
         }
@@ -150,10 +211,10 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
         alterada = true;
         if (!cell) {
           cell = doc.createElementNS(NS, "c"); cell.setAttribute("r", ref);
-          const exemplar = modeloEstilos && elems(modeloEstilos, "c").find((e) => e.getAttribute("r")?.replace(/\d+/g, "") === XLSX.utils.encode_col(col));
-          if (exemplar?.hasAttribute("s")) cell.setAttribute("s", exemplar.getAttribute("s")!);
-          const next = elems(row!, "c").find((e) => XLSX.utils.decode_cell(e.getAttribute("r")!).c > col);
-          row!.insertBefore(cell, next ?? null);
+          const estilo = estiloColuna.get(col);
+          if (estilo) cell.setAttribute("s", estilo);
+          row!.insertBefore(cell, indiceCelulas.els[pos] ?? null);
+          indiceCelulas.cols.splice(pos, 0, col); indiceCelulas.els.splice(pos, 0, cell);
         }
         while (cell.firstChild) cell.removeChild(cell.firstChild);
         // Datas: gravadas como serial numérico no formato de data da célula do modelo.
@@ -169,14 +230,25 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
           t.setAttribute("xml:space", "preserve"); t.textContent = String(valor); inline.appendChild(t); cell.appendChild(inline);
         }
       });
-    });
+    }
+    feitas += linhas.length;
+    celulasPorLinha.clear();
     const dim = elems(doc, "dimension")[0];
     if (dim) {
       const range = XLSX.utils.decode_range(dim.getAttribute("ref") ?? "A1");
       range.e.r = Math.max(range.e.r, ultimaLinha); range.e.c = Math.max(range.e.c, ...cols);
       dim.setAttribute("ref", XLSX.utils.encode_range(range));
     }
-    if (alterada) zip[path] = strToU8(new XMLSerializer().serializeToString(doc));
+    if (alterada) {
+      let texto = new XMLSerializer().serializeToString(doc);
+      for (const [prox, m] of marcadores) {
+        const grupo = novasPorPosicao.get(prox)!.sort((x, y) => x.numero - y.numero);
+        const partes: string[] = []; for (const g of grupo) partes.push(g.xml);
+        texto = texto.replace(`<!--${m}-->`, () => partes.join(""));
+      }
+      novasPorPosicao.clear();
+      zip[path] = strToU8(texto);
+    }
   }
   return zipSync(zip);
 }

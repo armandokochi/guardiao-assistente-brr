@@ -133,3 +133,7 @@
 - [x] Teste ponta a ponta `src/test/roa-gabarito.test.ts` (pulado até o pacote estar em `src/test/fixtures/pacote/`).
 - [ ] Receber os arquivos DE (movimento-obra-odi, materiais, origem-65, origem-86, origem-51), PARA_ROA_GABARITO.xlsx, PARA_ROA_TEMPLATE_vazio.xlsx e o documento base (P2, D1–D10): os nomes foram informados, mas os arquivos não chegaram ao projeto.
 - [ ] Montar a configuração dos 32 campos do ROA (roa-configuracao.json) e fechar 2.786 linhas / VL_TOT 3.774.821,95 / 87 negativos / 67 FLG_INCOR_OE / 100%.
+
+# Processamentos grandes — aprovado
+- [x] Exportação indexada e em fatias com progresso; salvamento compacto em partes; arquivos de 400 mil linhas; barra de progresso na Formatação e Entregas.
+- [ ] Conferir no navegador o fluxo completo com o ROA real de 41.728 linhas (depende do pacote DE).

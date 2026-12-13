@@ -32,3 +32,8 @@
 
 # Gabarito comparison
 - `comparar-gabarito.ts` compares by key column (tolerance 0.01, case/space-insensitive text, dates by day, leading zeros significant); the screen keeps files in the browser; the ROA end-to-end test skips until `src/test/fixtures/pacote/` holds the official package — never passes vacuously.
+
+# Large processings
+- `preencherLayout` indexes rows/cells once and writes rows absent from the model as XML text spliced after serialization (DOM only for model rows, protections unchanged); `preencherLayoutAsync` yields every 2,000 rows with progress — 41,728 ROA rows without freezing.
+- Processings are stored as gzip column-vector parts (50k rows) plus a `.manifest.json` dados_path; the browser uploads parts through signed URLs after identity check; every reader goes through `lerLinhas`/`linksLinhas`/`baixarLinhasFonte`, which also read legacy single-JSON paths — removes the 40M-char ceiling without breaking old records.
+- Exports above 400,000 rows per tab split into `<base>-ptN.xlsx` copies of the same layout (`partesExportacao`); ROA base name is `razao-analitico`.

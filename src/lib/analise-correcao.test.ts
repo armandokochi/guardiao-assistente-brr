@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { usuario, from, guardar, rpc } = vi.hoisted(() => ({ usuario: vi.fn(), from: vi.fn(), guardar: vi.fn(), rpc: vi.fn() }));
 vi.mock("./auth.server", () => ({ getSessionUser: usuario }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from, rpc } }));
-vi.mock("./formatacao.server", () => ({ guardar, ler: async () => JSON.stringify([{ ID: 1, VALOR: 5 }]) }));
+vi.mock("./formatacao.server", () => ({ guardar, guardarLinhas: (p: string, l: unknown) => guardar(`${p}.json`, new TextEncoder().encode(JSON.stringify(l)), "application/json"), lerLinhas: async () => [{ ID: 1, VALOR: 5 }], ler: async () => JSON.stringify([{ ID: 1, VALOR: 5 }]) }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
  let validar: (d: unknown) => unknown = (d) => d;
  const builder = { inputValidator: (v: (d: unknown) => unknown) => { validar = v; return builder; }, handler: (h: (a: { data: unknown }) => Promise<unknown>) => async (a: { data: unknown }) => h({ data: validar(a.data) }) }; return builder;

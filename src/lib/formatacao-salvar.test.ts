@@ -7,7 +7,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
  let validar: (d: unknown) => unknown = (d) => d;
  const b = { inputValidator: (v: (d: unknown) => unknown) => { validar = v; return b; }, handler: (h: (a: { data: unknown }) => Promise<unknown>) => async (a: { data: unknown }) => h({ data: validar(a.data) }) }; return b;
 } }));
-vi.mock("./formatacao.server", () => ({ guardar, ler: async () => JSON.stringify(antigo.linhas), lerFrentesModelo: async () => ({ "5A": [
+vi.mock("./formatacao.server", () => ({ guardar, guardarLinhas: (p: string, l: unknown) => guardar(`${p}.json`, new TextEncoder().encode(JSON.stringify(l)), "application/json"), lerLinhas: async () => antigo.linhas, lerEnvio: async () => [], ler: async () => JSON.stringify(antigo.linhas), lerFrentesModelo: async () => ({ "5A": [
  { nome: "Movimentação", chave: "CONTA", colunas: [{ codigo: "ID", nome: "Identificador Linha" }, { codigo: "CONTA", nome: "Conta" }, { codigo: "VALOR", nome: "Valor" }], linhasFixas: [{ ID: 1, CONTA: 10 }] },
  { nome: "Saldo Inicial", chave: "CC", colunas: [{ codigo: "ID_SI", nome: "Identificador Linha" }, { codigo: "CC", nome: "Conta" }, { codigo: "SALDO", nome: "Saldo" }], linhasFixas: [{ ID_SI: 1, CC: 10 }] },
 ] }) }));

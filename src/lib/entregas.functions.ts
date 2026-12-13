@@ -67,7 +67,7 @@ export const detalharEntrega = createServerFn({ method: "POST" })
     }
     // Older processings have no cached coverage. Measure only the chosen ones, one file at a time.
     const { escolherPorAba, medirCobertura } = await import("./entregas");
-    const { ler, lerFrentesModelo } = await import("./formatacao.server");
+    const { lerLinhas, lerFrentesModelo } = await import("./formatacao.server");
     const regioes = modeloPath ? await lerFrentesModelo(modeloPath, layout) : {};
     layout = layout.map((a) => ({ ...a, colunas: [...new Map((regioes[a.aba]?.flatMap((f) => f.colunas) ?? a.colunas).map((c) => [c.codigo, c])).values()] }));
     for (const p of escolherPorAba(procs, (e.escolhas ?? {}) as Record<string, string>).values()) {
@@ -77,7 +77,7 @@ export const detalharEntrega = createServerFn({ method: "POST" })
       const compativel = proc?.cobertura?.frentesEsperadas?.join("\u001f") === nomes.join("\u001f") && Object.entries(mapaCols).every(([f, cs]) => cs.length === proc?.cobertura?.colunasPorFrente?.[f]?.length && cs.every((c, i) => c.codigo === proc?.cobertura?.colunasPorFrente?.[f]?.[i]?.codigo));
       if (proc && !compativel && proc.dados_path && aba) {
         const anterior = proc.cobertura;
-        proc.cobertura = medirCobertura(aba, JSON.parse(await ler(proc.dados_path)), nomes, mapaCols);
+        proc.cobertura = medirCobertura(aba, (await lerLinhas(proc.dados_path)) as never, nomes, mapaCols);
         let update = supabaseAdmin.from("processamentos_aneel").update({ cobertura: proc.cobertura }).eq("id", proc.id).eq("dados_path", proc.dados_path);
         update = anterior ? update.eq("cobertura", JSON.stringify(anterior)) : update.is("cobertura", null);
         const { data: gravada, error: erroCobertura } = await update.select("id").maybeSingle();
@@ -109,11 +109,11 @@ export const dadosProcessamentos = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { ler } = await import("./formatacao.server");
+    const { lerLinhas } = await import("./formatacao.server");
     const { data: ps } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,layout_id,dados_path").in("id", data.ids);
     const out: Record<string, Record<string, string | number | boolean | null>[]> = {};
     const { filtrarRegistrosAtivos } = await import("./configuracao-administrativa.server");
-    for (const p of await filtrarRegistrosAtivos(ps ?? [])) if (p.dados_path) out[p.aba] = JSON.parse(await ler(p.dados_path));
+    for (const p of await filtrarRegistrosAtivos(ps ?? [])) if (p.dados_path) out[p.aba] = await lerLinhas(p.dados_path);
     return out;
   });
 
@@ -171,7 +171,7 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { link, lerFrentesModelo } = await import("./formatacao.server");
+    const { link, linksLinhas, lerFrentesModelo } = await import("./formatacao.server");
     const { progressoEntrega } = await import("./entregas");
     const { data: e } = await supabaseAdmin.from("entregas_aneel").select("layout_id,abas,escolhas").eq("id", data.id).single();
     if (!e) throw new Error("Entrega não encontrada.");
@@ -187,12 +187,12 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível ler os preenchimentos.");
     const { escolherPorAba } = await import("./entregas");
     const selecionados = escolherPorAba((ps ?? []).filter(p => abas.includes(p.aba)).map((p) => ({ ...p, achados: 0, pendentes: 0 })), (e.escolhas ?? {}) as Record<string, string>);
-    const fontes: { aba: string; url: string }[] = [];
+    const fontes: { aba: string; url: string; partes?: string[] }[] = [];
     const procs: (ProcEntrega & { cobertura: Cobertura | null })[] = [];
     for (const p of selecionados.values()) {
       const original = ps?.find((x) => x.id === p.id), aba = layout.find((a) => a.aba === p.aba);
       if (!aba || !original?.dados_path || original.layout_id !== e.layout_id) throw new Error("Preenchimento incompatível com o layout da entrega.");
-      fontes.push({ aba: p.aba, url: await link(original.dados_path) });
+      fontes.push({ aba: p.aba, ...(await linksLinhas(original.dados_path)) });
       const cobertura = original.cobertura as unknown as Cobertura | null;
       const esperadas = fs[p.aba]?.map((f) => f.nome) ?? ["Principal"];
       const compativel = cobertura?.frentesEsperadas?.join("\u001f") === esperadas.join("\u001f") && (fs[p.aba] ?? []).every((f) => {
