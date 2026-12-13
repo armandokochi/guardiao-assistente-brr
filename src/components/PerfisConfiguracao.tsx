@@ -38,10 +38,10 @@ export function PerfisConfiguracao() {
       <p className="text-muted-foreground">Perfis reúnem assinatura dos arquivos, papéis, base, ligações, filtros, regras dos campos, tabelas de domínio e sinônimos. Ao ler arquivos compatíveis na Formatação, o perfil é sugerido; nada é aplicado sem confirmação e os campos chegam como "Proposta do perfil".</p>
       <label className="block">Perfil<select aria-label="Perfil" className={`${sel} ml-2`} value={atual.id} onChange={(e) => { setId(e.target.value); setA(null); setB(null); }}>{perfis.data!.map((p) => <option key={p.id} value={p.id}>{p.nome} · {nomeAba(p.aba)} · v{p.versao}</option>)}</select></label>
       <ResumoPerfil perfil={atual} />
-      {atual.nome === "ROA · padrão" && <ControleVersaoT10 perfil={atual} versoes={lista} />}
+      {atual.nome === "ROA · padrão" && <><ControleVersaoT10 perfil={atual} versoes={lista} /><ControleVersaoT13 perfil={atual} versoes={lista} /></>}
       <section aria-label="Histórico de versões"><h3 className="mb-1 font-semibold">Versões</h3>
         {versoes.isPending ? <p role="status">Carregando histórico…</p> : versoes.isError ? <p role="alert" className="text-destructive">Não foi possível ler o histórico.</p> :
-          <ul className="space-y-1">{lista.map((v) => <li key={v.versao}>v{v.versao} · {v.versao === atual.versao ? "Ativa" : v.estado === "rascunho_t10" ? "Não ativa (rascunho T10)" : "Histórica"}{v.origemVersao ? ` · origem v${v.origemVersao}` : ""} · {v.criadoPor} · {new Date(v.criadoEm).toLocaleString("pt-BR")} · {v.motivo}</li>)}</ul>}
+          <ul className="space-y-1">{lista.map((v) => <li key={v.versao}>v{v.versao} · {v.versao === atual.versao ? "Ativa" : v.estado === "rascunho_t10" ? "Não ativa (rascunho T10)" : v.estado === "rascunho_t13" ? "Não ativa (rascunho T13)" : "Histórica"}{v.origemVersao ? ` · origem v${v.origemVersao}` : ""} · {v.criadoPor} · {new Date(v.criadoEm).toLocaleString("pt-BR")} · {v.motivo}</li>)}</ul>}
       </section>
       {lista.length > 1 && <section aria-label="Comparar versões"><h3 className="mb-1 font-semibold">Comparar versões</h3>
         <div className="flex gap-2"><select aria-label="Versão de origem" className={sel} value={va?.versao} onChange={(e) => setA(Number(e.target.value))}>{lista.map((v) => <option key={v.versao} value={v.versao}>v{v.versao}</option>)}</select><span className="self-center">→</span><select aria-label="Versão de destino" className={sel} value={vb?.versao} onChange={(e) => setB(Number(e.target.value))}>{lista.map((v) => <option key={v.versao} value={v.versao}>v{v.versao}</option>)}</select></div>
@@ -49,6 +49,31 @@ export function PerfisConfiguracao() {
       </section>}
     </div>
   );
+}
+
+/** Read-only T13 draft comparison: no activation or mutation control. */
+export function ControleVersaoT13({ perfil, versoes }: { perfil: Perfil; versoes: VersaoPerfil[] }) {
+  const t13 = versoes.find(v => v.estado === "rascunho_t13");
+  if (!t13) return null;
+  const origem = versoes.find(v => v.versao === t13.origemVersao);
+  const dif = origem ? compararPerfis(origem.definicao, t13.definicao) : [];
+  return <section aria-label="Versão T13" className="space-y-3 rounded border border-border p-3">
+    <h3 className="font-semibold">T13 · Condição de aplicação</h3>
+    <p>v{t13.versao} · Não ativa (rascunho T13) · origem v{t13.origemVersao}. Versão vigente: v{perfil.versao}.</p>
+    <p>{t13.criadoPor} · {new Date(t13.criadoEm).toLocaleString("pt-BR")} · {t13.motivo}</p>
+    <p>Sem ativação nesta etapa. Configurações e processamentos já salvos permanecem intactos.</p>
+    <section aria-label="Comparação T13 com a origem"><h4 className="font-semibold">Antes × depois · condições T13</h4>
+      {!origem ? <p role="alert">Versão de origem não disponível; recarregue o histórico.</p> : dif.map(d => {
+        const a = origem.definicao.campos.find(c => c.codigo === d.item), b = t13.definicao.campos.find(c => c.codigo === d.item);
+        return <div key={`${d.area}${d.item}`} className="rounded border border-border p-2"><p className="font-medium">{d.item}</p><p>Antes: {a?.regra ? descreverRegra(a.regra) : d.antes}</p><p>Depois: {b?.regra ? descreverRegra(b.regra) : d.depois}</p></div>;
+      })}
+    </section>
+    <section aria-label="Resultados dos testes T13"><h4 className="font-semibold">Resultados das versões explicitamente selecionadas</h4>
+      {t13.validacaoT13 ? <><p>{t13.validacaoT13.suite}</p>{t13.validacaoT13.gabaritos.map(g => <p key={g.perfil}>{g.perfil}: gabarito {g.percentual}% · exportação e releitura {g.relido}% · {g.linhas} linhas.</p>)}
+        {t13.validacaoT13.campos.map(c => <details key={c.campo}><summary>{c.campo}: {c.statusAntes} → {c.statusDepois}</summary>{c.comparacoes.map(x => <p key={x.caso}>{x.caso}: {JSON.stringify(x.antes)} → {JSON.stringify(x.depois)} · esperado {JSON.stringify(x.esperado)} · {x.statusAntes} → {x.statusDepois}</p>)}</details>)}
+        {t13.validacaoT13.dependencias.map(d => <p key={d}>{d}</p>)}</> : <p role="alert">Sem evidências associadas ao rascunho T13.</p>}
+    </section>
+  </section>;
 }
 
 /** Revisão explícita de T10; abrir, comparar e criar nunca ativam o perfil. */

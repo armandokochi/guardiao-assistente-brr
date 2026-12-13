@@ -100,7 +100,16 @@ export function EditorRegra({ regra, onChange, ...ctx }: Ctx & { regra: Regra | 
     <select aria-label={`Adicionar passo em ${ctx.codigo}`} className={sel} value="" onChange={(e) => { if (e.target.value) setPassos([...passos, passoVazio(e.target.value as Passo["tipo"], ctx)]); }}><option value="">+ Adicionar passo…</option>{Object.entries(ROTULOS_PASSO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
     {regra && <details><summary className="cursor-pointer text-primary">Condição de aplicação do campo ({regra.aplicarSe?.length ?? 0})</summary>
       <EditorCondicoes rotulo={`Aplicar ${ctx.codigo} se`} condicoes={regra.aplicarSe ?? []} ctx={ctx} onChange={(aplicarSe) => { const { aplicarSe: _, ...resto } = regra; onChange(aplicarSe.length ? { ...resto, aplicarSe } : resto); }} />
-      <label className="mt-1 block">Valor quando a condição não for atendida<Input aria-label={`Senão de ${ctx.codigo}`} className="h-8 text-xs" placeholder="vazio" value={regra.senao === undefined || regra.senao === null ? "" : String(regra.senao)} onChange={(e) => { const { senao: _, ...resto } = regra; onChange(e.target.value === "" ? resto : { ...resto, senao: e.target.value }); }} /></label>
+      <label className="mt-1 block">Tipo do valor quando a condição não for atendida<select aria-label={`Tipo do senão de ${ctx.codigo}`} className={sel} value={regra.senao == null ? "vazio" : typeof regra.senao === "number" ? "numero" : "texto"} onChange={(e) => {
+        const { senao: _, ...resto } = regra;
+        onChange(e.target.value === "vazio" ? resto : { ...resto, senao: e.target.value === "numero" ? 0 : "0" });
+      }}><option value="vazio">Vazio</option><option value="numero">Número (0)</option><option value="texto">Texto (preservar)</option></select></label>
+      <label className="mt-1 block">Valor quando a condição não for atendida<Input aria-label={`Senão de ${ctx.codigo}`} className="h-8 text-xs" placeholder="vazio" value={regra.senao === undefined || regra.senao === null ? "" : String(regra.senao)} onChange={(e) => {
+        const { senao: _, ...resto } = regra;
+        if (e.target.value === "") onChange(resto);
+        else if (typeof regra.senao === "number") { const n = Number(e.target.value); if (Number.isFinite(n)) onChange({ ...resto, senao: n }); }
+        else onChange({ ...resto, senao: e.target.value });
+      }} /></label>
     </details>}
     {regra && <p className="text-muted-foreground">{descreverRegra(regra)}</p>}
   </div>;

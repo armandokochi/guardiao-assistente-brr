@@ -40,3 +40,5 @@
 - UI navigation/wizard rules: see src/lib/AGENTS.md.
 
 - T10 profiles add draft metadata only to version history; the active profile is unchanged until the dedicated confirmed CAS action, and rollback selects its origin — protects existing processings and prevents activation by saving another configuration.
+
+- T13 derives application guards only from an explicitly selected profile; its draft is history-only and compared read-only, with separate validation. Preserve prior definitions and activation until separately confirmed — prevents unrelated rule fixes and historical reprocessing.

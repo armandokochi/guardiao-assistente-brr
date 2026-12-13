@@ -106,3 +106,28 @@ export function criarDefinicaoT10(origem: DefinicaoPerfil): DefinicaoPerfil {
 }
 
 export const PERFIL_ROA_T10 = criarDefinicaoT10(PERFIL_ROA_PADRAO);
+
+
+/** T13 derives only application conditions from the explicitly selected version. */
+export const CAMPOS_T13 = ["NR_TUC", "NR_A1", "NR_A2", "NR_A3", "NR_A4", "NR_A5", "NR_A6", "UNIDADE", "Cod_UAR", "COD_ITEM", "QTD"] as const;
+export function criarDefinicaoT13(origem: DefinicaoPerfil): DefinicaoPerfil {
+  return {
+    ...origem,
+    campos: origem.campos.map((m) => {
+      if (!CAMPOS_T13.some(c => c === m.codigo) || !m.regra) return m;
+      const qtd = m.codigo === "QTD";
+      const aplicarSe = [se(campo("CD_NG"), "igual", qtd ? "1;2;3;4;5;6" : m.codigo === "Cod_UAR" ? "1" : "1;2")];
+      return {
+        ...m,
+        justificativa: qtd
+          ? "T13: QTD usa valor × sinal atual só em NG 1/2; zero numérico só em NG 3/4/5/6; NG vazio ou inexistente deixa nulo."
+          : `T13: ${m.codigo} somente em NG ${m.codigo === "Cod_UAR" ? "1" : "1/2"}; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. ${m.justificativa ?? ""}`.slice(0, 1000),
+        regra: {
+          ...m.regra, aplicarSe, senao: null,
+          // T13 gates the existing quantity/signal steps; it never changes their calculation.
+          passos: qtd ? m.regra.passos.map(p => p.tipo === "valor" || p.tipo === "sinal" ? { ...p, quando: [...(p.quando ?? []), ...ng12] } : p) : m.regra.passos,
+        },
+      };
+    }),
+  };
+}

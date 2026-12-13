@@ -1,0 +1,1326 @@
+{
+  "tipo": "T13",
+  "data": "2026-12-13T23:50:59.558Z",
+  "origemHash": "0b693ff77acaf5e53f0f7a973f51b6d98ae649705938d0239eefe3cbbc0f0611",
+  "destinoHash": "4a8a6f21174eaba00a603308ba5fc4b1fbe49bf4fea7972502ce37084f499bb2",
+  "suite": "32 testes T13 verdes; suíte completa em execução. Nenhuma ativação.",
+  "suiteVerde": false,
+  "gabaritos": [
+    {
+      "perfil": "v2 T10 vigente",
+      "percentual": 100,
+      "relido": 100,
+      "linhas": 2786
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "percentual": 100,
+      "relido": 100,
+      "linhas": 2786
+    }
+  ],
+  "campos": [
+    {
+      "campo": "NR_TUC",
+      "statusAntes": "FALHA",
+      "statusDepois": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": 190,
+          "depois": 190,
+          "esperado": "190",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C2",
+          "antes": 230,
+          "depois": 230,
+          "esperado": "230",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C10",
+          "antes": 190,
+          "depois": 190,
+          "esperado": "190",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C13",
+          "antes": 190,
+          "depois": 190,
+          "esperado": "190",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C14",
+          "antes": 190,
+          "depois": 190,
+          "esperado": "190",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": 190,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": 190,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": 190,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": 190,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": 190,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "NR_A1",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": "02",
+          "depois": "02",
+          "esperado": "02",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C2",
+          "antes": "10",
+          "depois": "10",
+          "esperado": "10",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C3",
+          "antes": "04",
+          "depois": "04",
+          "esperado": "04",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C10",
+          "antes": "02",
+          "depois": "02",
+          "esperado": "02",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C11",
+          "antes": "00",
+          "depois": "00",
+          "esperado": "00",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C12",
+          "antes": "00",
+          "depois": "00",
+          "esperado": "00",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C13",
+          "antes": "02",
+          "depois": "02",
+          "esperado": "02",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C14",
+          "antes": "02",
+          "depois": "02",
+          "esperado": "02",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "NR_A2",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": "02",
+          "depois": "02",
+          "esperado": "02",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C2",
+          "antes": "00",
+          "depois": "00",
+          "esperado": "00",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C3",
+          "antes": "15",
+          "depois": "15",
+          "esperado": "15",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C10",
+          "antes": "03",
+          "depois": "03",
+          "esperado": "03",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C11",
+          "antes": "00",
+          "depois": "00",
+          "esperado": "00",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C13",
+          "antes": "03",
+          "depois": "03",
+          "esperado": "03",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C14",
+          "antes": "03",
+          "depois": "03",
+          "esperado": "03",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "NR_A3",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": "04",
+          "depois": "04",
+          "esperado": "04",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "NR_A4",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": "67",
+          "depois": "67",
+          "esperado": "67",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "NR_A5",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": "02",
+          "depois": "02",
+          "esperado": "02",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "NR_A6",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": "00",
+          "depois": "00",
+          "esperado": "00",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "UNIDADE",
+      "statusAntes": "FALHA",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": "M",
+          "depois": "M",
+          "esperado": "M",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C2",
+          "antes": "UN",
+          "depois": "UN",
+          "esperado": "UN",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C3",
+          "antes": "UN",
+          "depois": "UN",
+          "esperado": "UN",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C10",
+          "antes": "M",
+          "depois": "M",
+          "esperado": "M",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C11",
+          "antes": "UN",
+          "depois": "UN",
+          "esperado": "UN",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C12",
+          "antes": "M",
+          "depois": "M",
+          "esperado": "M",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C13",
+          "antes": "M",
+          "depois": "M",
+          "esperado": "M",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C14",
+          "antes": "M",
+          "depois": "M",
+          "esperado": "M",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": "M",
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": "M",
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": "M",
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": "M",
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": "M",
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "Cod_UAR",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": 1,
+          "depois": 1,
+          "esperado": 1,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C2",
+          "antes": 1,
+          "depois": 1,
+          "esperado": 1,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C10",
+          "antes": 1,
+          "depois": 1,
+          "esperado": 1,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C11",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C13",
+          "antes": 1,
+          "depois": 1,
+          "esperado": 1,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C14",
+          "antes": 1,
+          "depois": 1,
+          "esperado": 1,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "COD_ITEM",
+      "statusAntes": "FALHA",
+      "statusDepois": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": 90283,
+          "depois": 90283,
+          "esperado": "90283",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C2",
+          "antes": "619109",
+          "depois": "619109",
+          "esperado": "619109",
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C3",
+          "antes": 90549,
+          "depois": 90549,
+          "esperado": "90549",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C4",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C10",
+          "antes": 90560,
+          "depois": 90560,
+          "esperado": "90560",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C11",
+          "antes": 90442,
+          "depois": 90442,
+          "esperado": "90442",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C12",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C13",
+          "antes": 90560,
+          "depois": 90560,
+          "esperado": "90560",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C14",
+          "antes": 90560,
+          "depois": 90560,
+          "esperado": "90560",
+          "statusAntes": "FALHA",
+          "statusDepois": "FALHA"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        }
+      ]
+    },
+    {
+      "campo": "QTD",
+      "statusAntes": "FALHA",
+      "statusDepois": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "antes": 50,
+          "depois": 50,
+          "esperado": 50,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C2",
+          "antes": 1,
+          "depois": 1,
+          "esperado": 1,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C3",
+          "antes": -3,
+          "depois": -3,
+          "esperado": -3,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4",
+          "antes": 0,
+          "depois": 0,
+          "esperado": 0,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7",
+          "antes": 0,
+          "depois": 0,
+          "esperado": 0,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C10",
+          "antes": 46.75,
+          "depois": 46.75,
+          "esperado": 46.75,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C13",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C14",
+          "antes": null,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C4 · residual",
+          "antes": 0,
+          "depois": 0,
+          "esperado": 0,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C5 · residual",
+          "antes": 0,
+          "depois": 0,
+          "esperado": 0,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C6 · residual",
+          "antes": 0,
+          "depois": 0,
+          "esperado": 0,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C7 · residual",
+          "antes": 0,
+          "depois": 0,
+          "esperado": 0,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "C8 · residual",
+          "antes": 0,
+          "depois": 0,
+          "esperado": 0,
+          "statusAntes": "OK",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "NG vazio · natureza 53",
+          "antes": 0,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "NG vazio · natureza 55",
+          "antes": 0,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "NG vazio · natureza 56",
+          "antes": 0,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "NG vazio · natureza 84",
+          "antes": 0,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        },
+        {
+          "caso": "NG vazio · natureza 96",
+          "antes": 0,
+          "depois": null,
+          "esperado": null,
+          "statusAntes": "FALHA",
+          "statusDepois": "OK"
+        }
+      ]
+    }
+  ],
+  "dependencias": [
+    "C1 COD_ITEM: FALHA herdada da v2, obtido 90283 (number) × esperado \"90283\"; tipo não corrigido em T13.",
+    "C1 NR_TUC: FALHA herdada da v2, obtido 190 (number) × esperado \"190\"; tipo não corrigido em T13.",
+    "C2 NR_TUC: FALHA herdada da v2, obtido 230 (number) × esperado \"230\"; tipo não corrigido em T13.",
+    "C3 COD_ITEM: FALHA herdada da v2, obtido 90549 (number) × esperado \"90549\"; tipo não corrigido em T13.",
+    "C10 COD_ITEM: FALHA herdada da v2, obtido 90560 (number) × esperado \"90560\"; tipo não corrigido em T13.",
+    "C10 NR_TUC: FALHA herdada da v2, obtido 190 (number) × esperado \"190\"; tipo não corrigido em T13.",
+    "C11 COD_ITEM: FALHA herdada da v2, obtido 90442 (number) × esperado \"90442\"; tipo não corrigido em T13.",
+    "C13 COD_ITEM: FALHA herdada da v2, obtido 90560 × esperado \"90560\"; não corrigida.",
+    "C13 NR_TUC: FALHA herdada da v2, obtido 190 × esperado \"190\"; não corrigida.",
+    "C14 COD_ITEM: FALHA herdada da v2, obtido 90560 × esperado \"90560\"; não corrigida.",
+    "C14 NR_TUC: FALHA herdada da v2, obtido 190 × esperado \"190\"; não corrigida.",
+    "C6: PARCIAL — aguardando correção própria do aviso/premissa do fallback CA 5; avisos atuais preservados.",
+    "C12: aviso de material ausente permanece pendente; premissa da tabela UNIDADE T10 preservada.",
+    "C13/C14: valores nulos corretos; aviso D/C não identifica a linha exigida, permanece dependência de correção própria.",
+    "T14 continua excluindo apenas natureza 9; 53/55/56/84/96 preservadas com NG vazio e aviso existente. Não ampliar filtro.",
+    "Sem alteração do motor, sinal, exportador, autenticação, prompts, IA ou versão vigente.",
+    "v2 T10 vigente: CD_NG 2786/2786 células preenchidas como TEXTO após exportação/releitura.",
+    "v2 T10 vigente: CD_CA 581/581 células preenchidas como TEXTO após exportação/releitura.",
+    "v3 T13 não ativa: CD_NG 2786/2786 células preenchidas como TEXTO após exportação/releitura.",
+    "v3 T13 não ativa: CD_CA 581/581 células preenchidas como TEXTO após exportação/releitura."
+  ],
+  "remocoes": [],
+  "celulas": [
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "NR_TUC",
+      "texto": 0,
+      "numero": 2106,
+      "vazio": 680,
+      "amostras": "P5: 230 (n); P6: 230 (n); P7: 615 (n)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "NR_A1",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "Q5: \"01\" (s); Q6: \"10\" (s); Q7: \"02\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "NR_A2",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "R5: \"00\" (s); R6: \"00\" (s); R7: \"00\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "NR_A3",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "S5: \"00\" (s); S6: \"00\" (s); S7: \"00\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "NR_A4",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "T5: \"00\" (s); T6: \"00\" (s); T7: \"00\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "NR_A5",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "U5: \"00\" (s); U6: \"00\" (s); U7: \"00\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "NR_A6",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "V5: \"00\" (s); V6: \"00\" (s); V7: \"00\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "UNIDADE",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "J5: \"UN\" (s); J6: \"UN\" (s); J7: \"UN\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "Cod_UAR",
+      "texto": 0,
+      "numero": 408,
+      "vazio": 2378,
+      "amostras": "AE5: 1 (n); AE6: 1 (n); AE7: 1 (n)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "COD_ITEM",
+      "texto": 4,
+      "numero": 2100,
+      "vazio": 682,
+      "amostras": "E6: \"619109\" (s); E7: \"643921\" (s); E10: \"648811\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "QTD",
+      "texto": 0,
+      "numero": 2786,
+      "vazio": 0,
+      "amostras": "I5: 2 (n); I6: 1 (n); I7: 34 (n)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "CD_NG",
+      "texto": 2786,
+      "numero": 0,
+      "vazio": 0,
+      "amostras": "F5: \"1\" (s); F6: \"1\" (s); F7: \"1\" (s)"
+    },
+    {
+      "perfil": "v2 T10 vigente",
+      "campo": "CD_CA",
+      "texto": 581,
+      "numero": 0,
+      "vazio": 2205,
+      "amostras": "G44: \"5\" (s); G45: \"5\" (s); G164: \"5\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "NR_TUC",
+      "texto": 0,
+      "numero": 2106,
+      "vazio": 680,
+      "amostras": "P5: 230 (n); P6: 230 (n); P7: 615 (n)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "NR_A1",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "Q5: \"01\" (s); Q6: \"10\" (s); Q7: \"02\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "NR_A2",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "R5: \"00\" (s); R6: \"00\" (s); R7: \"00\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "NR_A3",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "S5: \"00\" (s); S6: \"00\" (s); S7: \"00\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "NR_A4",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "T5: \"00\" (s); T6: \"00\" (s); T7: \"00\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "NR_A5",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "U5: \"00\" (s); U6: \"00\" (s); U7: \"00\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "NR_A6",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "V5: \"00\" (s); V6: \"00\" (s); V7: \"00\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "UNIDADE",
+      "texto": 2106,
+      "numero": 0,
+      "vazio": 680,
+      "amostras": "J5: \"UN\" (s); J6: \"UN\" (s); J7: \"UN\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "Cod_UAR",
+      "texto": 0,
+      "numero": 408,
+      "vazio": 2378,
+      "amostras": "AE5: 1 (n); AE6: 1 (n); AE7: 1 (n)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "COD_ITEM",
+      "texto": 4,
+      "numero": 2100,
+      "vazio": 682,
+      "amostras": "E6: \"619109\" (s); E7: \"643921\" (s); E10: \"648811\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "QTD",
+      "texto": 0,
+      "numero": 2786,
+      "vazio": 0,
+      "amostras": "I5: 2 (n); I6: 1 (n); I7: 34 (n)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "CD_NG",
+      "texto": 2786,
+      "numero": 0,
+      "vazio": 0,
+      "amostras": "F5: \"1\" (s); F6: \"1\" (s); F7: \"1\" (s)"
+    },
+    {
+      "perfil": "v3 T13 não ativa",
+      "campo": "CD_CA",
+      "texto": 581,
+      "numero": 0,
+      "vazio": 2205,
+      "amostras": "G44: \"5\" (s); G45: \"5\" (s); G164: \"5\" (s)"
+    }
+  ]
+}

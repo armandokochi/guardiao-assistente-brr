@@ -43,7 +43,10 @@ export const validacaoT10Schema = z.object({
   dependencias: z.array(z.string()), remocoes: z.array(z.object({ natureza: z.string(), linhas: z.number(), valor: z.number() })),
 });
 export type ValidacaoT10 = z.infer<typeof validacaoT10Schema>;
-export type VersaoPerfil = { versao: number; criadoPor: string; motivo: string; criadoEm: string; definicao: DefinicaoPerfil; estado: string; origemVersao: number | null; validacao: ValidacaoT10 | null };
+/** T13 evidence is distinct from immutable T10 validation and never authorizes activation. */
+export const validacaoT13Schema = validacaoT10Schema.omit({ t10Hash: true }).extend({ tipo: z.literal("T13"), destinoHash: z.string(), celulas: z.array(z.object({ perfil: z.string(), campo: z.string(), texto: z.number(), numero: z.number(), vazio: z.number(), amostras: z.string() })).optional() });
+export type ValidacaoT13 = z.infer<typeof validacaoT13Schema>;
+export type VersaoPerfil = { versao: number; criadoPor: string; motivo: string; criadoEm: string; definicao: DefinicaoPerfil; estado: string; origemVersao: number | null; validacao: ValidacaoT10 | null; validacaoT13?: ValidacaoT13 };
 export const criarT10Schema = z.object({ perfilId: z.string().uuid(), versaoAnterior: z.number().int().positive() });
 export const selecionarT10Schema = criarT10Schema.extend({ destino: z.number().int().positive(), confirmado: z.literal(true), retorno: z.boolean() });
 

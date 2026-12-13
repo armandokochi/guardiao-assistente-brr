@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import type { ValidacaoT10 } from './perfis';
+import type { ValidacaoT10, ValidacaoT13 } from './perfis';
 
 export type Suporte = 'Sim' | 'Parcial' | 'Não';
 export type StatusConformidade = 'OK' | 'PARCIAL' | 'FALHA';
@@ -101,4 +101,31 @@ export function relatorioT10Excel(r: ValidacaoT10): Uint8Array {
   aba('Sem mapeamento',[['Natureza removida em memória','Linhas','Valor afetado'],...r.remocoes.map(x=>[x.natureza,x.linhas,x.valor])]);
   aba('Dependências',[['Não implementar nesta etapa'],...r.dependencias.map(x=>[x])]);
   return new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}) as ArrayBuffer);
+}
+
+
+/** Isolated T13 audit: strict type failures remain visible; no activation claim. */
+export function relatorioT13Markdown(r: ValidacaoT13): string {
+  const placar = (lado: 'statusAntes' | 'statusDepois') => ['OK','PARCIAL','FALHA'].map(s => `${r.campos.filter(c => c[lado] === s).length} ${s}`).join(' / ');
+  return ['# ROA — T13 · v3 não ativa', `Data: ${r.data}`, 'Origem v2 vigente; destino v3 não ativo. Nenhum perfil anterior substituído. Sem ativação, IA ou reprocessamento.',
+    `Placar estrito dos 11 campos: ${placar('statusAntes')} → ${placar('statusDepois')}.`,
+    'A condição T13 foi verificada separadamente: fora de NG 1/2 os campos materiais ficam nulos; Cod_UAR só NG 1; QTD é zero só em NG 3/4/5/6 e nula para NG vazio. Tipos herdados divergentes não foram corrigidos nem tratados como OK.',
+    `Suíte: ${r.suite}`, `SHA-256 origem: ${r.origemHash}`, `SHA-256 destino: ${r.destinoHash}`,
+    '\n## Antes e depois por campo e caso', '|Campo|Caso|Antes|Depois|Esperado|Status antes|Status depois|', '|---|---|---|---|---|---|---|',
+    ...r.campos.flatMap(c => c.comparacoes.map(x => `|${c.campo}|${esc(x.caso)}|${esc(mostrarValor(x.antes))}|${esc(mostrarValor(x.depois))}|${esc(mostrarValor(x.esperado))}|${x.statusAntes}|${x.statusDepois}|`)),
+    '\n## Gabarito e exportação/releitura', ...r.gabaritos.map(g => `- ${g.perfil}: ${g.percentual}% / releitura ${g.relido}% / ${g.linhas} linhas.`),
+    '\n## Tipos reais de células exportadas', '|Versão|Campo|Texto|Número|Vazio|Amostras|', '|---|---|---|---|---|---|',
+    ...(r.celulas ?? []).map(c => `|${c.perfil}|${c.campo}|${c.texto}|${c.numero}|${c.vazio}|${esc(c.amostras)}|`),
+    '\n## Dependências — não corrigidas', ...r.dependencias.map(d => `- ${d}`),
+  ].join('\n');
+}
+export function relatorioT13Excel(r: ValidacaoT13): Uint8Array {
+  const wb = XLSX.utils.book_new();
+  const aba = (nome: string, linhas: unknown[][]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(linhas), nome);
+  aba('Resumo', [['T13 — v3 não ativa'], ['Origem','v2 vigente'], ['Destino','v3 não ativa'], ['Data',r.data], ['Suíte',r.suite], ['Origem SHA-256',r.origemHash], ['Destino SHA-256',r.destinoHash], ['Campo','Antes','Depois'], ...r.campos.map(c => [c.campo,c.statusAntes,c.statusDepois])]);
+  aba('Antes e depois', [['Campo','Caso','Antes','Depois','Esperado','Status antes','Status depois'], ...r.campos.flatMap(c => c.comparacoes.map(x => [c.campo,x.caso,mostrarValor(x.antes),mostrarValor(x.depois),mostrarValor(x.esperado),x.statusAntes,x.statusDepois]))]);
+  aba('Gabarito', [['Versão','Percentual','Após exportar e reler','Linhas'], ...r.gabaritos.map(g => [g.perfil,g.percentual,g.relido,g.linhas])]);
+  aba('Tipos das células', [['Versão','Campo','Texto','Número','Vazio','Amostras'], ...(r.celulas ?? []).map(c => [c.perfil,c.campo,c.texto,c.numero,c.vazio,c.amostras])]);
+  aba('Dependências', [['Pendências preservadas'], ...r.dependencias.map(d => [d])]);
+  return new Uint8Array(XLSX.write(wb, { type:'array', bookType:'xlsx' }) as ArrayBuffer);
 }

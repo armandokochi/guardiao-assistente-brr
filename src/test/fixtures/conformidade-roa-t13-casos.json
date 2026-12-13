@@ -1,0 +1,41 @@
+{
+  "descricao": "Contraprovas T13 aprovadas por Luis. Não substituem C1–C14 nem o gabarito oficial.",
+  "residuais": {
+    "tuc": 190,
+    "tb": 0,
+    "a2": 0,
+    "a3": 0,
+    "a4": 0,
+    "a5": 0,
+    "a6": 0,
+    "uar": 1,
+    "cod_material": "0090560",
+    "qtdund_fsc_lct": 46.75,
+    "inddeb_crd_lct": "D"
+  },
+  "semNg": [
+    53,
+    55,
+    56,
+    84,
+    96
+  ],
+  "ngNaoMaterial": [
+    "3",
+    "4",
+    "5",
+    "6"
+  ],
+  "vazios": [
+    "NR_TUC",
+    "NR_A1",
+    "NR_A2",
+    "NR_A3",
+    "NR_A4",
+    "NR_A5",
+    "NR_A6",
+    "UNIDADE",
+    "COD_ITEM",
+    "Cod_UAR"
+  ]
+}

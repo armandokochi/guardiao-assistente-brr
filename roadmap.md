@@ -1,3 +1,10 @@
+# T13 isolado — v3 não ativa
+- [x] COD_ITEM antes/depois de CD_NG e layout real invertido passam com motor intacto.
+- [x] Derivação somente de T13; editor com escolha explícita Vazio/Número e seis configurações antigas sem alteração.
+- [ ] C1–C14, NG vazio/5/6, residuais, exportação/releitura, conformidade e suíte completa.
+- [ ] Criar somente v3 histórica não ativa da v2 vigente; conferir hashes v1/v2 e registros anteriores intactos.
+- [ ] Relatório T13 antes/depois e verificação da tela; parar sem ativar ou iniciar outra correção.
+
 # Ativação T10 — confirmação explícita de Luis
 - [x] Confirmar no diálogo a troca v1 → v2 somente para próximas gerações.
 - [x] Ativar v2 de forma atômica com versão esperada 1 e validação/gabaritos aprovados.

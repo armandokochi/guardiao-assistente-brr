@@ -1,4 +1,4 @@
-import { ativacaoT10Permitida, criarT10Schema, definicaoPerfilSchema, salvarPerfilSchema, selecionarT10Schema, validacaoT10Schema, type Perfil, type VersaoPerfil } from "./perfis";
+import { ativacaoT10Permitida, criarT10Schema, definicaoPerfilSchema, salvarPerfilSchema, selecionarT10Schema, validacaoT10Schema, validacaoT13Schema, type Perfil, type VersaoPerfil } from "./perfis";
 import { criarDefinicaoT10, NOME_PERFIL_ROA, PERFIL_ROA_PADRAO } from "./perfil-roa-padrao";
 import evidenciaT10 from "@/test/fixtures/conformidade-roa-relatorio-t10.json";
 
@@ -37,7 +37,7 @@ export async function lerVersoesPerfil(perfilId: string) {
   const { db } = await acesso();
   const { data, error } = await db.from("perfis_configuracao_versoes").select("versao,criado_por,motivo,created_at,definicao,estado,origem_versao,validacao").eq("perfil_id", perfilId).order("versao", { ascending: false }).limit(50);
   if (error) throw new Error("Não foi possível carregar o histórico do perfil.");
-  return (data ?? []).flatMap((v): VersaoPerfil[] => { const d = definicaoPerfilSchema.safeParse(v.definicao); const validacao = validacaoT10Schema.safeParse(v.validacao); return d.success ? [{ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, definicao: d.data, estado: v.estado, origemVersao: v.origem_versao, validacao: validacao.success ? validacao.data : null }] : []; });
+  return (data ?? []).flatMap((v): VersaoPerfil[] => { const d = definicaoPerfilSchema.safeParse(v.definicao); const validacao = validacaoT10Schema.safeParse(v.validacao); const t13 = validacaoT13Schema.safeParse(v.validacao); return d.success ? [{ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, definicao: d.data, estado: v.estado, origemVersao: v.origem_versao, validacao: validacao.success ? validacao.data : null, ...(t13.success ? { validacaoT13: t13.data } : {}) }] : []; });
 }
 
 /** Nova versão por compare-and-swap; versões anteriores ficam no histórico. */
