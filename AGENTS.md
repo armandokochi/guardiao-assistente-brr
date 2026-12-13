@@ -37,4 +37,4 @@
 - Entregas merge cumulative snapshots by unique front keys; conflicts abort and choices use compare-and-swap. Final export requires front-aware coverage or approved waivers. Corrections atomically commit immutable file paths, coverage and findings — prevents data loss and stale exports.
 
 - See src/lib/AGENTS.md.
-- Navigation groups and breadcrumbs come from `src/lib/navegacao.ts` (rendered by `src/components/Navegacao.tsx`); the work context (`src/lib/contexto-trabalho.ts`) is a browser-only preference that pre-fills empty selections and mirrors screen choices, never overriding work in progress — one source for menu/breadcrumb and no data changes.
+- Menu/breadcrumb come from `src/lib/navegacao.ts`; work context (`contexto-trabalho.ts`) is browser-only, pre-fills empty selections, never overrides work in progress.
