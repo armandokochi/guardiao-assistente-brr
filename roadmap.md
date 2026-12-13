@@ -1,9 +1,10 @@
 # Correção aprovada dos esperados CD_NG/CD_CA — somente auditoria
-- [ ] Corrigir esperados para texto, reexecutar origem Cloud/T10 e contrato local sem mascarar divergências.
-- [ ] Conferir tipo das células exportadas, suíte completa e novo relatório T10 com antes/depois.
+- [x] Esperados C1–C14 CD_NG/CD_CA corrigidos para texto; todas as entradas e demais esperados preservados. Origem Cloud/T10 corretos no tipo; contrato local inteiro permanece FALHA.
+- [x] Tipos exportados do Cloud: CD_NG 2786/2786 e CD_CA 581/581 textos; contrato local exporta números, divergência explícita. Novo relatório T10 antes/depois concluído.
 - [x] Novo gabarito recebido (PARA_ROA_GABARITO-2.xlsx), CD_NG/CD_CA como texto; substituir a fixture pelo arquivo exato, sem conversão.
-- [ ] Reexecutar conformidade, gabarito e suíte completa com a nova cópia oficial.
-- [ ] T10 permanece não ativa; motor, regras, perfis e exportador intocados.
+- [x] Suíte final com novo gabarito: 476 testes em 63 arquivos, zero falhas/pulados. Quatro definições (Cloud/local, origem/T10) = 100% inclusive exportação/releitura.
+- [x] T10 permanece não ativa; motor, regras, perfis e exportador intocados. Não iniciar outra correção.
+- [ ] Ativação e próximas correções aguardam confirmação explícita de Luis; aviso C6 e demais dependências preservados.
 
 # T10 — tabela de domínio, somente correção aprovada
 - [ ] Ativação depende da confirmação explícita de Luis; v2 permanece NÃO ativa. Não iniciar outro tipo de regra.
