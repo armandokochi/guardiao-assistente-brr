@@ -17,3 +17,7 @@
 
 # ROA
 - ROA is one output row per base entry; closed-work selection uses optional structured `juncao.filtros` and `roa.ts` deterministic checks run inside `checagensAutomaticas` when ROA codes are present — keeps old configurations valid and no free code.
+
+# Output types
+- Direct-origin values keep their source type (text keeps leading zeros); optional per-field `tipoSaida` (texto/inteiro/decimal/data) or the layout-suggested type (type row, cell format, Dt_/Vl_ prefixes) is applied by fixed conversions in `tipos-saida.ts`; dates are stored as Excel serials and shown as dd/mm/aaaa only in the UI; only Vl_* fields round to 2 decimals — preserves ROA codes and real dates.
+- The exporter writes date serials (and legacy dd/mm/aaaa text in date-styled cells) as numbers with the template cell style — keeps the official date format.

@@ -1,3 +1,7 @@
+# Tipos de saída — aprovado
+- [x] Origem direta preserva tipo; datas reais; tipo de saída por campo; 2 casas só em monetários.
+- [ ] Validar com movimento-obra-odi.xlsx real (aguarda o arquivo).
+
 # Quadro ROA — aprovado
 - [x] Filtros estruturados opcionais da base (obra encerrada) no DE × PARA, junção e Processamentos.
 - [x] Conferências automáticas do ROA na Análise (obrigatórios, datas, números, flags 0/1, CNPJ, identificador único).

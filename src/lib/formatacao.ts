@@ -3,6 +3,7 @@ import { z } from "zod";
 import { normalizarData, normalizarNumero, type Linha } from "./planilha";
 import { calculoSchema, executarCalculo, somarRegistros, chaveCalculo, type Calculo } from "./calculos-formatacao";
 import type { AbaLayout } from "./layout-aneel";
+import { converterSaida, ehMonetario, arredondar2, tipoSaidaSchema, tipoSugerido } from "./tipos-saida";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
 export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[] };
@@ -14,6 +15,8 @@ export const itemMapaSchema = z.object({
   justificativa: z.string().max(1000).optional(),
   calculo: calculoSchema.nullable().optional(),
   revisado: z.boolean().optional(),
+  /** Tipo de saída escolhido para o campo; sem ele vale a sugestão do layout. */
+  tipoSaida: tipoSaidaSchema.optional(),
 });
 export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300) });
 /** Filtro estruturado sobre a base (ex.: somente obras encerradas). Opcional: configurações antigas seguem válidas. */
@@ -117,13 +120,11 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
 
 const chave = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim().toUpperCase());
 
-function normalizar(v: unknown) {
-  if (v === null || v === undefined || v === "") return null;
-  const d = normalizarData(v);
-  if (d) return d;
-  const n = normalizarNumero(v);
-  if (n !== null) return n;
-  return typeof v === "string" ? v.trim() : v;
+/** Origem direta: preserva o tipo original (texto, número, Date); só remove espaços nas pontas. */
+function limpar(v: unknown) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string") return v.trim() === "" ? null : v.trim();
+  return v;
 }
 
 /** Every input row participates in keyed indexes; ambiguous direct values stay blank with a warning. */
@@ -168,7 +169,7 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
     };
     const direto = (rs: Linha[], coluna: string): Linha[string] => {
       if (!rs.length) return null;
-      const valores = rs.map((r) => normalizar(r[coluna]));
+      const valores = rs.map((r) => limpar(r[coluna]));
       if (new Set(valores.map((v) => JSON.stringify(v))).size > 1) { avisos.add(`Valores diferentes em "${coluna}" para a mesma chave/grupo: campo deixado em branco. Use somatório ou revise a ligação.`); return null; }
       return valores[0] ?? null;
     };
@@ -181,12 +182,18 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
           const cacheKey = o.escopo === "total" ? `${m.calculo!.operacao}:${JSON.stringify(o)}` : o.fonte !== base.id && ix && chaveUnica ? `${m.calculo!.operacao}:${JSON.stringify(o)}:${chave(lb[ix.lig.chaveBase])}` : null;
           if (cacheKey && cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
           const rs = registros(o.fonte, o.escopo === "total").filter((r) => o.filtros.every((f) => chaveCalculo(r[f.coluna]) === chaveCalculo(f.valor)));
-          const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : m.calculo!.operacao === "composicao" ? (() => { const v = direto(rs, o.coluna); return v == null ? null : String(v); })() : normalizarNumero(direto(rs, o.coluna));
+          const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : m.calculo!.operacao === "composicao" ? (() => { const v = direto(rs, o.coluna); return v == null ? null : normalizarData(v) ?? String(v); })() : normalizarNumero(direto(rs, o.coluna));
           if (cacheKey) cache.set(cacheKey, resultado);
           return resultado;
         });
         if (out[c.codigo] === null) avisos.add(`Cálculo de ${c.codigo} sem dados suficientes, com valor inválido ou divisão por zero: deixado em branco.`);
-      } else if (m?.origem) out[c.codigo] = direto(registros(m.origem.fonte), m.origem.coluna);
+        else if (typeof out[c.codigo] === "number" && ehMonetario(c.codigo)) out[c.codigo] = arredondar2(out[c.codigo] as number);
+      } else if (m?.origem) {
+        const tipo = m.tipoSaida ?? tipoSugerido(c);
+        const r = converterSaida(direto(registros(m.origem.fonte), m.origem.coluna), tipo, c.codigo);
+        if (r.invalido) avisos.add(`Valor de ${c.codigo} incompatível com o tipo de saída "${tipo}": deixado em branco.`);
+        out[c.codigo] = r.valor;
+      }
       else out[c.codigo] = null;
     }
     if (faltou) semLigacao++;

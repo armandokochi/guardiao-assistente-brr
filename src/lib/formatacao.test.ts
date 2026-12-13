@@ -141,7 +141,7 @@ describe("formatação Aneel", () => {
       { codigo: "txt_Desc", origem: { fonte: b.id, coluna: "DESC" } },
     ];
     const r = consolidar([a, b], { base: a.id, ligacoes: [{ fonte: b.id, chaveBase: "ODI", chaveFonte: "NUM_ODI" }] }, mapa, destino);
-    expect(r.linhas).toEqual([{ Cd_ODI: 100, Vl_VOC: 1234.5, txt_Desc: "Rede" }, { Cd_ODI: 200, Vl_VOC: 10, txt_Desc: null }]);
+    expect(r.linhas).toEqual([{ Cd_ODI: "100", Vl_VOC: 1234.5, txt_Desc: "Rede" }, { Cd_ODI: "200", Vl_VOC: 10, txt_Desc: null }]);
     expect(r.semLigacao).toBe(1);
   });
   it("descarta origem inventada pela IA", () => {

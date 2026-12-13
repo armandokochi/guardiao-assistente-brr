@@ -1,4 +1,5 @@
 import { documentosPadrao } from "@/lib/documentos-padrao";
+import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { abasPermitidas } from "@/lib/configuracao-administrativa";
 import { ESPACO_FORMATACAO, catalogar, fontesAusentes, type EspacoFormatacao } from "@/lib/configuracao-de-para";
 import { registrarCatalogo } from "@/lib/configuracao-de-para.functions";
@@ -467,7 +468,7 @@ function Formatacao() {
           <Table>
             <TableHeader><TableRow>{destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}</TableHead>)}</TableRow></TableHeader>
             <TableBody>
-              {saida.linhas.slice(0, 20).map((l, i) => <TableRow key={i}>{destino.colunas.map((c) => <TableCell key={c.codigo}>{String(l[c.codigo] ?? "")}</TableCell>)}</TableRow>)}
+              {saida.linhas.slice(0, 20).map((l, i) => <TableRow key={i}>{destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(l[c.codigo], mapa.find((m) => m.codigo === c.codigo)?.tipoSaida ?? tipoSugerido(c))}</TableCell>)}</TableRow>)}
             </TableBody>
           </Table>
         </Card>
@@ -504,7 +505,7 @@ function Formatacao() {
           </details>
           <p className="my-2 text-xs text-muted-foreground">Prévia do resultado salvo: {Math.min(20, antigo.linhas.length)} de {antigo.linhas.length} linhas.</p>
           <Table><TableHeader><TableRow>{antigo.destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}</TableHead>)}</TableRow></TableHeader>
-            <TableBody>{antigo.linhas.slice(0, 20).map((linha, i) => <TableRow key={i}>{antigo.destino.colunas.map((c) => <TableCell key={c.codigo}>{String(linha[c.codigo] ?? "")}</TableCell>)}</TableRow>)}</TableBody>
+            <TableBody>{antigo.linhas.slice(0, 20).map((linha, i) => <TableRow key={i}>{antigo.destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(linha[c.codigo], tipoSugerido(c))}</TableCell>)}</TableRow>)}</TableBody>
           </Table>
         </Card>
       )}

@@ -1,7 +1,10 @@
 import * as XLSX from "xlsx";
 import { z } from "zod";
 
-export const colunaLayoutSchema = z.object({ nome: z.string().max(300), codigo: z.string().max(120) });
+import { tipoSaidaSchema, tipoDeDescricao, tipoDeFormato } from "./tipos-saida";
+
+/** `tipo` é opcional: sugestão lida da linha de tipos ou do formato da célula do layout. */
+export const colunaLayoutSchema = z.object({ nome: z.string().max(300), codigo: z.string().max(120), tipo: tipoSaidaSchema.optional() });
 export const abaLayoutSchema = z.object({
   aba: z.string().max(120),
   titulo: z.string().max(300),
@@ -91,7 +94,8 @@ export function lerEstrutura(linhasPorAba: Array<{ aba: string; linhas: unknown[
     }
     const nomes = linhas[iNome] ?? [];
     let cod = linhas[iNome + 1] ?? [];
-    if (cod.filter((c) => texto(c)).every((c) => TIPOS_DADO.test(texto(c)))) cod = linhas[iNome + 2] ?? [];
+    let tipos: unknown[] = [];
+    if (cod.filter((c) => texto(c)).every((c) => TIPOS_DADO.test(texto(c)))) { tipos = cod; cod = linhas[iNome + 2] ?? []; }
     const preenchidosCod = cod.filter((c) => texto(c));
     // Linha de códigos quando a maioria das células parece código técnico (algumas têm espaço por erro de digitação).
     const usaCodigo = preenchidosCod.length >= 2 && preenchidosCod.filter((c) => ehCodigo(texto(c))).length >= preenchidosCod.length * 0.7;
@@ -103,18 +107,36 @@ export function lerEstrutura(linhasPorAba: Array<{ aba: string; linhas: unknown[
       let codigo = usaCodigo && texto(cod[j]) ? texto(cod[j]).replace(/\s+/g, "") : nome;
       while (vistos.has(codigo)) codigo = `${codigo}_${j}`;
       vistos.add(codigo);
-      colunas.push({ nome, codigo });
+      const tipo = tipoDeDescricao(tipos[j]);
+      colunas.push(tipo ? { nome, codigo, tipo } : { nome, codigo });
     });
     return { aba, titulo, colunas };
   });
 }
 
 export async function lerLayoutArquivo(file: File): Promise<AbaLayout[]> {
-  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
-  return lerEstrutura(
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true, cellNF: true, cellStyles: true });
+  return aplicarFormatosCelula(wb, lerEstrutura(
     wb.SheetNames.map((aba) => ({
       aba,
       linhas: XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[aba]!, { header: 1, defval: null, range: 0 }).slice(0, 12),
     })),
-  );
+  ));
+}
+
+/** Sem linha de tipos, usa o formato da célula da primeira linha de dados ("@", "yyyy-mm-dd"...) como sugestão. */
+export function aplicarFormatosCelula(wb: XLSX.WorkBook, estrutura: AbaLayout[]): AbaLayout[] {
+  return estrutura.map((a) => {
+    const ws = wb.Sheets[a.aba];
+    if (!ws || !a.colunas.length || a.colunas.every((c) => c.tipo)) return a;
+    const frente = frentesLayout(wb, [a])[a.aba]?.[0];
+    if (!frente) return a;
+    return { ...a, colunas: a.colunas.map((c, j) => {
+      if (c.tipo) return c;
+      const col = frente.indices[j] ?? -1;
+      const cel = col >= 0 ? ws[XLSX.utils.encode_cell({ r: frente.inicio, c: col })] : undefined;
+      const tipo = tipoDeFormato(cel?.z);
+      return tipo ? { ...c, tipo } : c;
+    }) };
+  });
 }

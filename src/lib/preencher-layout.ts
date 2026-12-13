@@ -2,6 +2,7 @@ import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import * as XLSX from "xlsx";
 import type { AbaLayout } from "./layout-aneel";
 import { lerEstrutura, frentesLayout, valorFixoModelo } from "./layout-aneel";
+import { paraSerialData, tipoDeFormato } from "./tipos-saida";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const norm = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, "").toUpperCase();
@@ -21,6 +22,10 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
   const styles = zip["xl/styles.xml"] ? xml(zip["xl/styles.xml"]!) : null;
   const fonts = styles ? elems(elems(styles, "fonts")[0]!, "font") : [];
   const xfs = styles ? elems(elems(styles, "cellXfs")[0]!, "xf") : [];
+  const formatos = new Map((styles ? elems(styles, "numFmt") : []).map((f) => [f.getAttribute("numFmtId"), f.getAttribute("formatCode") ?? ""]));
+  const DATAS_NATIVAS = new Set(["14", "15", "16", "17", "18", "19", "20", "21", "22", "45", "46", "47"]);
+  /** Estilo com formato de data (nativo ou personalizado, ex.: yyyy-mm-dd). */
+  const estiloData = new Set(xfs.flatMap((xf, i) => { const id = xf.getAttribute("numFmtId") ?? "0"; return DATAS_NATIVAS.has(id) || tipoDeFormato(formatos.get(id)) === "data" ? [String(i)] : []; }));
   const negrito = new Set(xfs.flatMap((xf, i) => { const f = fonts[Number(xf.getAttribute("fontId"))]; return f && elems(f, "b").some((b) => b.getAttribute("val") !== "0") ? [String(i)] : []; }));
   const relacionamentos = new Map(elems(xml(rels), "Relationship").map((r) => [r.getAttribute("Id"), r.getAttribute("Target") ?? ""]));
   const sheets = elems(xml(workbook), "sheet");
@@ -129,7 +134,7 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
         sheetData.insertBefore(row, next ?? null); rows.set(numero, row);
       }
       (area?.colunas ?? a.colunas).forEach((c, j) => {
-        const valor = linha[c.codigo];
+        let valor = linha[c.codigo];
         const col = area?.indices[j] ?? cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
         if (fixa && (area ? area.colunasFixas.includes(c.codigo) : colunasFixas.has(col))) return;
         const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
@@ -151,6 +156,11 @@ export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: 
           row!.insertBefore(cell, next ?? null);
         }
         while (cell.firstChild) cell.removeChild(cell.firstChild);
+        // Datas: gravadas como serial numérico no formato de data da célula do modelo.
+        if (valor instanceof Date || typeof valor === "string" && estiloData.has(cell.getAttribute("s") ?? "")) {
+          const serial = paraSerialData(valor);
+          if (serial !== null) valor = serial;
+        }
         if (typeof valor === "number" && Number.isFinite(valor) || typeof valor === "boolean") {
           cell.setAttribute("t", typeof valor === "boolean" ? "b" : "n");
           const v = doc.createElementNS(NS, "v"); v.textContent = typeof valor === "boolean" ? valor ? "1" : "0" : String(valor); cell.appendChild(v);
