@@ -1,5 +1,5 @@
 {
-  "descricao": "Entradas e esperados C1–C12 aprovados por Luis. Complementos de C1 (a4=67, a5=2, a6=0) e C10 (indicador D, valor 1199,93 e demais campos) fornecidos explicitamente em 13/12/2026. O restante dos casos foi preservado. C13/C14 são contraprovas suplementares de sinal, executadas separadamente, sem alterar a sequência original. Nenhum esperado é derivado da saída; avisos exigidos são conferidos separadamente.",
+  "descricao": "Entradas e esperados C1–C12 aprovados por Luis. Complementos de C1 (a4=67, a5=2, a6=0) e C10 (indicador D, valor 1199,93 e demais campos) fornecidos explicitamente em 13/12/2026. O restante dos casos foi preservado. C13/C14 são contraprovas suplementares de sinal, executadas separadamente, sem alterar a sequência original. CD_NG e CD_CA: esperados corrigidos por Luis para TEXTO em 13/12/2026; vazio continua nulo. QTD/VL_TOT e flags permanecem numéricos, data e demais textos preservados. Nenhum esperado é derivado da saída; avisos exigidos são conferidos separadamente.",
   "casos": [
     {
       "id": "C1",
@@ -36,7 +36,7 @@
         "CD_SUBODI": "1126-18",
         "CD_CLS_CUSTO": 190601032,
         "COD_ITEM": "90283",
-        "CD_NG": 1,
+        "CD_NG": "1",
         "CD_CA": null,
         "QTD": 50,
         "UNIDADE": "M",
@@ -82,7 +82,7 @@
       },
       "esperado": {
         "COD_ITEM": "619109",
-        "CD_NG": 1,
+        "CD_NG": "1",
         "QTD": 1,
         "UNIDADE": "UN",
         "NR_TUC": "230",
@@ -133,8 +133,8 @@
         "chave_primaria": "C4"
       },
       "esperado": {
-        "CD_NG": 3,
-        "CD_CA": 3,
+        "CD_NG": "3",
+        "CD_CA": "3",
         "QTD": 0,
         "VL_TOT": 12527.5,
         "COD_ITEM": null,
@@ -163,8 +163,8 @@
         "chave_primaria": "C5"
       },
       "esperado": {
-        "CD_NG": 3,
-        "CD_CA": 4,
+        "CD_NG": "3",
+        "CD_CA": "4",
         "IDE_RO_ANALITICO": 5
       },
       "avisosEsperados": [],
@@ -180,8 +180,8 @@
         "chave_primaria": "C6"
       },
       "esperado": {
-        "CD_NG": 3,
-        "CD_CA": 5,
+        "CD_NG": "3",
+        "CD_CA": "5",
         "IDE_RO_ANALITICO": 6
       },
       "avisosEsperados": [
@@ -203,8 +203,8 @@
         "chave_primaria": "C7"
       },
       "esperado": {
-        "CD_NG": 4,
-        "CD_CA": 1,
+        "CD_NG": "4",
+        "CD_CA": "1",
         "QTD": 0,
         "TXT_NOM_FORN": "TRANSPORTADORA CATAGUASES LTDA",
         "TXT_NF": "9344",
@@ -231,8 +231,8 @@
         "chave_primaria": "C8"
       },
       "esperado": {
-        "CD_NG": 4,
-        "CD_CA": 6,
+        "CD_NG": "4",
+        "CD_CA": "6",
         "NR_SERIENF": "J0X",
         "CNPJ_FORN": "19765635000108",
         "TXT_NF": "342",
@@ -280,7 +280,7 @@
         "NR_TUC": "190",
         "NR_A1": "02",
         "NR_A2": "03",
-        "CD_NG": 1,
+        "CD_NG": "1",
         "Cod_UAR": 1
       },
       "avisosEsperados": [],
@@ -310,7 +310,7 @@
       },
       "esperado": {
         "FLG_INCOR_OE": 1,
-        "CD_NG": 2,
+        "CD_NG": "2",
         "COD_ITEM": "90442",
         "UNIDADE": "UN",
         "NR_A1": "00",
@@ -338,7 +338,7 @@
         "chave_primaria": "C12"
       },
       "esperado": {
-        "CD_NG": 2,
+        "CD_NG": "2",
         "COD_ITEM": null,
         "UNIDADE": "M",
         "NR_A1": "00",
@@ -377,7 +377,7 @@
         "NR_TUC": "190",
         "NR_A1": "02",
         "NR_A2": "03",
-        "CD_NG": 1,
+        "CD_NG": "1",
         "Cod_UAR": 1
       },
       "avisoEsperado": "indicador D/C ausente ou inválido na linha 1"
@@ -407,7 +407,7 @@
         "NR_TUC": "190",
         "NR_A1": "02",
         "NR_A2": "03",
-        "CD_NG": 1,
+        "CD_NG": "1",
         "Cod_UAR": 1
       },
       "avisoEsperado": "indicador D/C ausente ou inválido na linha 1"

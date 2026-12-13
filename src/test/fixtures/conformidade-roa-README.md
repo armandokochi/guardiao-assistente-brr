@@ -33,9 +33,17 @@ O teste escreve `relatorio.json` e `runtime-input.json` apenas no destino explic
 
 ## Correção T10 isolada — rascunho não ativo
 
-- `conformidade-roa-perfil-cloud-origem.json`: leitura da versão vigente no Lovable Cloud antes de T10; não substitui o perfil local nem corrige seus tipos legados.
+- `conformidade-roa-perfil-cloud-origem.json`: leitura da versão vigente no Lovable Cloud antes de T10; não substitui o perfil local nem altera seus tipos: CD_NG/CD_CA textuais estão corretos por decisão de Luis.
 - `conformidade-roa-relatorio-t10.json`: evidências dos campos 6/7/10 com as versões Cloud atual/T10 e contrato local atual/T10 explicitamente escolhidas. Gabarito compara também a exportação/releitura. Hashes ligam os resultados à definição exata.
 - `ROA_T10_OUTPUT=/tmp/roa-t10 bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=1` gera novo relatório T10; a suíte completa deve ser executada antes de associar evidência verde ao rascunho.
 - C6 mantém CA 5 e seus avisos; aviso/premissa do fallback é PARCIAL e não foi corrigido. T14 continua excluindo somente 9; 53/55/56/84/96 são contraprovas sintéticas mínimas, preservam linha e códigos vazios com aviso agregado.
 - `rastrearPremissa` é opcional nos passos domínio; só T10 a habilita. Perfis antigos e configurações existentes não são alterados. Premissa refere-se à linha encontrada na tabela, não a constantes nem fallback.
 - Histórico T10 nasce não ativo; o perfil vigente continua v1. Ativação e retorno exigem confirmação na tela, identidade verificada e CAS; testes e migrações nunca ativam versões.
+
+## Correção dos esperados de tipo — 13/12/2026
+
+- CD_NG/CD_CA são TEXTO; nulos continuam nulos. Não houve mudança de regra, motor, perfil ou exportador.
+- Origem Cloud e rascunho T10 são auditados explicitamente; o contrato local permanece inteiro e suas divergências são FALHA, não aprovadas por equivalência numérica.
+- A comparação geral com o gabarito não comprova tipo. A auditoria lê as células exportadas e distingue texto de número.
+- Novo gabarito recebido de Luis (`PARA_ROA_GABARITO-2.xlsx`, SHA-256 500ecdcd3c9749555b66ae707137eb767be265167ef8862b69f6c900b2b6459a), copiado exatamente para a fixture oficial; CD_NG/CD_CA textuais verificados sem conversão artificial.
+- Relatórios P12.1 e pós-primeira-correção permanecem históricos; as evidências T10 atuais registram o esperado textual corrigido. Nenhuma validação no Cloud nem ativação é atualizada.
