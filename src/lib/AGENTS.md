@@ -26,3 +26,6 @@
 - Field rules (`regras-campo.ts`) are a fixed, ordered list of typed steps (constant, sequence, conditional, coalesce, bounded regex, domain lookup, sign, date, cleanup, existence) with optional per-step `quando`/`seVazio` and per-field `aplicarSe`; `ItemMapa.regra` is optional and wins over origem/cálculo; fields referenced as "Campo Aneel" are computed lazily with a cycle guard — no free code, old configs unchanged.
 - Domain tables live in Cloud (`tabelas_dominio` + `tabelas_dominio_versoes`), service-role only behind `exigirEquipe`, CAS by version with author/reason history; rows carry status (validado/premissa) and source; "*" is a wildcard and the most exact row wins, ties with different results count as unmapped.
 - consolidar receives current domain tables, reports `semMapeamento` (rows and monetary value) and `excluidasPorFiltro`; adding rows from the alert or AI suggestions only happens when the user saves a new version.
+
+# Composite joins
+- Ligações accept ordered `chavesBase`/`chavesFonte` (optional; `chaveBase`/`chaveFonte` stay as first pair) and `juncao.derivadas` builds key columns from fixed text and zero-padded columns, empty when any part is missing or too long; `consolidar` returns `resumoLigacoes` (matched/unmatched base rows) — keeps single-key configs valid and never invents keys.

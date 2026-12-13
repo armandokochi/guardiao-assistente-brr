@@ -1,5 +1,5 @@
 import { descreverCalculo } from "@/lib/calculos-formatacao";
-import { temPreenchimento } from "@/lib/formatacao";
+import { paresLigacao, temPreenchimento } from "@/lib/formatacao";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -86,7 +86,7 @@ function Processamentos() {
             {d.juncao.ligacoes.length ? (
               <Table>
                 <TableHeader><TableRow><TableHead>Fonte ligada</TableHead><TableHead>Chave na base</TableHead><TableHead>Chave na fonte</TableHead></TableRow></TableHeader>
-                <TableBody>{d.juncao.ligacoes.map((l, i) => <TableRow key={i}><TableCell>{l.fonte}</TableCell><TableCell>{l.chaveBase}</TableCell><TableCell>{l.chaveFonte}</TableCell></TableRow>)}</TableBody>
+                <TableBody>{d.juncao.ligacoes.map((l, i) => <TableRow key={i}><TableCell>{l.fonte}</TableCell><TableCell>{paresLigacao(l).map(p=>p[0]).join(' + ')}</TableCell><TableCell>{paresLigacao(l).map(p=>p[1]).join(' + ')}</TableCell></TableRow>)}</TableBody>
               </Table>
             ) : <p className="text-sm text-muted-foreground">Sem ligações: somente a base.</p>}
           </Passo>

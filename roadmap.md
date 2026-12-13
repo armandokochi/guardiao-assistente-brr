@@ -123,3 +123,7 @@
 - [x] Formatação: várias abas de destino com sugestão automática
 - [x] Tela Entregas Aneel: controle por aba (28 do layout), o que falta, baixar parcial/final; Formatação vincula à entrega; Análise aplica em toda a entrega.
 - [x] Cartão Acompanhamento das entregas (lista com progresso e abas faltando).
+
+# Ligações compostas e coluna chave derivada — aprovado
+- [x] Ligação por várias colunas, coluna derivada com zeros à esquerda, contagem casadas/não casadas.
+- [ ] Conferir critério de aceite (origem-86 → movimento: 67/0; FLG_INCOR_OE = 1 em 67) — planilhas origem-86.xlsx e movimento-obra-odi.xlsx ainda não chegaram ao projeto.

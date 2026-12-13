@@ -22,11 +22,46 @@ export const itemMapaSchema = z.object({
   /** Regra estruturada em passos (opcional; tem prioridade sobre origem e cálculo). */
   regra: regraSchema.optional(),
 });
-export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300) });
+/** chaveBase/chaveFonte seguem obrigatórias (compatibilidade); chavesBase/chavesFonte opcionais definem uma chave composta, em ordem. */
+export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300), chavesBase: z.array(z.string().max(300)).max(8).optional(), chavesFonte: z.array(z.string().max(300)).max(8).optional() });
+/** Parte de uma coluna chave derivada: texto fixo ou coluna completada com zeros à esquerda. */
+export const parteDerivadaSchema = z.union([z.object({ texto: z.string().max(40) }), z.object({ coluna: z.string().max(300), digitos: z.number().int().min(1).max(30).optional() })]);
+export const colunaDerivadaSchema = z.object({ fonte: z.string().max(400), nome: z.string().min(1).max(120), partes: z.array(parteDerivadaSchema).min(1).max(20) });
+export type ColunaDerivada = z.infer<typeof colunaDerivadaSchema>;
+/** Pares de colunas da ligação, em ordem. */
+export function paresLigacao(l: z.infer<typeof ligacaoSchema>): [string, string][] {
+  const b = l.chavesBase?.length ? l.chavesBase : [l.chaveBase];
+  const f = l.chavesFonte?.length ? l.chavesFonte : [l.chaveFonte];
+  return b.length === f.length ? b.map((c, i) => [c, f[i]!]) : [];
+}
+/** Monta o valor da coluna derivada; qualquer parte vazia deixa a chave vazia (nunca inventa). */
+export function montarDerivada(l: Linha, d: ColunaDerivada): string | null {
+  let out = "";
+  for (const p of d.partes) {
+    if ("texto" in p) { out += p.texto; continue; }
+    const v = l[p.coluna];
+    if (v === null || v === undefined || String(v).trim() === "") return null;
+    let t = v instanceof Date ? normalizarData(v) ?? String(v) : String(v).trim();
+    if (typeof v === "number" && Number.isInteger(v)) t = String(v);
+    if (p.digitos) { if (t.length > p.digitos) return null; t = t.padStart(p.digitos, "0"); }
+    out += t;
+  }
+  return out;
+}
+/** Acrescenta as colunas derivadas às fontes (cópias; os arquivos não mudam). */
+export function aplicarDerivadas(fontes: Fonte[], derivadas: ColunaDerivada[] = []): Fonte[] {
+  if (!derivadas.length) return fontes;
+  return fontes.map((f) => {
+    const ds = derivadas.filter((d) => d.fonte === f.id && d.partes.every((p) => "texto" in p || f.colunas.includes(p.coluna)));
+    if (!ds.length) return f;
+    return { ...f, colunas: [...f.colunas, ...ds.map((d) => d.nome).filter((n) => !f.colunas.includes(n))], linhas: f.linhas.map((l) => { const n = { ...l }; for (const d of ds) n[d.nome] = montarDerivada(l, d); return n; }) };
+  });
+}
+export type ResumoLigacao = { fonte: string; colunasBase: string[]; colunasFonte: string[]; casadas: number; naoCasadas: number };
 /** Filtro estruturado sobre a base (ex.: somente obras encerradas). Opcional: configurações antigas seguem válidas. */
 export const filtroBaseSchema = z.object({ coluna: z.string().max(300), operador: z.enum(["igual", "diferente", "preenchido", "vazio", "contem"]), valor: z.string().max(300).optional(), acao: z.enum(["manter", "excluir"]).optional() });
 export type FiltroBase = z.infer<typeof filtroBaseSchema>;
-export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50), agrupamento: z.array(z.string().max(300)).max(10).optional(), filtros: z.array(filtroBaseSchema).max(10).optional() });
+export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50), agrupamento: z.array(z.string().max(300)).max(10).optional(), filtros: z.array(filtroBaseSchema).max(10).optional(), derivadas: z.array(colunaDerivadaSchema).max(20).optional() });
 
 /** Uma condição de filtro sobre a linha (texto normalizado; vários valores separados por ";"). */
 export function atendeFiltro(l: Linha, f: FiltroBase): boolean {
@@ -135,6 +170,8 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
 }
 
 const chave = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim().toUpperCase());
+/** Chave composta em ordem; vazia se qualquer coluna estiver vazia. */
+const chaveComposta = (cols: string[]) => (l: Linha) => { const ks = cols.map((c) => chave(l[c])); return ks.some((k) => !k) ? "" : ks.join("\u0001"); };
 
 /** Origem direta: preserva o tipo original (texto, número, Date); só remove espaços nas pontas. */
 function limpar(v: unknown) {
@@ -148,7 +185,8 @@ export type DominioCarregado = TabelaDominioEntrada & { id: string };
 export type SemMapeamento = { tabela: string; chaves: string[]; linhas: number; valor: number };
 export type RastroCampo = { origem: unknown; valor: unknown; regra: string };
 export type OpcoesConsolidar = { dominios?: DominioCarregado[]; rastrear?: number };
-export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], destino: AbaLayout, opcoes: OpcoesConsolidar = {}) {
+export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemMapa[], destino: AbaLayout, opcoes: OpcoesConsolidar = {}) {
+  const fontes = aplicarDerivadas(fontesOriginais, juncao.derivadas);
   const porId = new Map(fontes.map((f) => [f.id, f]));
   const base = porId.get(juncao.base);
   if (!base) throw new Error("Escolha a planilha base da junção.");
@@ -166,13 +204,18 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
   };
   const semMap = new Map<string, SemMapeamento>();
   const rastros: Record<string, RastroCampo>[] = [];
-  const indices = new Map<string, { lig: Juncao["ligacoes"][number]; idx: Map<string, Linha[]> }>();
+  const indices = new Map<string, { lig: Juncao["ligacoes"][number]; kb: (l: Linha) => string; idx: Map<string, Linha[]> }>();
+  const resumoLigacoes: ResumoLigacao[] = [];
   for (const lig of juncao.ligacoes) {
     const f = porId.get(lig.fonte);
-    if (!f || f.id === base.id) continue;
+    const pares = paresLigacao(lig);
+    if (!f || f.id === base.id || !pares.length) continue;
+    const kf = chaveComposta(pares.map((p) => p[1])); const kb = chaveComposta(pares.map((p) => p[0]));
     const idx = new Map<string, Linha[]>();
-    for (const l of f.linhas) { const k = chave(l[lig.chaveFonte]); if (k) { const grupo = idx.get(k); if (grupo) grupo.push(l); else idx.set(k, [l]); } }
-    indices.set(f.id, { lig, idx });
+    for (const l of f.linhas) { const k = kf(l); if (k) { const grupo = idx.get(k); if (grupo) grupo.push(l); else idx.set(k, [l]); } }
+    indices.set(f.id, { lig, kb, idx });
+    const casadas = linhasBase.filter((l) => idx.has(kb(l))).length;
+    resumoLigacoes.push({ fonte: f.id, colunasBase: pares.map((p) => p[0]), colunasFonte: pares.map((p) => p[1]), casadas, naoCasadas: linhasBase.length - casadas });
   }
   const grupos = new Map<string, Linha[]>();
   if (agrupamento.length) for (const l of linhasBase) {
@@ -191,9 +234,9 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
       if (fonte === base.id) return grupo;
       const ix = indices.get(fonte);
       // A grouped base must have a single join key per group.
-      const chaves = ix ? new Set(grupo.map((l) => chave(l[ix.lig.chaveBase]))) : new Set<string>();
+      const chaves = ix ? new Set(grupo.map((l) => ix.kb(l))) : new Set<string>();
       if (!ix || chaves.size !== 1) { faltou = true; return []; }
-      const r = ix.idx.get(chave(lb[ix.lig.chaveBase])) ?? [];
+      const r = ix.idx.get(ix.kb(lb)) ?? [];
       if (!r.length) faltou = true;
       return r;
     };
@@ -234,8 +277,8 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
         if (m?.calculo) {
           out[c.codigo] = executarCalculo(m.calculo, (o) => {
             const ix = indices.get(o.fonte);
-            const chaveUnica = ix && new Set(grupo.map((l) => chave(l[ix.lig.chaveBase]))).size === 1;
-            const cacheKey = o.escopo === "total" ? `${m.calculo!.operacao}:${JSON.stringify(o)}` : o.fonte !== base.id && ix && chaveUnica ? `${m.calculo!.operacao}:${JSON.stringify(o)}:${chave(lb[ix.lig.chaveBase])}` : null;
+            const chaveUnica = ix && new Set(grupo.map((l) => ix.kb(l))).size === 1;
+            const cacheKey = o.escopo === "total" ? `${m.calculo!.operacao}:${JSON.stringify(o)}` : o.fonte !== base.id && ix && chaveUnica ? `${m.calculo!.operacao}:${JSON.stringify(o)}:${ix.kb(lb)}` : null;
             if (cacheKey && cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
             const rs = registros(o.fonte, o.escopo === "total").filter((r) => o.filtros.every((f) => chaveCalculo(r[f.coluna]) === chaveCalculo(f.valor)));
             const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : m.calculo!.operacao === "composicao" ? (() => { const v = direto(rs, o.coluna); return v == null ? null : normalizarData(v) ?? String(v); })() : normalizarNumero(direto(rs, o.coluna));
@@ -268,11 +311,12 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
     if (faltou) semLigacao++;
     return out;
   });
-  return { linhas, semLigacao, avisos: [...avisos], filtradas: base.linhas.length - linhasBase.length, excluidasPorFiltro, semMapeamento: [...semMap.values()].sort((x, y) => y.linhas - x.linhas), rastros };
+  return { linhas, semLigacao, avisos: [...avisos], filtradas: base.linhas.length - linhasBase.length, excluidasPorFiltro, semMapeamento: [...semMap.values()].sort((x, y) => y.linhas - x.linhas), rastros, resumoLigacoes };
 }
 
 /** Remove do mapeamento sugerido origens que não existem nas fontes enviadas. */
-export function validarMapa(mapa: ItemMapa[], fontes: Fonte[], destino: AbaLayout): ItemMapa[] {
+export function validarMapa(mapa: ItemMapa[], fontesOriginais: Fonte[], destino: AbaLayout, derivadas?: ColunaDerivada[]): ItemMapa[] {
+  const fontes = aplicarDerivadas(fontesOriginais, derivadas);
   const cols = new Map(fontes.map((f) => [f.id, new Set(f.colunas)]));
   const sugerido = new Map(mapa.map((m) => [m.codigo, m]));
   return destino.colunas.map((c) => {
@@ -297,7 +341,8 @@ export function regraValida(regra: z.infer<typeof regraSchema>, fontes: Pick<Fon
 export const temPreenchimento = (m: ItemMapa) => !!(m.origem || m.calculo || m.regra);
 
 /** Reaproveita um mapeamento aprovado antes, trocando o nome do arquivo pelo atual quando a aba e a coluna existem. */
-export function reaproveitarMapa(anterior: ItemMapa[], fontes: Fonte[], destino: AbaLayout): ItemMapa[] {
+export function reaproveitarMapa(anterior: ItemMapa[], fontesOriginais: Fonte[], destino: AbaLayout, derivadas?: ColunaDerivada[]): ItemMapa[] {
+  const fontes = aplicarDerivadas(fontesOriginais, derivadas);
   const trocar = (r: { fonte: string; coluna: string }) => {
     const aba = r.fonte.split(" › ").pop();
     return (fontes.find((x) => x.id === r.fonte) ?? fontes.find((x) => x.aba === aba && x.colunas.includes(r.coluna)))?.id ?? r.fonte;
@@ -324,7 +369,8 @@ export function reaproveitarMapa(anterior: ItemMapa[], fontes: Fonte[], destino:
 /** Restore only valid configuration against reuploaded sources and the current layout. */
 export function reaproveitarConfiguracoes(anterior: { juncao: Juncao; mapa: ItemMapa[] }, fontes: Fonte[], destino: AbaLayout) {
   if (!fontes.length) throw new Error("Reenvie as extrações antes de reaproveitar as configurações.");
-  return { juncao: ajustarJuncao(anterior.juncao, fontes), mapa: reaproveitarMapa(anterior.mapa, fontes, destino) };
+  const juncao = ajustarJuncao(anterior.juncao, fontes);
+  return { juncao, mapa: reaproveitarMapa(anterior.mapa, fontes, destino, juncao.derivadas) };
 }
 
 export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
@@ -337,15 +383,20 @@ export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
 
 /** Mantém só ligações válidas para as planilhas carregadas. */
 export function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
-  if (!j.base) return { base: "", ligacoes: [], ...(j.agrupamento ? { agrupamento: j.agrupamento } : {}), ...(j.filtros ? { filtros: j.filtros } : {}) };
-  const porId = new Map(fontes.map((f) => [f.id, f]));
+  const extra = j.derivadas ? { derivadas: j.derivadas } : {};
+  if (!j.base) return { base: "", ligacoes: [], ...(j.agrupamento ? { agrupamento: j.agrupamento } : {}), ...(j.filtros ? { filtros: j.filtros } : {}), ...extra };
+  const achar = (id: string) => fontes.find((x) => x.id === id) ?? fontes.find((x) => x.aba === id.split(" › ").pop());
+  const derivadas = j.derivadas?.flatMap((d) => { const f = achar(d.fonte); return f ? [{ ...d, fonte: f.id }] : []; });
+  const comDerivadas = aplicarDerivadas(fontes, derivadas);
+  const porId = new Map(comDerivadas.map((f) => [f.id, f]));
   const baseId = porId.has(j.base) ? j.base : fontes.find((f) => f.aba === j.base.split(" › ").pop())?.id ?? fontes[0]?.id ?? "";
   const base = porId.get(baseId);
   const ligacoes = j.ligacoes.flatMap((l) => {
-    const f = porId.get(l.fonte) ?? fontes.find((x) => x.aba === l.fonte.split(" › ").pop());
-    return f && f.id !== baseId && base?.colunas.includes(l.chaveBase) && f.colunas.includes(l.chaveFonte) ? [{ ...l, fonte: f.id }] : [];
+    const f0 = achar(l.fonte); const f = f0 && porId.get(f0.id);
+    const pares = paresLigacao(l);
+    return f && f.id !== baseId && pares.length && pares.every(([b, c]) => base?.colunas.includes(b) && f.colunas.includes(c)) ? [{ ...l, fonte: f.id }] : [];
   });
-  return { base: baseId, ligacoes, ...(j.agrupamento ? { agrupamento: j.agrupamento.filter((c) => base?.colunas.includes(c)) } : {}), ...(j.filtros ? { filtros: j.filtros.filter((f) => base?.colunas.includes(f.coluna)) } : {}) };
+  return { base: baseId, ligacoes, ...(derivadas ? { derivadas } : {}), ...(j.agrupamento ? { agrupamento: j.agrupamento.filter((c) => base?.colunas.includes(c)) } : {}), ...(j.filtros ? { filtros: j.filtros.filter((f) => base?.colunas.includes(f.coluna)) } : {}) };
 }
 
 const normCol = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");

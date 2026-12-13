@@ -2,7 +2,7 @@ import { documentosPadrao } from "@/lib/documentos-padrao";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
 import { useTabelasDominio } from "@/components/TabelasDominio";
-import type { SemMapeamento } from "@/lib/formatacao";
+import { paresLigacao, type SemMapeamento, type ResumoLigacao } from "@/lib/formatacao";
 import { abasPermitidas } from "@/lib/configuracao-administrativa";
 import { ESPACO_FORMATACAO, catalogar, fontesAusentes, type EspacoFormatacao } from "@/lib/configuracao-de-para";
 import { registrarCatalogo } from "@/lib/configuracao-de-para.functions";
@@ -106,7 +106,7 @@ function Formatacao() {
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const [ocupado, setOcupado] = useState<"" | "ia" | "salvar">("");
   const dominios = useTabelasDominio();
-  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number; semMapeamento?: SemMapeamento[] } | null>(inicial?.saida ?? null);
+  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number; semMapeamento?: SemMapeamento[]; resumoLigacoes?: ResumoLigacao[] } | null>(inicial?.saida ?? null);
 
   type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null };
   const [estados, setEstados] = useState<Record<string, Estado>>(inicial?.estados ?? {});
@@ -184,7 +184,7 @@ function Formatacao() {
       setFontes(todas);
       registro.mutate(novas);
       setJuncao((j) => ({ ...j, base: j.base || todas[0]?.id || "" }));
-      if (destino) setMapa((m) => validarMapa(m, todas, destino).map(v=>m.find(a=>a.codigo===v.codigo&&a.revisado)??v));
+      if (destino) setMapa((m) => validarMapa(m, todas, destino, juncao.derivadas).map(v=>m.find(a=>a.codigo===v.codigo&&a.revisado)??v));
       setSaida(null);
       await proporAbas(todas, true);
     } catch (e) {
@@ -247,7 +247,7 @@ function Formatacao() {
     const anteriores: Record<string, Estado> = abaNome ? { ...estados, [abaNome]: { juncao, mapa, observacoes, saida } } : { ...estados };
     const guardados: Record<string, Estado> = Object.fromEntries(Object.entries(anteriores).map(([nome, e]) => {
       const d = abas.find((a) => a.aba === nome);
-      return [nome, { ...e, juncao: e.mapa.some(m=>m.revisado) ? e.juncao : ajustarJuncao(e.juncao, lista), mapa: d ? validarMapa(e.mapa, lista, d).map(v=>e.mapa.find(a=>a.codigo===v.codigo&&a.revisado)??v) : e.mapa, saida: automatico ? null : e.saida }];
+      return [nome, { ...e, juncao: e.mapa.some(m=>m.revisado) ? e.juncao : ajustarJuncao(e.juncao, lista), mapa: d ? validarMapa(e.mapa, lista, d, e.juncao.derivadas).map(v=>e.mapa.find(a=>a.codigo===v.codigo&&a.revisado)??v) : e.mapa, saida: automatico ? null : e.saida }];
     }));
     if (!automatico && Object.values(guardados).some((e) => e.mapa.some((m) => m.revisado)) && !window.confirm("Gerar novas propostas para as abas selecionadas? Campos revisados serão preservados. As prévias serão limpas.")) return;
     if (automatico) setEstados(guardados);
@@ -265,7 +265,7 @@ function Formatacao() {
           if (!montado.current) return;
           const anterior = guardados[nome];
           const revisados = (anterior?.mapa ?? []).filter((m) => m.revisado&&d.colunas.some(c=>c.codigo===m.codigo));
-          const novoMapa = validarMapa(r.mapa, lista, d).map((m) => revisados.find((a) => a.codigo === m.codigo) ?? { ...m, revisado: false });
+          const novoMapa = validarMapa(r.mapa, lista, d, r.juncao?.derivadas).map((m) => revisados.find((a) => a.codigo === m.codigo) ?? { ...m, revisado: false });
           let novaJuncao: Juncao = revisados.length && anterior ? anterior.juncao : r.juncao.base ? ajustarJuncao(r.juncao, lista) : { base: "", ligacoes: [] };
           if (revisados.length && anterior && novaJuncao.base === r.juncao.base) {
             const novasLigacoes = ajustarJuncao(r.juncao, lista).ligacoes.filter((l) => !novaJuncao.ligacoes.some((a) => a.fonte === l.fonte));
@@ -295,7 +295,7 @@ function Formatacao() {
     try {
       const r = await ultimo({ data: { aba: destino.aba, ...(layout ? { layoutId: layout.id } : {}) } });
       if (!r) { toast.info("Ainda não há mapeamento aprovado para esta aba."); return; }
-      setMapa(reaproveitarMapa(r.mapa, fontes, destino).map((m) => ({ ...m, revisado: true })));
+      setMapa(reaproveitarMapa(r.mapa, fontes, destino, r.juncao?.derivadas).map((m) => ({ ...m, revisado: true })));
       setJuncao(ajustarJuncao(r.juncao, fontes));
       setObservacoes(`Mapeamento reaproveitado de "${r.nome}" (${new Date(r.created_at).toLocaleDateString("pt-BR")}).`);
       setSaida(null);
@@ -468,6 +468,7 @@ function Formatacao() {
             {saida.semLigacao > 0 && <span className="text-destructive"> {saida.semLigacao} linhas sem correspondência em alguma planilha ligada.</span>}
             {!!saida.filtradas && <span className="text-muted-foreground"> {saida.filtradas} linhas da base excluídas pelos filtros.</span>}
           </p>
+          {saida.resumoLigacoes?.map((r) => <p key={r.fonte} className={`px-3 pb-1 text-xs ${r.naoCasadas ? "text-destructive" : "text-muted-foreground"}`}>Ligação {r.fonte} ({r.colunasFonte.join(" + ")} → {r.colunasBase.join(" + ")}): {r.casadas} casaram, {r.naoCasadas} não casaram.</p>)}
           {saida.avisos?.map((aviso) => <p key={aviso} className="px-3 pb-2 text-xs text-destructive">{aviso}</p>)}
           {!!saida.semMapeamento?.length && <div className="px-3 pb-3"><AlertaSemMapeamento itens={saida.semMapeamento} tabelas={dominios.data ?? []} /></div>}
           <Table>
@@ -504,7 +505,7 @@ function Formatacao() {
             <Button variant="ghost" onClick={() => setAntigo(null)}>Fechar revisão</Button>
           </div>
           <p className="text-xs">Base: {antigo.juncao.base || "Sem junção registrada"}</p>
-          {antigo.juncao.ligacoes.map((l, i) => <p key={i} className="text-xs">{l.fonte}: {l.chaveFonte} → {l.chaveBase}</p>)}
+          {antigo.juncao.ligacoes.map((l, i) => <p key={i} className="text-xs">{l.fonte}: {paresLigacao(l).map(p=>p[1]).join(" + ")} → {paresLigacao(l).map(p=>p[0]).join(" + ")}</p>)}
           <details className="my-3"><summary className="cursor-pointer text-sm">Mapeamento salvo ({antigo.mapa.length} colunas)</summary>
             {antigo.mapa.map((m) => <p key={m.codigo} className="text-xs">{m.codigo}: {m.calculo ? descreverCalculo(m.calculo) : m.origem ? `${m.origem.fonte} · ${m.origem.coluna}` : "Sem origem"}</p>)}
           </details>

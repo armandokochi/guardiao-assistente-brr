@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { z } from 'zod';
-import { itemMapaSchema, juncaoSchema, type Fonte, type ItemMapa, type Juncao } from './formatacao';
+import { itemMapaSchema, paresLigacao, juncaoSchema, type Fonte, type ItemMapa, type Juncao } from './formatacao';
 const valor = z.union([z.string().max(1000), z.number(), z.boolean(), z.null()]);
 export const tabelaTemplateSchema = z.object({ tabela: z.string().min(1).max(300), linhaCabecalho: z.number().int().min(1).max(200), colunas: z.array(z.string().min(1).max(300)).min(1).max(400), amostra: z.array(z.record(valor)).max(3), formulas: z.array(z.object({ celula: z.string().max(30), expressao: z.string().max(1000) })).max(30) });
 export const resumoTemplateSchema = z.array(tabelaTemplateSchema).min(1).max(30).refine(s=>JSON.stringify(s).length<=120000,'A prévia excede o limite. Reduza as tabelas ou o conteúdo dos exemplos.');
@@ -16,7 +16,7 @@ export function fontesTemplates(templates: TemplateReferencia[]): Fonte[] {
 export function validarCorrelacao(mapa: ItemMapa[], juncao: Juncao, fontes: Fonte[], codigos: string[]) {
   const existe = (f: string, c: string) => fontes.some(x => x.id === f && x.colunas.includes(c));
   if (!fontes.some(f => f.id === juncao.base)) throw new Error('Escolha uma tabela base dos templates DE.');
-  if (juncao.agrupamento?.some(c => !existe(juncao.base, c)) || juncao.ligacoes.some(l => !existe(juncao.base, l.chaveBase) || !existe(l.fonte, l.chaveFonte))) throw new Error('Chave de busca não existe nos templates.');
+  if (juncao.agrupamento?.some(c => !existe(juncao.base, c)) || juncao.ligacoes.some(l => { const ps = paresLigacao(l); return !ps.length || ps.some(([b, f]) => !existe(juncao.base, b) || !existe(l.fonte, f)); })) throw new Error('Chave de busca não existe nos templates.');
   if (!mapa.some(m => m.origem || m.calculo)) throw new Error('Configure ao menos um campo antes de aprovar.');
   if (new Set(mapa.map(m => m.codigo)).size !== mapa.length || mapa.some(m => !codigos.includes(m.codigo))) throw new Error('Campo de destino inválido ou duplicado.');
   for (const m of mapa) {
