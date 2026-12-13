@@ -22,7 +22,8 @@ export function explicarErro(e: unknown, acaoPadrao?: string): ErroExplicado {
     return { causa: m, acao: `Recarregue os dados mais recentes e repita a alteração. ${PRESERVADO}` };
   if (/tempo|timeout|demorou/i.test(m))
     return { causa: m, acao: `Tente de novo em instantes ou com um volume menor. ${PRESERVADO}` };
-  if (/arquivo|ler|leitura|inv[aá]lid|corromp|formato|planilha/i.test(m))
+  if (acaoPadrao) return { causa: m, acao: `${acaoPadrao} ${PRESERVADO}` };
+  if (/((ler|leitura|abrir|importar|corromp|inv[aá]lid).*(arquivo|extra[cç][aã]o))|((arquivo|extra[cç][aã]o).*(inv[aá]lid|corromp|formato|leitura))/i.test(m))
     return { causa: m, acao: `Verifique o arquivo (formato .xlsx, .xls, .xlsb, .csv ou .txt, não vazio) e envie de novo. ${PRESERVADO}` };
   return { causa: m, acao: `${acaoPadrao ?? "Revise os dados indicados e tente de novo."} ${PRESERVADO}` };
 }

@@ -20,6 +20,10 @@ describe("Passos da Formatação", () => {
     expect(passoLiberado(s, 3)).toBe(true);
     expect(passoLiberado(s, 4)).toBe(false);
   });
+  it("pendências explícitas bloqueiam a Prévia e configuração justificada libera", () => {
+    expect(passoLiberado(situacoesPassos({...base,destino:true,arquivos:5,configurados:20,configuracaoPronta:false}),3)).toBe(false);
+    expect(passoLiberado(situacoesPassos({...base,destino:true,arquivos:5,configurados:20,configuracaoPronta:true}),3)).toBe(true);
+  });
   it("crítica alta bloqueia a aprovação até a revisão ser confirmada", () => {
     const pronto = { ...base, destino: true, arquivos: 5, configurados: 32, previa: true, criticasExecutadas: true, criticasAlta: 2 };
     expect(situacoesPassos(pronto)[4]).toBe("Bloqueado");

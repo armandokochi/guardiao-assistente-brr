@@ -20,6 +20,10 @@ describe("explicarErro", () => {
     expect(x.causa).toContain("cabeçalho");
     expect(x.acao).toMatch(/cabeçalho segue o modelo/);
   });
+  it("configuração inválida não é confundida com erro de arquivo", () => {
+    expect(explicarErro("Configuração inválida na planilha").acao).not.toContain("Verifique o arquivo");
+    expect(explicarErro("Falha ao gerar planilha", "Confira as ligações.").acao).toContain("Confira as ligações.");
+  });
   it("mensagem desconhecida mantém a causa e sempre traz ação", () => {
     const x = explicarErro("Algo específico");
     expect(x.causa).toBe("Algo específico");

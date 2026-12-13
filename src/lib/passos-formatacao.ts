@@ -9,6 +9,7 @@ export type EntradaPassos = {
   falhaLeitura: boolean;
   configurados: number;
   totalCampos: number;
+  configuracaoPronta?: boolean; // decisão de avanço explícita da apresentação (legados mantêm o contrato)
   iaEmAndamento: boolean;
   previa: boolean;
   avisosPrevia: number;       // sem ligação, avisos, sem mapeamento
@@ -29,7 +30,7 @@ export function situacoesPassos(e: EntradaPassos): SituacaoPasso[] {
   const proprio: SituacaoPasso[] = [
     e.destino ? "Concluído" : "Pendente",
     e.lendo ? "Em andamento" : e.arquivos ? (e.falhaLeitura ? "Atenção" : "Concluído") : e.falhaLeitura ? "Atenção" : "Pendente",
-    e.iaEmAndamento ? "Em andamento" : !e.configurados ? "Pendente" : e.configurados < e.totalCampos ? "Atenção" : "Concluído",
+    e.iaEmAndamento ? "Em andamento" : e.configuracaoPronta === false ? "Pendente" : e.configuracaoPronta === true ? "Concluído" : !e.configurados ? "Pendente" : e.configurados < e.totalCampos ? "Atenção" : "Concluído",
     !e.previa ? "Pendente" : e.avisosPrevia ? "Atenção" : "Concluído",
     !e.criticasAplicaveis ? (e.previa ? "Concluído" : "Pendente") : !e.criticasExecutadas ? "Pendente" : e.criticasAlta && !e.ciente ? "Bloqueado" : e.criticasAlta || e.criticasOutras ? "Atenção" : "Concluído",
     e.salvando ? "Em andamento" : e.aprovado ? "Concluído" : "Pendente",

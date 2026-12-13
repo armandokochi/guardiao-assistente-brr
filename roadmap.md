@@ -165,3 +165,7 @@
 - [x] Perfis versionados no Cloud, aba Perfis, "Salvar esta configuração como perfil", cartão "Padrão reconhecido" e "ROA · padrão" v1 (32/32 com os arquivos reais; origem-86 → movimento com 67 correspondências).
 - [ ] Confirmar com Luis: complemento NAT.18x (natureza 62) lido de dsccpm_his_lct.
 - [ ] Percorrer o cartão no navegador com sessão autenticada (perfis vêm do servidor).
+
+## Passo 3 — caminho direto aprovado
+- [x] Reconhecer perfil antes do vínculo local, resumo e decisões inline, avanço com justificativas, IA só para pendentes e troca de base explicada.
+- [x] Validar Perfil → Prévia no navegador: 41.728 linhas reais pré-carregadas no computador, amostra real e teclado em 692 × 854, listas de servidor controladas; 411 testes passaram, 1 gabarito pulado. O teste do upload completo não concluiu na prévia local.
