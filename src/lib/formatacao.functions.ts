@@ -135,7 +135,7 @@ export const sugerirMapeamentoIA = createServerFn({ method: "POST" })
     z.object({ destino: abaLayoutSchema, fontes: z.array(fonteResumoSchema).min(1).max(30), documentos: z.array(z.string().uuid()).max(50), layoutId: z.string().uuid(), distribuidora: z.string().max(200).optional(), referencias: z.array(referenciaExternaSchema).max(5).optional(), frente: z.number().int().min(0).max(100).optional(), entregaId: z.string().uuid().optional() }).parse(d),
   )
   .handler(async ({ data }): Promise<{ juncao: Juncao; mapa: ItemMapa[]; observacoes: string }> => {
-    await exigirUsuario();
+    const user = await exigirUsuario();
     const { exigirAbaHabilitada } = await import("./configuracao-administrativa.server");
     await exigirAbaHabilitada(data.layoutId, data.destino.aba, data.entregaId);
     const { destinoTemplates } = await import("./templates-de-para.server");
@@ -182,11 +182,14 @@ Responda SOMENTE JSON:
 {"juncao":{"base":"<id ou vazio>","ligacoes":[{"fonte":"<id>","chaveBase":"<coluna>","chaveFonte":"<coluna>"}],"agrupamento":[]},
 "mapa":[{"codigo":"<codigo>","origem":{"fonte":"<id>","coluna":"<coluna>"} ou null,"calculo":null ou objeto estruturado,"regra"?:objeto estruturado,"justificativa":"<evidência ou pendência>"}],
 "observacoes":"<atenção e exemplos aproveitados>"}`;
-    const texto = await perguntarIA([{ role: "user", content: prompt }]);
-    const bruto = extrairJson(texto) as { mapa?: Array<Record<string, unknown>> } | null;
+    const { GUIA_REGRAS_IA, normalizarPropostaIA } = await import("./propostas-ia");
+    const promptFinal = `${prompt}\nCada item do mapa inclui também "confianca":"alta"|"media"|"baixa". ${GUIA_REGRAS_IA.split("\n").at(-1)}`;
+    const texto = await perguntarIA([{ role: "user", content: promptFinal }]);
+    const { registrarIA } = await import("./registro-ia.server");
+    await registrarIA({ tipo: "mapeamento", layoutId: data.layoutId, aba: destinoVerificado.aba, usuario: user.displayName ?? user.userId, prompt: promptFinal, resposta: texto });
+    const bruto = extrairJson(texto) as { mapa?: unknown } | null;
     // Regras fora do formato são descartadas campo a campo (o campo fica pendente para revisão), sem derrubar a proposta inteira.
-    const { regraSchema } = await import("./regras-campo");
-    if (bruto && Array.isArray(bruto.mapa)) bruto.mapa = bruto.mapa.map((m) => (m && "regra" in m && !regraSchema.safeParse(m["regra"]).success ? { ...m, regra: undefined, justificativa: `Regra sugerida pela IA fora do formato e descartada. ${String(m["justificativa"] ?? "")}`.slice(0, 1000) } : m));
+    if (bruto && typeof bruto === "object") bruto.mapa = normalizarPropostaIA(bruto.mapa);
     const r = z.object({ juncao: juncaoSchema, mapa: z.array(itemMapaSchema).max(400), observacoes: z.string().max(4000).optional() }).safeParse(bruto);
     if (!r.success) throw new Error("A IA devolveu um mapeamento fora do formato. Tente novamente.");
     const fontes = data.fontes.map((f) => ({ ...f, arquivo: f.id, aba: f.id, linhas: [] }));

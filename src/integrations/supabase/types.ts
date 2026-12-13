@@ -539,6 +539,40 @@ export type Database = {
           },
         ]
       }
+      ia_registros: {
+        Row: {
+          aba: string
+          created_at: string
+          id: string
+          layout_id: string | null
+          prompt: string
+          resposta: string
+          tipo: string
+          usuario: string
+        }
+        ComputedFields: never
+        Insert: {
+          aba?: string
+          created_at?: string
+          id?: string
+          layout_id?: string | null
+          prompt: string
+          resposta?: string
+          tipo: string
+          usuario?: string
+        }
+        Update: {
+          aba?: string
+          created_at?: string
+          id?: string
+          layout_id?: string | null
+          prompt?: string
+          resposta?: string
+          tipo?: string
+          usuario?: string
+        }
+        Relationships: []
+      }
       layouts_aneel: {
         Row: {
           abas_habilitadas: string[] | null

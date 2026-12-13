@@ -41,3 +41,9 @@
 # ROA critiques and coverage
 - `criticas-roa.ts` runs C1, C4–C11 in the browser over every ROA row with optional auxiliary sources (origem-65, materials, nature domain table, received DE headers); a missing source lists the critique as not executed, never as passed; official checks without data stay "Não verificável" in `CATALOGO_ROA` — deterministic, auditable, no free code.
 - Per-tab `layouts_aneel.criticas_config` (nullable; ROA falls back to `PADRAO_ROA` in `criticas-config.ts`) holds negative-allowed columns, optional D/C column and structured expected-empty rules; `medirCobertura` counts expected empties as covered and stores `vaziosChave`, and delivery detail re-measures when the rules changed — old configs and waivers keep working.
+
+# AI proposals and example PARA
+- AI mapping proposals pass through `normalizarPropostaIA` (`propostas-ia.ts`): never reviewed, invalid rules dropped per field, optional `confianca`/`propostaIA` kept only when `validarMapa` accepts the source; "antes → depois" examples come from the engine's preview traces, never from the model. Users accept/reject per field — the model never applies changes.
+- Each AI call asks for confirmation in the UI and stores prompt/response in `ia_registros` (service role, `registro-ia.server.ts`) — auditable data sharing.
+- Example PARA files stay in the browser; `inferir-dominios.ts` infers domain tables by counting (conflicts, anomalies, divergences) and saves only on user confirmation as "premissa" rows; accuracy uses `compararComGabarito`.
+- Layout columns keep `codigo` without spaces (stable for saved configs) and optional `codigoOficial` with the original text; export compares without spaces.

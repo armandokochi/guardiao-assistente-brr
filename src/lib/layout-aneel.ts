@@ -4,7 +4,8 @@ import { z } from "zod";
 import { tipoSaidaSchema, tipoDeDescricao, tipoDeFormato } from "./tipos-saida";
 
 /** `tipo` é opcional: sugestão lida da linha de tipos ou do formato da célula do layout. */
-export const colunaLayoutSchema = z.object({ nome: z.string().max(300), codigo: z.string().max(120), tipo: tipoSaidaSchema.optional() });
+/** `codigoOficial` guarda o código técnico como está no layout quando difere de `codigo` (sem espaços). Opcional. */
+export const colunaLayoutSchema = z.object({ nome: z.string().max(300), codigo: z.string().max(120), tipo: tipoSaidaSchema.optional(), codigoOficial: z.string().max(200).optional() });
 export const abaLayoutSchema = z.object({
   aba: z.string().max(120),
   titulo: z.string().max(300),
@@ -105,10 +106,11 @@ export function lerEstrutura(linhasPorAba: Array<{ aba: string; linhas: unknown[
       const nome = texto(n);
       if (!nome) return;
       let codigo = usaCodigo && texto(cod[j]) ? texto(cod[j]).replace(/\s+/g, "") : nome;
+      const oficial = usaCodigo && texto(cod[j]) && texto(cod[j]) !== codigo ? texto(cod[j]) : undefined;
       while (vistos.has(codigo)) codigo = `${codigo}_${j}`;
       vistos.add(codigo);
       const tipo = tipoDeDescricao(tipos[j]);
-      colunas.push(tipo ? { nome, codigo, tipo } : { nome, codigo });
+      colunas.push({ nome, codigo, ...(tipo ? { tipo } : {}), ...(oficial ? { codigoOficial: oficial } : {}) });
     });
     return { aba, titulo, colunas };
   });

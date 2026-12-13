@@ -21,6 +21,9 @@ export const itemMapaSchema = z.object({
   tipoSaida: tipoSaidaSchema.optional(),
   /** Regra estruturada em passos (opcional; tem prioridade sobre origem e cálculo). */
   regra: regraSchema.optional(),
+  /** Proposta da IA ainda não aceita e sua confiança (opcionais; só informativos). */
+  propostaIA: z.boolean().optional(),
+  confianca: z.enum(["alta", "media", "baixa"]).optional(),
 });
 /** chaveBase/chaveFonte seguem obrigatórias (compatibilidade); chavesBase/chavesFonte opcionais definem uma chave composta, em ordem. */
 export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300), chavesBase: z.array(z.string().max(300)).max(8).optional(), chavesFonte: z.array(z.string().max(300)).max(8).optional() });
@@ -327,7 +330,7 @@ export function validarMapa(mapa: ItemMapa[], fontesOriginais: Fonte[], destino:
     const invalidado = !!((m?.origem && !ok) || (m?.calculo && !calculo) || (m?.regra && !regra));
     return { codigo: c.codigo, origem: calculo || regra ? null : ok ? m!.origem : null,
       justificativa: invalidado ? `Pendente: origem, cálculo ou regra não disponível nas extrações atuais. ${m?.justificativa ?? ""}` : m?.justificativa ?? "Pendente: sem informação suficiente para preencher.",
-      ...(m?.calculo ? { calculo } : {}), ...(regra ? { regra } : {}), ...(m?.tipoSaida ? { tipoSaida: m.tipoSaida } : {}), ...(m?.revisado !== undefined ? { revisado: invalidado ? false : m.revisado } : {}) };
+      ...(m?.calculo ? { calculo } : {}), ...(regra ? { regra } : {}), ...(m?.tipoSaida ? { tipoSaida: m.tipoSaida } : {}), ...(m?.propostaIA && !invalidado && (ok || calculo || regra) ? { propostaIA: true, ...(m.confianca ? { confianca: m.confianca } : {}) } : {}), ...(m?.revisado !== undefined ? { revisado: invalidado ? false : m.revisado } : {}) };
   });
 }
 

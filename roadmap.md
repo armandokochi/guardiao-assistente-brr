@@ -141,3 +141,6 @@
 ## Críticas do ROA (C1–C11)
 - [ ] Conferir com o pacote real: C1 29/29 obras, C4 0 (134 sem a natureza 2184), C7 11 linhas, C5 2 linhas, C8/C9/C11 zero, cobertura 100% — aguarda os arquivos chegarem ao projeto.
 - [ ] Confirmar com Luis: nome da coluna de complemento (NAT.18x) disponível no ROA, coluna de data da origem-65 e se TXT_NF vazio é esperado.
+
+## IA do ROA (propostas, exemplo PARA)
+- [ ] Conferir com o pacote e o gabarito: campos diretos, CD_SUBODI composto, sinal D/C de VL_TOT, data DT_LCMTO, tabela de natureza e % de acerto por campo — aguarda os arquivos.
