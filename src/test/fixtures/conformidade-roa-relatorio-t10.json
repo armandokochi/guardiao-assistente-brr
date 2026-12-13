@@ -2,7 +2,7 @@
   "data": "2026-12-13T23:06:00.485Z",
   "origemHash": "748c020b6901549fb4317d5f3a1563a4876f82a590dac60fe86bf48cc49e62a2",
   "t10Hash": "0b693ff77acaf5e53f0f7a973f51b6d98ae649705938d0239eefe3cbbc0f0611",
-  "suite": "473 testes passaram em 63 arquivos; zero falhas e zero pulados. Suíte completa: bun run test -- --maxWorkers=1. Conformidade e gabaritos das versões atual/T10 passaram, inclusive exportação/releitura. Verificação visual controlada: comparação, teclado, confirmação obrigatória e cancelamento; zero gravações. Ativação e retorno reais não executados.",
+  "suite": "475 testes passaram em 63 arquivos; zero falhas e zero pulados. Suíte completa: bun run test -- --maxWorkers=1. Conformidade e gabaritos das versões atual/T10 passaram, inclusive exportação/releitura. Verificação visual controlada: comparação, teclado, confirmação obrigatória e cancelamento; zero gravações. Ativação e retorno reais não executados.",
   "suiteVerde": true,
   "gabaritos": [
     {

@@ -1,8 +1,8 @@
 # T10 — tabela de domínio, somente correção aprovada
-- [ ] Ativação depende da confirmação explícita de Luis; não executar nesta etapa.
+- [ ] Ativação depende da confirmação explícita de Luis; v2 permanece NÃO ativa. Não iniciar outro tipo de regra.
 - [x] Rastro de premissas de linhas encontradas e aviso agregado de natureza sem NG; sem alterar fallback C6 nem filtro T14.
 - [x] Nova versão T10 não ativa com origem/autor/data/motivo; comparação, ativação confirmada e retorno à anterior.
-- [x] Conformidade/gabaritos explícitos atual/T10 100% após exportação/releitura; remoções 2184/93 = 134/1; primeira suíte completa 473 testes. Relatórios antes/depois preparados; última suíte com testes de histórico/relatório em execução.
+- [x] Conformidade/gabaritos explícitos atual/T10 100% após exportação/releitura; remoções 2184/93 = 134/1; suíte final 475 testes em 63 arquivos, zero falhas/pulados; relatórios antes/depois concluídos.
 - [x] Rascunho v2 gravado no Lovable Cloud; v1 vigente e original intacto; hashes/relatório gravados coincidem com os testes. Ativação NÃO executada.
 - Dependências NÃO implementar: aviso/premissa do fallback CA 5, material ausente, condição por NG, avisos D/C com linha, reinício do IDE por parte e exclusão de 53/55/56/84/96 pelo T14.
 
