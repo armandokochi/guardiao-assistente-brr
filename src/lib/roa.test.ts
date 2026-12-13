@@ -40,9 +40,9 @@ describe("ROA", () => {
 describe("filtros da base (obra encerrada)", () => {
   const linhas = [{ OBRA: "A", SIT: "Encerrada", V: 1 }, { OBRA: "B", SIT: "Em curso", V: 2 }, { OBRA: "C", SIT: "ENCERRADA ", V: 3 }, { OBRA: "D", SIT: null, V: 4 }];
   it("filtra por igual, diferente, preenchido e vazio, com vários valores por ;", () => {
-    expect(filtrarBase(linhas, [{ coluna: "SIT", operador: "igual", valor: "encerrada" }]).map((l) => l.OBRA)).toEqual(["A", "C"]);
-    expect(filtrarBase(linhas, [{ coluna: "SIT", operador: "diferente", valor: "Encerrada" }]).map((l) => l.OBRA)).toEqual(["B", "D"]);
-    expect(filtrarBase(linhas, [{ coluna: "SIT", operador: "vazio" }]).map((l) => l.OBRA)).toEqual(["D"]);
+    expect(filtrarBase(linhas, [{ coluna: "SIT", operador: "igual", valor: "encerrada" }]).map((l) => l["OBRA"])).toEqual(["A", "C"]);
+    expect(filtrarBase(linhas, [{ coluna: "SIT", operador: "diferente", valor: "Encerrada" }]).map((l) => l["OBRA"])).toEqual(["B", "D"]);
+    expect(filtrarBase(linhas, [{ coluna: "SIT", operador: "vazio" }]).map((l) => l["OBRA"])).toEqual(["D"]);
     expect(filtrarBase(linhas, [{ coluna: "SIT", operador: "igual", valor: "Em curso;Encerrada" }])).toHaveLength(3);
     expect(filtrarBase(linhas)).toHaveLength(4);
   });
