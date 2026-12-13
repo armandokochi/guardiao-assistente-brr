@@ -1,3 +1,8 @@
+# Documentos padrão por processo — aguardando aprovação
+- [ ] Nova tela compartilhada pela equipe com documentos de referência marcados independentemente para Formatação, Análise e Assistente.
+- [ ] Integrar seleção inicial e aplicação explícita dos padrões, preservando escolhas manuais e conversas existentes; excluir templates DE/PARA deste escopo.
+- [ ] Persistir configuração privada no Cloud e conferir regras com testes e navegador após aprovação.
+
 # Abas ativas em todo o Guardião
 - [x] Centralizar habilitação global e bloquear operações em abas desativadas.
 - [x] Filtrar seleções, histórico operacional, templates, referências de aprendizado e indicadores do Painel.
