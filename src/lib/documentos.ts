@@ -13,6 +13,7 @@ export type DocumentoResumo = {
   id: string; nome: string; tipo: string; orgao: string | null; versao: string | null;
   data_publicacao: string | null; url_origem: string | null; arquivo_nome: string | null;
   caracteres: number; updated_at: string;
+  padroes_processos?: string[]; padroes_versao?: number;
 };
 
 export type ResultadoBusca = { url: string; titulo: string; descricao: string; oficial: boolean };

@@ -239,6 +239,7 @@ function Assistente() {
         <PromptInputFooter>
           <fieldset disabled={bloqueado} className="min-w-0">
             <SeletorDocumentos
+              processo="assistente"
               selecionados={conversa?.documentos ?? []}
               onChange={(ids) => mDocumentos.mutate(ids)}
             />

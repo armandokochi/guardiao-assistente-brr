@@ -5,6 +5,7 @@ import { LibraryBig } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { documentosPadrao, type ProcessoDocumentos } from "@/lib/documentos-padrao";
 import { listarDocumentos } from "@/lib/documentos.functions";
 
 export function useDocumentos() {
@@ -12,8 +13,8 @@ export function useDocumentos() {
   return useQuery({ queryKey: ["documentos"], queryFn: () => listar(), retry: false });
 }
 
-export function SeletorDocumentos({ selecionados, onChange }: { selecionados: string[]; onChange: (ids: string[]) => void }) {
-  const { data = [], isError } = useDocumentos();
+export function SeletorDocumentos({ selecionados, onChange, processo }: { selecionados: string[]; onChange: (ids: string[]) => void; processo?: ProcessoDocumentos }) {
+  const { data = [], isError, isPending } = useDocumentos();
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -23,6 +24,10 @@ export function SeletorDocumentos({ selecionados, onChange }: { selecionados: st
         <p className="text-sm font-medium">Documentos usados na resposta</p>
         {isError && <p className="text-xs text-destructive">Não foi possível carregar os documentos.</p>}
         {!isError && !data.length && <p className="text-xs text-muted-foreground">Nenhum documento. Cadastre em <Link to="/documentos" className="underline">Documentos contábeis</Link>.</p>}
+        {processo && <div className="space-y-2 text-xs">
+          <Button type="button" size="sm" variant="outline" disabled={isError || isPending} onClick={() => onChange(documentosPadrao(data, processo))}>Usar documentos padrão</Button>
+          <Link to="/documentos-padrao" className="block text-primary underline">Configurar documentos padrão</Link>
+        </div>}
         {data.length > 0 && (
           <div className="flex gap-2 text-xs">
             <button type="button" className="underline" onClick={() => onChange(data.map((d) => d.id))}>Todos</button>

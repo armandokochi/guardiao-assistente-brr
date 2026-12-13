@@ -110,6 +110,7 @@ const MENU = [
   { to: "/configuracao-administrativa", label: "Configuração administrativa", icon: Settings2 },
   { to: "/layout-aneel", label: "Layout Aneel", icon: FileSpreadsheet },
   { to: "/processamentos", label: "Processamentos", icon: Workflow },
+  { to: "/documentos-padrao", label: "Documentos padrão", icon: Settings2 },
   { to: "/documentos", label: "Documentos contábeis", icon: LibraryBig },
   { to: "/assistente", label: "Assistente", icon: MessagesSquare },
   { to: "/relatorios", label: "Risco de glosa", icon: ShieldAlert },

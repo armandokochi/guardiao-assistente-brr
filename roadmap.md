@@ -1,7 +1,8 @@
-# Documentos padrão por processo — aguardando aprovação
-- [ ] Nova tela compartilhada pela equipe com documentos de referência marcados independentemente para Formatação, Análise e Assistente.
-- [ ] Integrar seleção inicial e aplicação explícita dos padrões, preservando escolhas manuais e conversas existentes; excluir templates DE/PARA deste escopo.
-- [ ] Persistir configuração privada no Cloud e conferir regras com testes e navegador após aprovação.
+# Documentos padrão por processo — aprovado
+- [x] Nova tela compartilhada pela equipe com documentos de referência marcados independentemente para Formatação, Análise e Assistente.
+- [x] Integrar seleção inicial e aplicação explícita dos padrões, preservando escolhas manuais e conversas existentes; excluir templates DE/PARA deste escopo.
+- [x] Persistir marcações versionadas por documento no Cloud com salvamento conjunto e acesso restrito.
+- [x] Conferir regras: 240 testes passaram; navegador com respostas controladas verificou salvamento, seleções independentes, reaplicação manual e conservação do Assistente; mudança relida no Cloud. Salvamento real na sessão Lovable não exercitado, sem dados reais alterados nos testes; persiste o aviso de sincronização de estilos na prévia.
 
 # Abas ativas em todo o Guardião
 - [x] Centralizar habilitação global e bloquear operações em abas desativadas.

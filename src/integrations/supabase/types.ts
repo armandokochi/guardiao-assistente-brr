@@ -405,6 +405,8 @@ export type Database = {
           id: string
           nome: string
           orgao: string | null
+          padroes_processos: string[]
+          padroes_versao: number
           texto: string
           tipo: string
           updated_at: string
@@ -422,6 +424,8 @@ export type Database = {
           id?: string
           nome: string
           orgao?: string | null
+          padroes_processos?: string[]
+          padroes_versao?: number
           texto?: string
           tipo?: string
           updated_at?: string
@@ -438,6 +442,8 @@ export type Database = {
           id?: string
           nome?: string
           orgao?: string | null
+          padroes_processos?: string[]
+          padroes_versao?: number
           texto?: string
           tipo?: string
           updated_at?: string
@@ -742,6 +748,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      salvar_documentos_padrao: { Args: { p_itens: Json }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

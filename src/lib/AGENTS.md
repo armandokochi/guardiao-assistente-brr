@@ -9,3 +9,8 @@
 - Enabled tabs are nullable layout metadata (null means all); all operational lists, handlers, delivery summaries/details and export resolve live layout enablement through `configuracao-administrativa.server.ts`; stored snapshots and disabled records are retained — keeps completion consistent across existing and new deliveries.
 - DE/PARA templates are private immutable files plus bounded previews; only human-approved correlations scoped by layout/tab/front enter inference context — examples never become delivery values.
 - Explicit template reuse matches exact filename and sheet only and resets review; missing or ambiguous sources keep references without output — avoids binding examples to real extraction data.
+
+# Document defaults
+- Shared document defaults live on each document as process tags with a revision; verified Lovable handlers save whole batches through a version-checked atomic RPC — prevents cross-process coupling and concurrent overwrites.
+- Formatação and DE × PARA share the formatting defaults; explicit selections override defaults, formatting pins the selection when extraction starts, and analysis pins it when execution starts — preserves manual and ongoing work.
+- Assistant defaults initialize only a newly inserted user conversation; explicit reapplication uses the existing conversation CAS and Novo chat retains selection — keeps message history and user choices intact.

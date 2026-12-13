@@ -12,11 +12,8 @@ async function exigirUsuario() {
 const idSchema = z.object({ id: z.string().uuid() });
 
 export const listarDocumentos = createServerFn({ method: "GET" }).handler(async (): Promise<DocumentoResumo[]> => {
-  await exigirUsuario();
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("documentos").select("id,nome,tipo,orgao,versao,data_publicacao,url_origem,arquivo_nome,caracteres,updated_at").order("nome");
-  if (error) throw new Error("Não foi possível listar os documentos.");
-  return data ?? [];
+  const { lerDocumentosPadrao } = await import('./documentos-padrao.server');
+  return lerDocumentosPadrao();
 });
 
 export const obterDocumento = createServerFn({ method: "POST" })

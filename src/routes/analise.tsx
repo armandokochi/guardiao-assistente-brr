@@ -1,3 +1,4 @@
+import { documentosPadrao } from "@/lib/documentos-padrao";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -24,6 +25,8 @@ export const Route = createFileRoute("/analise")({
     meta: [
       { title: "Análise de planilhas | Guardião Auxiliar BRR" },
       { name: "description", content: "Aplicação das regras de negócio célula a célula nas planilhas Aneel geradas." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Análise de planilhas | Guardião Auxiliar BRR" },
       { property: "og:description", content: "Críticas por célula com aceite ou recusa e correção." },
     ],
@@ -56,7 +59,7 @@ function Analise() {
   const documentosDisponiveis = useDocumentos();
   const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(null);
   // null mantém o padrão automático; [] representa a escolha explícita de nenhum.
-  const documentos = selecaoDocumentos ?? (documentosDisponiveis.data ?? []).map((d) => d.id);
+  const documentos = selecaoDocumentos ?? documentosPadrao(documentosDisponiveis.data ?? [], "analise");
   const [rodando, setRodando] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [celula, setCelula] = useState<{ linha: number; coluna: string } | null>(null);
@@ -76,6 +79,7 @@ function Analise() {
 
   async function rodar() {
     if (!proc.data) return;
+    if (selecaoDocumentos === null) setDocumentos(documentos);
     setRodando(true);
     try {
       const auto = checagensAutomaticas(proc.data.linhas, proc.data.colunas.map((c) => c.codigo));
@@ -94,6 +98,7 @@ function Analise() {
   const daEntrega = (processamentos.data ?? []).filter((p) => entregaDoProc && p.entrega_id === entregaDoProc);
   const ultimaPorAba = [...new Map([...daEntrega].reverse().map((p) => [p.aba, p])).values()];
   async function rodarEntrega() {
+    if (selecaoDocumentos === null) setDocumentos(documentos);
     setRodando(true);
     let total = 0;
     try {
@@ -144,9 +149,9 @@ function Analise() {
         <Selecao label="Tipo de extração (regras)" valor={tipo} onChange={setTipo} opcoes={TIPOS} />
         </div>
         <div className="flex w-full flex-wrap items-center gap-4">
-        <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={rodar} disabled={!d || rodando || documentosDisponiveis.isPending}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
-        {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
+        <SeletorDocumentos processo="analise" selecionados={documentos} onChange={setDocumentos} />
+        <Button onClick={rodar} disabled={!d || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
+        {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
         </div>
       </section>
 

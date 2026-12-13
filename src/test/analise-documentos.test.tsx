@@ -34,6 +34,23 @@ function abrir(documentos = docs) {
 }
 
 describe("Documentos na Análise", () => {
+  it("seleciona apenas os padrões desse processo e permite reaplicá-los após escolha manual", () => {
+    const personalizados = docs.map((d, i) => ({ ...d, padroes_processos: i === 0 ? ["analise"] : ["assistente"] }));
+    abrir(personalizados);
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (1)" }));
+    expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
+    expect(screen.getAllByRole("checkbox")[1]).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Nenhum" }));
+    expect(screen.getByRole("button", { name: "Documentos (0)" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usar documentos padrão" }));
+    expect(screen.getByRole("button", { name: "Documentos (1)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
+  });
+  it("começa sem documentos quando nenhum padrão está marcado", () => {
+    const personalizados = docs.map(d => ({ ...d, padroes_processos: [] }));
+    abrir(personalizados);
+    expect(screen.getByRole("button", { name: "Documentos (0)" })).toBeInTheDocument();
+  });
   it("seleciona os documentos quando a lista chega depois da abertura", async () => {
     const client = abrir([]);
     expect(screen.getByRole("button", { name: "Documentos (0)" })).toBeInTheDocument();

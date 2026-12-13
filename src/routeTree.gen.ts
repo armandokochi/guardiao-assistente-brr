@@ -16,6 +16,7 @@ import { Route as ConfiguracaoAdministrativaRouteImport } from './routes/configu
 import { Route as ConfiguracaoDeParaRouteImport } from './routes/configuracao-de-para'
 import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as DocumentosRouteImport } from './routes/documentos'
+import { Route as DocumentosPadraoRouteImport } from './routes/documentos-padrao'
 import { Route as EntregasRouteImport } from './routes/entregas'
 import { Route as FormatacaoRouteImport } from './routes/formatacao'
 import { Route as LayoutAneelRouteImport } from './routes/layout-aneel'
@@ -59,6 +60,11 @@ const DocumentosRoute = DocumentosRouteImport.update({
   path: '/documentos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocumentosPadraoRoute = DocumentosPadraoRouteImport.update({
+  id: '/documentos-padrao',
+  path: '/documentos-padrao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EntregasRoute = EntregasRouteImport.update({
   id: '/entregas',
   path: '/entregas',
@@ -98,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
+  '/documentos-padrao': typeof DocumentosPadraoRoute
   '/entregas': typeof EntregasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
+  '/documentos-padrao': typeof DocumentosPadraoRoute
   '/entregas': typeof EntregasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
+  '/documentos-padrao': typeof DocumentosPadraoRoute
   '/entregas': typeof EntregasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
+    | '/documentos-padrao'
     | '/entregas'
     | '/formatacao'
     | '/layout-aneel'
@@ -161,6 +171,7 @@ export interface FileRouteTypes {
     | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
+    | '/documentos-padrao'
     | '/entregas'
     | '/formatacao'
     | '/layout-aneel'
@@ -176,6 +187,7 @@ export interface FileRouteTypes {
     | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
+    | '/documentos-padrao'
     | '/entregas'
     | '/formatacao'
     | '/layout-aneel'
@@ -192,6 +204,7 @@ export interface RootRouteChildren {
   ConfiguracaoDeParaRoute: typeof ConfiguracaoDeParaRoute
   DistribuidorasRoute: typeof DistribuidorasRoute
   DocumentosRoute: typeof DocumentosRoute
+  DocumentosPadraoRoute: typeof DocumentosPadraoRoute
   EntregasRoute: typeof EntregasRoute
   FormatacaoRoute: typeof FormatacaoRoute
   LayoutAneelRoute: typeof LayoutAneelRoute
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocumentosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/documentos-padrao': {
+      id: '/documentos-padrao'
+      path: '/documentos-padrao'
+      fullPath: '/documentos-padrao'
+      preLoaderRoute: typeof DocumentosPadraoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/entregas': {
       id: '/entregas'
       path: '/entregas'
@@ -304,6 +324,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfiguracaoDeParaRoute: ConfiguracaoDeParaRoute,
   DistribuidorasRoute: DistribuidorasRoute,
   DocumentosRoute: DocumentosRoute,
+  DocumentosPadraoRoute: DocumentosPadraoRoute,
   EntregasRoute: EntregasRoute,
   FormatacaoRoute: FormatacaoRoute,
   LayoutAneelRoute: LayoutAneelRoute,

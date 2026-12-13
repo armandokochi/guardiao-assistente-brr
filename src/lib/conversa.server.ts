@@ -20,9 +20,15 @@ export async function acessoConversa() {
 }
 
 export async function lerConversa(db: SupabaseClient<Database>, userId: string): Promise<Conversa> {
+  const { data: existente, error: consulta } = await db.from('assistente_conversas')
+    .select('geracao,revisao,mensagens,documentos,pendente,erro').eq('user_id', userId).maybeSingle();
+  if (consulta) throw new Error('Não foi possível recuperar o histórico da conversa.');
+  if (existente) return conversaSchema.parse(existente);
+  const { lerPadroesAssistente } = await import('./documentos-padrao.server');
+  const documentos = await lerPadroesAssistente();
   const { error: criacao } = await db
     .from("assistente_conversas")
-    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
+    .upsert({ user_id: userId, documentos }, { onConflict: "user_id", ignoreDuplicates: true });
   if (criacao) throw new Error("Não foi possível abrir o histórico da conversa.");
   const { data, error } = await db
     .from("assistente_conversas")

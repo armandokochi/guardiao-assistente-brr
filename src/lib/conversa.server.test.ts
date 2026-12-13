@@ -7,7 +7,10 @@ const mock = vi.hoisted(() => ({
   rows: new Map<string, Conversa>(),
   filtros: [] as Array<[string, unknown]>,
   falhar: false,
+  padroes: [] as string[],
+  lerPadroes: vi.fn(),
 }));
+vi.mock("./documentos-padrao.server", () => ({ lerPadroesAssistente: async () => { mock.lerPadroes(); return mock.padroes; } }));
 vi.mock("./auth.server", () => ({
   getSessionUser: async () => (mock.userId ? { userId: mock.userId } : null),
   getEnv: async () => ({
@@ -40,14 +43,14 @@ vi.mock("@supabase/supabase-js", () => ({
         return { data: proxima, error: null };
       };
       const query = {
-        upsert: async (data: { user_id: string }) => {
+        upsert: async (data: { user_id: string; documentos: string[] }) => {
           if (data.user_id !== mock.userId) return { error: { message: "RLS" } };
           if (!mock.rows.has(data.user_id))
             mock.rows.set(data.user_id, {
               geracao: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
               revisao: 0,
               mensagens: [],
-              documentos: [],
+              documentos: data.documentos,
               pendente: null,
               erro: null,
             });
@@ -79,9 +82,21 @@ beforeEach(() => {
   mock.rows.clear();
   mock.filtros = [];
   mock.falhar = false;
+  mock.padroes = [];
+  mock.lerPadroes.mockClear();
 });
 
 describe("armazenamento da conversa por usuário", () => {
+  it("aplica padrões só ao criar conversa e preserva seleção após mudar o padrão", async () => {
+    mock.padroes = ["cccccccc-cccc-4ccc-cccc-cccccccccccc"];
+    const { db, userId } = await acessoConversa();
+    const c = await lerConversa(db, userId);
+    expect(c.documentos).toEqual(mock.padroes);
+    await gravarConversa(db, userId, c, { ...c, documentos: [], revisao: 1 });
+    mock.padroes = ["dddddddd-dddd-4ddd-dddd-dddddddddddd"];
+    expect((await lerConversa(db, userId)).documentos).toEqual([]);
+    expect(mock.lerPadroes).toHaveBeenCalledTimes(1);
+  });
   it("recupera a mesma conversa após abrir novamente, sem sobrescrever mensagens", async () => {
     const { db, userId } = await acessoConversa();
     const c = await lerConversa(db, userId);

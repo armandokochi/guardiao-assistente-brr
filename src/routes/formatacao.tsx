@@ -1,3 +1,4 @@
+import { documentosPadrao } from "@/lib/documentos-padrao";
 import { abasPermitidas } from "@/lib/configuracao-administrativa";
 import { ESPACO_FORMATACAO, catalogar, fontesAusentes, type EspacoFormatacao } from "@/lib/configuracao-de-para";
 import { registrarCatalogo } from "@/lib/configuracao-de-para.functions";
@@ -92,7 +93,7 @@ function Formatacao() {
   useEffect(() => () => { leitura.current?.abort(); }, []);
   const documentosDisponiveis = useDocumentos();
   const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(inicial?.documentos ?? null);
-  const documentos = selecaoDocumentos ?? (documentosDisponiveis.data ?? []).map((d) => d.id);
+  const documentos = selecaoDocumentos ?? documentosPadrao(documentosDisponiveis.data ?? [], "formatacao");
   const [juncao, setJuncao] = useState<Juncao>(inicial?.juncao ?? { base: "", ligacoes: [] });
   const [mapa, setMapa] = useState<ItemMapa[]>(inicial?.mapa ?? []);
   const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? "");
@@ -159,6 +160,7 @@ function Formatacao() {
   async function escolher(files: FileList | null) {
     if (!files?.length || leitura.current || ocupado) return;
     if (!selecionadas.some(nome => abas.some(a => a.aba === nome))) { toast.error("Selecione pelo menos uma aba Aneel de destino antes de enviar as extrações."); return; }
+    if (selecaoDocumentos === null) setDocumentos(documentos);
     const arquivos = [...files];
     const controle = new AbortController();
     leitura.current = controle;
@@ -388,13 +390,13 @@ function Formatacao() {
         </label>
         <div className="w-full min-w-0 space-y-1.5 sm:w-72">
           <label htmlFor="extracoes-formatacao" className="block text-xs font-medium text-muted-foreground">Extrações (várias)</label>
-          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={!selecionadas.some(nome => abas.some(a => a.aba === nome)) || documentosDisponiveis.isPending || frentes.isPending || frentes.isError || lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
+          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={!selecionadas.some(nome => abas.some(a => a.aba === nome)) || documentosDisponiveis.isPending || documentosDisponiveis.isError || frentes.isPending || frentes.isError || lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
           <p id="orientacao-txt" className="text-xs text-muted-foreground">{!selecionadas.length && "Selecione ao menos uma aba Aneel antes de enviar arquivos. "}Ao concluir a leitura, a IA propõe o DE × PARA (consome créditos). TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
         </div>
         </div>
         <div className="flex w-full flex-wrap items-center gap-4">
-        <SeletorDocumentos selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending}>
+        <SeletorDocumentos processo="formatacao" selecionados={documentos} onChange={setDocumentos} />
+        <Button onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending || documentosDisponiveis.isError}>
           {ocupado === "ia" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Sugerir com IA
         </Button>
         <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length || lendo || !!ocupado}><History className="h-4 w-4" /> Usar último aprovado</Button>
