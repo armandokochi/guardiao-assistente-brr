@@ -1,8 +1,15 @@
+# Ativação T10 — confirmação explícita de Luis
+- [x] Confirmar no diálogo a troca v1 → v2 somente para próximas gerações.
+- [x] Ativar v2 de forma atômica com versão esperada 1 e validação/gabaritos aprovados.
+- [x] Conferir hashes das definições/validação e registros históricos antes/depois; todos preservados.
+- [x] Gerar relatório de ativação antes/depois. Estado confirmado no Cloud; tela autenticada não verificada (sessão pessoal indisponível).
+- [ ] Próxima correção exige nova aprovação; nenhuma iniciada.
+
 # Correção exclusiva da semente local — CD_NG/CD_CA texto
 - [x] Apenas tipoSaida/descrições CD_NG/CD_CA corrigidos para texto; códigos 1–6, nulos, outros tipos e passos preservados.
 - [x] 482 testes em 63 arquivos, zero falhas/pulados. Quatro definições com gabarito 100% inclusive exportação/releitura; CD_NG 2786/2786 e CD_CA 581/581 textos. Relatório antes/depois concluído; C6 continua PARCIAL.
 - [x] Hashes de definição/validação Cloud v1/v2 conferidos antes/depois e intactos. V1 ativa; v2 rascunho_t10 não ativa; nenhuma gravação.
-- [ ] Ativação e próximas correções aguardam confirmação explícita de Luis; não iniciar outra correção.
+- [x] Ativação v2 confirmada por Luis e executada em 13/12/2026 às 23:38:17 UTC; v1 preservada. Próximas correções aguardam aprovação.
 
 # Correção aprovada dos esperados CD_NG/CD_CA — somente auditoria
 - [x] Esperados C1–C14 CD_NG/CD_CA corrigidos para texto; todas as entradas e demais esperados preservados. Origem Cloud/T10 corretos no tipo; contrato local inteiro permanece FALHA.
@@ -10,10 +17,10 @@
 - [x] Novo gabarito recebido (PARA_ROA_GABARITO-2.xlsx), CD_NG/CD_CA como texto; substituir a fixture pelo arquivo exato, sem conversão.
 - [x] Suíte final com novo gabarito: 476 testes em 63 arquivos, zero falhas/pulados. Quatro definições (Cloud/local, origem/T10) = 100% inclusive exportação/releitura.
 - [x] T10 permanece não ativa; motor, regras, perfis e exportador intocados. Não iniciar outra correção.
-- [ ] Ativação e próximas correções aguardam confirmação explícita de Luis; aviso C6 e demais dependências preservados.
+- [x] Ativação v2 confirmada e executada; aviso C6 e demais dependências preservados, sem outra correção.
 
 # T10 — tabela de domínio, somente correção aprovada
-- [ ] Ativação depende da confirmação explícita de Luis; v2 permanece NÃO ativa. Não iniciar outro tipo de regra.
+- [x] Luis confirmou ativação no diálogo: v2 ativa, estado aprovada_t10; v1 histórica intacta. Não iniciar outro tipo de regra.
 - [x] Rastro de premissas de linhas encontradas e aviso agregado de natureza sem NG; sem alterar fallback C6 nem filtro T14.
 - [x] Nova versão T10 não ativa com origem/autor/data/motivo; comparação, ativação confirmada e retorno à anterior.
 - [x] Conformidade/gabaritos explícitos atual/T10 100% após exportação/releitura; remoções 2184/93 = 134/1; suíte final 475 testes em 63 arquivos, zero falhas/pulados; relatórios antes/depois concluídos.
