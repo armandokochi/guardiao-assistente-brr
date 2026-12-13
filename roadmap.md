@@ -178,4 +178,4 @@
 
 ## Campos gerados pelo sistema — aprovado
 - [x] Oferecer sequência automática no seletor do passo 3 e sugerir explicitamente para IDE_RO_ANALITICO.
-- [ ] Testar escolha, avanço e sequência após filtros; conferir navegador e suíte/gabarito.
+- [x] Escolha explícita e sequência após filtros testadas; navegador com respostas controladas confirmou opção e Prévia 1,2 sem IA. Suíte: 422 testes passaram, nenhum pulado/falhou; gabarito e exportação/relitura em 100%, compilação OK antes da pausa.
