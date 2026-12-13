@@ -113,6 +113,20 @@
       "when": 1797178522399,
       "tag": "0015_documentos_padrao_por_processo",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797182047187,
+      "tag": "0016_tabelas_dominio",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797182172280,
+      "tag": "0017_tabelas_dominio_chaves_resultados",
+      "breakpoints": true
     }
   ]
 }

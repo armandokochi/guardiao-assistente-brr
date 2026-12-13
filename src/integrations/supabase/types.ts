@@ -665,6 +665,100 @@ export type Database = {
           },
         ]
       }
+      tabelas_dominio: {
+        Row: {
+          atualizado_por: string
+          colunas: string[]
+          colunas_chave: string[]
+          colunas_resultado: string[]
+          created_at: string
+          descricao: string
+          id: string
+          linhas: NonNullable<Json>
+          motivo: string
+          nome: string
+          updated_at: string
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_por?: string
+          colunas: string[]
+          colunas_chave?: string[]
+          colunas_resultado?: string[]
+          created_at?: string
+          descricao?: string
+          id?: string
+          linhas?: NonNullable<Json>
+          motivo?: string
+          nome: string
+          updated_at?: string
+          versao?: number
+        }
+        Update: {
+          atualizado_por?: string
+          colunas?: string[]
+          colunas_chave?: string[]
+          colunas_resultado?: string[]
+          created_at?: string
+          descricao?: string
+          id?: string
+          linhas?: NonNullable<Json>
+          motivo?: string
+          nome?: string
+          updated_at?: string
+          versao?: number
+        }
+        Relationships: []
+      }
+      tabelas_dominio_versoes: {
+        Row: {
+          colunas: string[]
+          colunas_chave: string[]
+          colunas_resultado: string[]
+          created_at: string
+          criado_por: string
+          id: string
+          linhas: NonNullable<Json>
+          motivo: string
+          tabela_id: string
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          colunas: string[]
+          colunas_chave?: string[]
+          colunas_resultado?: string[]
+          created_at?: string
+          criado_por?: string
+          id?: string
+          linhas: NonNullable<Json>
+          motivo?: string
+          tabela_id: string
+          versao: number
+        }
+        Update: {
+          colunas?: string[]
+          colunas_chave?: string[]
+          colunas_resultado?: string[]
+          created_at?: string
+          criado_por?: string
+          id?: string
+          linhas?: NonNullable<Json>
+          motivo?: string
+          tabela_id?: string
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tabelas_dominio_versoes_tabela_id_fkey"
+            columns: ["tabela_id"]
+            isOneToOne: false
+            referencedRelation: "tabelas_dominio"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       templates_de_para: {
         Row: {
           aba: string

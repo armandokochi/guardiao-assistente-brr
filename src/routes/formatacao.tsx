@@ -1,5 +1,8 @@
 import { documentosPadrao } from "@/lib/documentos-padrao";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
+import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
+import { useTabelasDominio } from "@/components/TabelasDominio";
+import type { SemMapeamento } from "@/lib/formatacao";
 import { abasPermitidas } from "@/lib/configuracao-administrativa";
 import { ESPACO_FORMATACAO, catalogar, fontesAusentes, type EspacoFormatacao } from "@/lib/configuracao-de-para";
 import { registrarCatalogo } from "@/lib/configuracao-de-para.functions";
@@ -102,7 +105,8 @@ function Formatacao() {
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const [ocupado, setOcupado] = useState<"" | "ia" | "salvar">("");
-  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null>(inicial?.saida ?? null);
+  const dominios = useTabelasDominio();
+  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number; semMapeamento?: SemMapeamento[] } | null>(inicial?.saida ?? null);
 
   type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null };
   const [estados, setEstados] = useState<Record<string, Estado>>(inicial?.estados ?? {});
@@ -302,7 +306,7 @@ function Formatacao() {
 
   function gerar() {
     if (!destino) return;
-    try { setSaida(consolidar(fontes, juncao, mapa, destino)); } catch (e) { toast.error(e instanceof Error ? e.message : "Falha na junção."); }
+    try { const { rastros: _r, ...r } = consolidar(fontes, juncao, mapa, destino, { dominios: dominios.data ?? [] }); setSaida(r); } catch (e) { toast.error(e instanceof Error ? e.message : "Falha na junção."); }
   }
 
   async function aprovar() {
@@ -465,6 +469,7 @@ function Formatacao() {
             {!!saida.filtradas && <span className="text-muted-foreground"> {saida.filtradas} linhas da base excluídas pelos filtros.</span>}
           </p>
           {saida.avisos?.map((aviso) => <p key={aviso} className="px-3 pb-2 text-xs text-destructive">{aviso}</p>)}
+          {!!saida.semMapeamento?.length && <div className="px-3 pb-3"><AlertaSemMapeamento itens={saida.semMapeamento} tabelas={dominios.data ?? []} /></div>}
           <Table>
             <TableHeader><TableRow>{destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}</TableHead>)}</TableRow></TableHeader>
             <TableBody>

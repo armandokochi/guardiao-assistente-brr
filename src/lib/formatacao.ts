@@ -4,6 +4,8 @@ import { normalizarData, normalizarNumero, type Linha } from "./planilha";
 import { calculoSchema, executarCalculo, somarRegistros, chaveCalculo, type Calculo } from "./calculos-formatacao";
 import type { AbaLayout } from "./layout-aneel";
 import { converterSaida, ehMonetario, arredondar2, tipoSaidaSchema, tipoSugerido } from "./tipos-saida";
+import { CAMPO_ANEEL, executarRegra, referenciasRegra, regraSchema, remapearRegra } from "./regras-campo";
+import type { TabelaDominioEntrada } from "./dominios";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
 export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[] };
@@ -17,25 +19,39 @@ export const itemMapaSchema = z.object({
   revisado: z.boolean().optional(),
   /** Tipo de saída escolhido para o campo; sem ele vale a sugestão do layout. */
   tipoSaida: tipoSaidaSchema.optional(),
+  /** Regra estruturada em passos (opcional; tem prioridade sobre origem e cálculo). */
+  regra: regraSchema.optional(),
 });
 export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300) });
 /** Filtro estruturado sobre a base (ex.: somente obras encerradas). Opcional: configurações antigas seguem válidas. */
-export const filtroBaseSchema = z.object({ coluna: z.string().max(300), operador: z.enum(["igual", "diferente", "preenchido", "vazio"]), valor: z.string().max(300).optional() });
+export const filtroBaseSchema = z.object({ coluna: z.string().max(300), operador: z.enum(["igual", "diferente", "preenchido", "vazio", "contem"]), valor: z.string().max(300).optional(), acao: z.enum(["manter", "excluir"]).optional() });
 export type FiltroBase = z.infer<typeof filtroBaseSchema>;
 export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50), agrupamento: z.array(z.string().max(300)).max(10).optional(), filtros: z.array(filtroBaseSchema).max(10).optional() });
 
-/** Aplica os filtros estruturados (E lógico), comparando texto normalizado; nunca avalia código. */
-export function filtrarBase(linhas: Linha[], filtros: FiltroBase[] = []): Linha[] {
-  if (!filtros.length) return linhas;
+/** Uma condição de filtro sobre a linha (texto normalizado; vários valores separados por ";"). */
+export function atendeFiltro(l: Linha, f: FiltroBase): boolean {
   const norm = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim().toUpperCase());
-  return linhas.filter((l) => filtros.every((f) => {
-    const v = norm(l[f.coluna]);
-    if (f.operador === "preenchido") return v !== "";
-    if (f.operador === "vazio") return v === "";
-    const alvos = (f.valor ?? "").split(";").map(norm).filter(Boolean);
-    const igual = alvos.includes(v);
-    return f.operador === "igual" ? igual : !igual;
-  }));
+  const v = norm(l[f.coluna]);
+  if (f.operador === "preenchido") return v !== "";
+  if (f.operador === "vazio") return v === "";
+  const alvos = (f.valor ?? "").split(";").map(norm).filter(Boolean);
+  if (f.operador === "contem") return alvos.some((a) => v.includes(a));
+  const igual = alvos.includes(v);
+  return f.operador === "igual" ? igual : !igual;
+}
+/** "manter" exige a condição; "excluir" remove as linhas que a atendem. Nunca avalia código. */
+export function filtrarBase(linhas: Linha[], filtros: FiltroBase[] = []): Linha[] {
+  return filtrarBaseComContagem(linhas, filtros).linhas;
+}
+export function filtrarBaseComContagem(linhas: Linha[], filtros: FiltroBase[] = []) {
+  const excluidasPorFiltro = filtros.map(() => 0);
+  if (!filtros.length) return { linhas, excluidasPorFiltro };
+  const out = linhas.filter((l) => {
+    const i = filtros.findIndex((f) => (f.acao === "excluir" ? atendeFiltro(l, f) : !atendeFiltro(l, f)));
+    if (i >= 0) { excluidasPorFiltro[i]!++; return false; }
+    return true;
+  });
+  return { linhas: out, excluidasPorFiltro };
 }
 export type ItemMapa = z.infer<typeof itemMapaSchema>;
 export type Juncao = z.infer<typeof juncaoSchema>;
@@ -128,14 +144,28 @@ function limpar(v: unknown) {
 }
 
 /** Every input row participates in keyed indexes; ambiguous direct values stay blank with a warning. */
-export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], destino: AbaLayout) {
+export type DominioCarregado = TabelaDominioEntrada & { id: string };
+export type SemMapeamento = { tabela: string; chaves: string[]; linhas: number; valor: number };
+export type RastroCampo = { origem: unknown; valor: unknown; regra: string };
+export type OpcoesConsolidar = { dominios?: DominioCarregado[]; rastrear?: number };
+export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], destino: AbaLayout, opcoes: OpcoesConsolidar = {}) {
   const porId = new Map(fontes.map((f) => [f.id, f]));
   const base = porId.get(juncao.base);
   if (!base) throw new Error("Escolha a planilha base da junção.");
   const agrupamento = juncao.agrupamento ?? [];
   if (agrupamento.some((c) => !base.colunas.includes(c))) throw new Error("Agrupamento contém coluna ausente na base.");
   if ((juncao.filtros ?? []).some((f) => !base.colunas.includes(f.coluna))) throw new Error("Filtro contém coluna ausente na base.");
-  const linhasBase = filtrarBase(base.linhas, juncao.filtros);
+  const { linhas: linhasBase, excluidasPorFiltro } = filtrarBaseComContagem(base.linhas, juncao.filtros);
+  const dominios = new Map((opcoes.dominios ?? []).map((d) => [d.id, d]));
+  const existencias = new Map<string, Set<string>>();
+  const existe = (em: { fonte: string; coluna: string }, k: unknown) => {
+    const id = `${em.fonte}|${em.coluna}`;
+    let set = existencias.get(id);
+    if (!set) { set = new Set((porId.get(em.fonte)?.linhas ?? []).map((l) => chave(l[em.coluna])).filter(Boolean)); existencias.set(id, set); }
+    return !!chave(k) && set.has(chave(k));
+  };
+  const semMap = new Map<string, SemMapeamento>();
+  const rastros: Record<string, RastroCampo>[] = [];
   const indices = new Map<string, { lig: Juncao["ligacoes"][number]; idx: Map<string, Linha[]> }>();
   for (const lig of juncao.ligacoes) {
     const f = porId.get(lig.fonte);
@@ -154,7 +184,7 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
   const avisos = new Set<string>();
   const cache = new Map<string, number | string | null>();
   let semLigacao = 0;
-  const linhas = entradas.map((grupo) => {
+  const linhas = entradas.map((grupo, idx) => {
     const lb = grupo[0]!; const out: Linha = {}; let faltou = false;
     const registros = (fonte: string, total = false): Linha[] => {
       if (total) return porId.get(fonte)?.linhas ?? [];
@@ -173,33 +203,72 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
       if (new Set(valores.map((v) => JSON.stringify(v))).size > 1) { avisos.add(`Valores diferentes em "${coluna}" para a mesma chave/grupo: campo deixado em branco. Use somatório ou revise a ligação.`); return null; }
       return valores[0] ?? null;
     };
-    for (const c of destino.colunas) {
+    const rastro: Record<string, RastroCampo> = {};
+    const faltasDominio: { tabela: string; chaves: string[] }[] = [];
+    const calculando = new Set<string>();
+    const colunaPorCodigo = new Map(destino.colunas.map((c) => [c.codigo, c]));
+    const calcular = (c: AbaLayout["colunas"][number]): unknown => {
+      if (c.codigo in out) return out[c.codigo];
+      if (calculando.has(c.codigo)) { avisos.add(`Regra de ${c.codigo} depende dela mesma: campo deixado em branco.`); return null; }
+      calculando.add(c.codigo);
       const m = porCodigo.get(c.codigo);
-      if (m?.calculo) {
-        out[c.codigo] = executarCalculo(m.calculo, (o) => {
-          const ix = indices.get(o.fonte);
-          const chaveUnica = ix && new Set(grupo.map((l) => chave(l[ix.lig.chaveBase]))).size === 1;
-          const cacheKey = o.escopo === "total" ? `${m.calculo!.operacao}:${JSON.stringify(o)}` : o.fonte !== base.id && ix && chaveUnica ? `${m.calculo!.operacao}:${JSON.stringify(o)}:${chave(lb[ix.lig.chaveBase])}` : null;
-          if (cacheKey && cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
-          const rs = registros(o.fonte, o.escopo === "total").filter((r) => o.filtros.every((f) => chaveCalculo(r[f.coluna]) === chaveCalculo(f.valor)));
-          const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : m.calculo!.operacao === "composicao" ? (() => { const v = direto(rs, o.coluna); return v == null ? null : normalizarData(v) ?? String(v); })() : normalizarNumero(direto(rs, o.coluna));
-          if (cacheKey) cache.set(cacheKey, resultado);
-          return resultado;
-        });
-        if (out[c.codigo] === null) avisos.add(`Cálculo de ${c.codigo} sem dados suficientes, com valor inválido ou divisão por zero: deixado em branco.`);
-        else if (typeof out[c.codigo] === "number" && ehMonetario(c.codigo)) out[c.codigo] = arredondar2(out[c.codigo] as number);
-      } else if (m?.origem) {
+      if (m?.regra) {
+        let origem: unknown;
+        const r = executarRegra(m.regra, {
+          indice: idx,
+          valor: (ref) => {
+            const v = ref.fonte === CAMPO_ANEEL ? (colunaPorCodigo.has(ref.coluna) ? calcular(colunaPorCodigo.get(ref.coluna)!) : null) : direto(registros(ref.fonte), ref.coluna);
+            if (origem === undefined && ref.fonte !== CAMPO_ANEEL) origem = v;
+            return v;
+          },
+          existe,
+          dominio: (id) => dominios.get(id),
+          semMapeamento: (tabela, chaves) => faltasDominio.push({ tabela, chaves: chaves.map((k) => (k === null || k === undefined ? "" : String(k))) }),
+        }, (msg) => avisos.add(`${c.codigo}: ${msg}`));
         const tipo = m.tipoSaida ?? tipoSugerido(c);
-        const r = converterSaida(direto(registros(m.origem.fonte), m.origem.coluna), tipo, c.codigo);
-        if (r.invalido) avisos.add(`Valor de ${c.codigo} incompatível com o tipo de saída "${tipo}": deixado em branco.`);
-        out[c.codigo] = r.valor;
+        const conv = converterSaida(r.valor, tipo, c.codigo);
+        if (conv.invalido) avisos.add(`Valor de ${c.codigo} incompatível com o tipo de saída "${tipo}": deixado em branco.`);
+        out[c.codigo] = conv.valor;
+        if (idx < (opcoes.rastrear ?? 0)) rastro[c.codigo] = { origem: origem ?? null, valor: conv.valor, regra: r.rastro.join(" → ") };
+      } else {
+        if (m?.calculo) {
+          out[c.codigo] = executarCalculo(m.calculo, (o) => {
+            const ix = indices.get(o.fonte);
+            const chaveUnica = ix && new Set(grupo.map((l) => chave(l[ix.lig.chaveBase]))).size === 1;
+            const cacheKey = o.escopo === "total" ? `${m.calculo!.operacao}:${JSON.stringify(o)}` : o.fonte !== base.id && ix && chaveUnica ? `${m.calculo!.operacao}:${JSON.stringify(o)}:${chave(lb[ix.lig.chaveBase])}` : null;
+            if (cacheKey && cache.has(cacheKey)) return cache.get(cacheKey) ?? null;
+            const rs = registros(o.fonte, o.escopo === "total").filter((r) => o.filtros.every((f) => chaveCalculo(r[f.coluna]) === chaveCalculo(f.valor)));
+            const resultado = o.agregacao === "soma" ? somarRegistros(rs, o.coluna) : m.calculo!.operacao === "composicao" ? (() => { const v = direto(rs, o.coluna); return v == null ? null : normalizarData(v) ?? String(v); })() : normalizarNumero(direto(rs, o.coluna));
+            if (cacheKey) cache.set(cacheKey, resultado);
+            return resultado;
+          });
+          if (out[c.codigo] === null) avisos.add(`Cálculo de ${c.codigo} sem dados suficientes, com valor inválido ou divisão por zero: deixado em branco.`);
+          else if (typeof out[c.codigo] === "number" && ehMonetario(c.codigo)) out[c.codigo] = arredondar2(out[c.codigo] as number);
+        } else if (m?.origem) {
+          const tipo = m.tipoSaida ?? tipoSugerido(c);
+          const r = converterSaida(direto(registros(m.origem.fonte), m.origem.coluna), tipo, c.codigo);
+          if (r.invalido) avisos.add(`Valor de ${c.codigo} incompatível com o tipo de saída "${tipo}": deixado em branco.`);
+          out[c.codigo] = r.valor;
+        }
+        else out[c.codigo] = null;
+        if (idx < (opcoes.rastrear ?? 0)) rastro[c.codigo] = { origem: m?.origem ? direto(registros(m.origem.fonte), m.origem.coluna) : null, valor: out[c.codigo], regra: m?.calculo ? "Cálculo" : m?.origem ? "Origem direta" : "Pendente" };
       }
-      else out[c.codigo] = null;
+      calculando.delete(c.codigo);
+      return out[c.codigo];
+    };
+    for (const c of destino.colunas) calcular(c);
+    if (faltasDominio.length) {
+      const valor = destino.colunas.filter((c) => ehMonetario(c.codigo)).reduce((t, c) => t + (typeof out[c.codigo] === "number" ? (out[c.codigo] as number) : 0), 0);
+      for (const f of new Map(faltasDominio.map((f) => [JSON.stringify(f), f])).values()) {
+        const k = JSON.stringify(f); const atual = semMap.get(k) ?? { ...f, linhas: 0, valor: 0 };
+        atual.linhas++; atual.valor = arredondar2(atual.valor + valor); semMap.set(k, atual);
+      }
     }
+    if (idx < (opcoes.rastrear ?? 0)) rastros.push(rastro);
     if (faltou) semLigacao++;
     return out;
   });
-  return { linhas, semLigacao, avisos: [...avisos], filtradas: base.linhas.length - linhasBase.length };
+  return { linhas, semLigacao, avisos: [...avisos], filtradas: base.linhas.length - linhasBase.length, excluidasPorFiltro, semMapeamento: [...semMap.values()].sort((x, y) => y.linhas - x.linhas), rastros };
 }
 
 /** Remove do mapeamento sugerido origens que não existem nas fontes enviadas. */
@@ -210,21 +279,31 @@ export function validarMapa(mapa: ItemMapa[], fontes: Fonte[], destino: AbaLayou
     const m = sugerido.get(c.codigo);
     const ok = m?.origem && cols.get(m.origem.fonte)?.has(m.origem.coluna);
     const calculo = m?.calculo && calculoValido(m.calculo, fontes) ? m.calculo : null;
-    const invalidado = !!((m?.origem && !ok) || (m?.calculo && !calculo));
-    return { codigo: c.codigo, origem: calculo ? null : ok ? m!.origem : null,
-      justificativa: invalidado ? `Pendente: origem ou cálculo não disponível nas extrações atuais. ${m?.justificativa ?? ""}` : m?.justificativa ?? "Pendente: sem informação suficiente para preencher.",
-      ...(m?.calculo ? { calculo } : {}), ...(m?.revisado !== undefined ? { revisado: invalidado ? false : m.revisado } : {}) };
+    const regra = m?.regra && regraValida(m.regra, fontes, destino) ? m.regra : null;
+    const invalidado = !!((m?.origem && !ok) || (m?.calculo && !calculo) || (m?.regra && !regra));
+    return { codigo: c.codigo, origem: calculo || regra ? null : ok ? m!.origem : null,
+      justificativa: invalidado ? `Pendente: origem, cálculo ou regra não disponível nas extrações atuais. ${m?.justificativa ?? ""}` : m?.justificativa ?? "Pendente: sem informação suficiente para preencher.",
+      ...(m?.calculo ? { calculo } : {}), ...(regra ? { regra } : {}), ...(m?.tipoSaida ? { tipoSaida: m.tipoSaida } : {}), ...(m?.revisado !== undefined ? { revisado: invalidado ? false : m.revisado } : {}) };
   });
 }
 
 export function calculoValido(calculo: Calculo, fontes: Pick<Fonte, "id" | "colunas">[]): boolean {
   return calculo.operandos.every((o) => "constante" in o || fontes.some((f) => f.id === o.fonte && f.colunas.includes(o.coluna) && o.filtros.every((x) => f.colunas.includes(x.coluna))));
 }
-export const temPreenchimento = (m: ItemMapa) => !!(m.origem || m.calculo);
+/** Colunas ausentes invalidam a regra (o campo fica pendente, com aviso). */
+export function regraValida(regra: z.infer<typeof regraSchema>, fontes: Pick<Fonte, "id" | "colunas">[], destino: AbaLayout): boolean {
+  return referenciasRegra(regra).every((r) => r.fonte === CAMPO_ANEEL ? destino.colunas.some((c) => c.codigo === r.coluna) : fontes.some((f) => f.id === r.fonte && f.colunas.includes(r.coluna)));
+}
+export const temPreenchimento = (m: ItemMapa) => !!(m.origem || m.calculo || m.regra);
 
 /** Reaproveita um mapeamento aprovado antes, trocando o nome do arquivo pelo atual quando a aba e a coluna existem. */
 export function reaproveitarMapa(anterior: ItemMapa[], fontes: Fonte[], destino: AbaLayout): ItemMapa[] {
+  const trocar = (r: { fonte: string; coluna: string }) => {
+    const aba = r.fonte.split(" › ").pop();
+    return (fontes.find((x) => x.id === r.fonte) ?? fontes.find((x) => x.aba === aba && x.colunas.includes(r.coluna)))?.id ?? r.fonte;
+  };
   const ajustado = anterior.map((m) => {
+    if (m.regra) return { ...m, regra: remapearRegra(m.regra, trocar) };
     if (m.calculo) {
       const operandos = m.calculo.operandos.map((o) => {
         if ("constante" in o) return o;
