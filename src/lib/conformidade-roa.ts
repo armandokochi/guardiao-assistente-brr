@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import type { ValidacaoT10 } from './perfis';
 
 export type Suporte = 'Sim' | 'Parcial' | 'Não';
 export type StatusConformidade = 'OK' | 'PARCIAL' | 'FALHA';
@@ -74,5 +75,30 @@ export function relatorioExcel(r: RelatorioConformidade): Uint8Array {
   aba('Lacunas',[['ID','Lacuna','Campos afetados','Quantidade','Impacto no gabarito','Evidência','Sugestão não aplicada','Situação'],...ordenarLacunas(r.lacunas).map(l=>[l.id,l.titulo,l.campos.join(', '),l.campos.length,l.impacto,l.evidencia,l.sugestao,l.situacao])]);
   aba('Bordas',[['Caso','Status','Evidência'],...r.bordas.map(b=>[b.nome,b.status,b.evidencia])]);
   aba('Evidências',[['Camada / arquivo','Evidência / SHA-256'],...r.tipos.flatMap(t=>CAMADAS.map(c=>[`${t.id} ${c}`,t.evidencias[c]])),...Object.entries(r.fontes),['Perfil',JSON.stringify(r.p11)],['Contexto IA',r.ia.contexto],['Saída bruta',r.bruto.slice(0,32000)],['Suíte',r.suite.slice(0,32000)]]);
+  return new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}) as ArrayBuffer);
+}
+
+/** Relatório isolado de T10: preserva os retratos anteriores e os esperados literais. */
+export function relatorioT10Markdown(r: ValidacaoT10): string {
+  const tabela = (campos: ValidacaoT10['campos']) => ['|Campo|Caso|Antes|Depois|Esperado|Status antes → depois|','|---|---|---|---|---|---|',...campos.flatMap(c=>c.comparacoes.map(x=>`|${c.campo}|${x.caso}|${esc(mostrarValor(x.antes))}|${esc(mostrarValor(x.depois))}|${esc(mostrarValor(x.esperado))}|${x.statusAntes} → ${x.statusDepois}|`))];
+  const placar = (campos: ValidacaoT10['campos'], lado: 'statusAntes'|'statusDepois') => ['OK','PARCIAL','FALHA'].map(s=>`${campos.filter(c=>c[lado]===s).length} ${s}`).join(' / ');
+  return ['# ROA — correção isolada T10 (não ativa)',`Data: ${r.data}`,'Somente campos 6 CD_NG, 7 CD_CA e 10 UNIDADE. Versão de origem preservada. Nenhuma ativação ou reprocessamento realizado.',
+    '## Versão vigente no Lovable Cloud → rascunho T10',`Antes: ${placar(r.campos,'statusAntes')}. Depois: ${placar(r.campos,'statusDepois')}. A comparação é estrita inclusive no tipo; os tipos legados da origem permanecem como divergências, não são mascarados.`,...tabela(r.campos),
+    '## Contrato local com tipos aprovados anteriormente',`Antes: ${placar(r.camposContratoLocal??[],'statusAntes')}. Depois: ${placar(r.camposContratoLocal??[],'statusDepois')}. Não é substituição nem migração do perfil Cloud.`,...tabela(r.camposContratoLocal??[]),
+    '## T10 nas seis camadas','Schema, editor, execução, descrição, prompt/contrato e perfil: suporte verificado com chave simples/composta, curinga, prioridade exata, ausência e premissa encontrada. IA simulada é verificação de suporte no prompt/contrato, não acerto do modelo. IA real não executada.',
+    '## Gabarito após exportação e releitura',...r.gabaritos.map(g=>`- ${g.perfil}: ${g.percentual}%; relido ${g.relido}%; ${g.linhas} linhas. Comparação por TXT_DOC, ignora IDE.`),
+    '## Remoções controladas (nenhuma tabela salva foi alterada)',...r.remocoes.map(x=>`- Natureza ${x.natureza}: ${x.linhas} linhas sem mapeamento, valor afetado ${x.valor.toLocaleString('pt-BR',{minimumFractionDigits:2})}; códigos vazios e linha preservada.`),
+    '## Dependências — não implementadas',...r.dependencias.map(x=>`- ${x}`),'## Suíte',r.suite,`Suíte verde: ${r.suiteVerde?'Sim':'Ainda não verificada'}`,'## Definições verificadas',`Origem SHA-256: ${r.origemHash}`,`T10 SHA-256: ${r.t10Hash}`].join('\n');
+}
+
+export function relatorioT10Excel(r: ValidacaoT10): Uint8Array {
+  const wb=XLSX.utils.book_new();
+  const aba=(nome:string,linhas:unknown[][])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(linhas),nome);
+  const valores=(cs:ValidacaoT10['campos'])=>[['Campo','Caso','Antes','Depois','Esperado','Status antes','Status depois'],...cs.flatMap(c=>c.comparacoes.map(x=>[c.campo,x.caso,mostrarValor(x.antes),mostrarValor(x.depois),mostrarValor(x.esperado),x.statusAntes,x.statusDepois]))];
+  aba('Resumo',[['ROA — T10 não ativa'],['Data',r.data],['Escopo','CD_NG, CD_CA e UNIDADE'],['Suíte',r.suite],['Origem SHA-256',r.origemHash],['T10 SHA-256',r.t10Hash],['IA','Suporte no prompt/contrato; não acerto. Real não executada.'],...r.campos.map(c=>[c.campo,c.statusAntes,c.statusDepois])]);
+  aba('Cloud antes e depois',valores(r.campos));aba('Contrato local',valores(r.camposContratoLocal??[]));
+  aba('Gabarito',[['Versão explicitamente selecionada','Percentual','Após exportação e releitura','Linhas'],...r.gabaritos.map(g=>[g.perfil,g.percentual,g.relido,g.linhas])]);
+  aba('Sem mapeamento',[['Natureza removida em memória','Linhas','Valor afetado'],...r.remocoes.map(x=>[x.natureza,x.linhas,x.valor])]);
+  aba('Dependências',[['Não implementar nesta etapa'],...r.dependencias.map(x=>[x])]);
   return new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}) as ArrayBuffer);
 }

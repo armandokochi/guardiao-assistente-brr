@@ -137,3 +137,41 @@ describe("consolidar com regras, domínio e filtros", () => {
     expect(r3.linhas[0]!["VL_TOT"]).toBe(100); expect(r3.semMapeamento).toEqual([]);
   });
 });
+
+describe('T10 — premissa encontrada, curinga e ausência',()=>{
+  it('a chave composta exata vence o curinga; ausência não gera valor nem premissa',()=>{
+    const t={nome:'Unidade de Medida',descricao:'',colunasChave:['TUC','TB','A2'],colunasResultado:['UNIDADE'],linhas:[
+      {valores:{TUC:'*',TB:'00',A2:'*',UNIDADE:'UN'},status:'premissa' as const,fonte:'COM'},
+      {valores:{TUC:'190',TB:'00',A2:'*',UNIDADE:'M'},status:'premissa' as const,fonte:'COM 190'},
+      {valores:{TUC:'190',TB:'02',A2:'03',UNIDADE:'M'},status:'validado' as const,fonte:'Oficial'},
+    ]};
+    const r:Regra={passos:[{tipo:'dominio',tabelaId:'um',tabelaNome:t.nome,colunaResultado:'UNIDADE',chaves:[col('tuc'),col('tb'),col('a2')],rastrearPremissa:true}]};
+    const ocorrencias:unknown[]=[];
+    const executar=(l:Record<string,unknown>)=>executarRegra(r,{indice:9,valor:ref=>l[ref.coluna],existe:()=>false,dominio:()=>t,ocorrenciaDominio:(...args)=>ocorrencias.push(args)},()=>{});
+    expect(executar({tuc:190,tb:2,a2:3}).valor).toBe('M');expect(ocorrencias).toEqual([]);
+    expect(executar({tuc:190,tb:0,a2:0})).toMatchObject({valor:'M'});expect(ocorrencias[0]).toEqual(['premissa',t.nome,[190,0,0],'COM 190']);
+    expect(executar({tuc:255,tb:0,a2:0}).valor).toBe('UN');
+    const n=ocorrencias.length;expect(executar({tuc:999,tb:99,a2:1}).valor).toBeNull();expect(ocorrencias).toHaveLength(n);
+    expect(descreverRegra(r)).toContain('a linha mais exata tem prioridade');
+  });
+  it('chave simples exata vence o curinga e ausência sem padrão não vira zero',()=>{
+    const t={nome:'Teste',descricao:'',colunasChave:['N'],colunasResultado:['CA'],linhas:[{valores:{N:'*',CA:5},status:'validado' as const},{valores:{N:20,CA:1},status:'validado' as const}]};
+    const r:Regra={passos:[{tipo:'dominio',tabelaId:'n',tabelaNome:'Teste',colunaResultado:'CA',chaves:[col('n')]}]};
+    expect(executarRegra(r,{indice:0,valor:()=>20,existe:()=>false,dominio:()=>t},()=>{}).valor).toBe(1);
+    expect(executarRegra(r,{indice:0,valor:()=>999,existe:()=>false,dominio:()=>({...t,linhas:t.linhas.slice(1)})},()=>{}).valor).toBeNull();
+  });
+});
+
+it('T10 agrega premissas por campo/chave com contagem e valor, sem duplicar natureza sem NG',()=>{
+  const base:Fonte={id:F,arquivo:'mov.xlsx',aba:'Mov',colunas:['ntz','tuc','tb','a2','val'],linhas:[{ntz:53,tuc:190,tb:0,a2:0,val:10},{ntz:53,tuc:190,tb:0,a2:0,val:15}]};
+  const nat={id:'nat',nome:'Natureza x NG/CA',descricao:'',colunasChave:['CODNTZ_LCT'],colunasResultado:['CD_NG','CD_CA'],linhas:[{valores:{CODNTZ_LCT:53,CD_NG:null,CD_CA:null},status:'validado' as const}]};
+  const um={id:'um',nome:'Unidade de Medida',descricao:'',colunasChave:['TUC','TB','A2'],colunasResultado:['UNIDADE'],linhas:[{valores:{TUC:190,TB:'00',A2:'*',UNIDADE:'M'},status:'premissa' as const,fonte:'COM 190'}]};
+  const destino={aba:'ROA',titulo:'ROA',colunas:['CD_NG','CD_CA','UNIDADE','VL_TOT'].map(codigo=>({codigo,nome:codigo}))};
+  const mapa:ItemMapa[]=[...['CD_NG','CD_CA'].map(codigo=>({codigo,origem:null,regra:{passos:[{tipo:'dominio' as const,tabelaId:'nat',tabelaNome:nat.nome,colunaResultado:codigo,chaves:[col('ntz')],rastrearPremissa:true}]}})),{codigo:'UNIDADE',origem:null,regra:{passos:[{tipo:'dominio',tabelaId:'um',tabelaNome:um.nome,colunaResultado:'UNIDADE',chaves:[col('tuc'),col('tb'),col('a2')],rastrearPremissa:true}]}},{codigo:'VL_TOT',origem:{fonte:F,coluna:'val'}}];
+  const r=consolidar([base],{base:F,ligacoes:[]},mapa,destino,{dominios:[nat,um],rastrear:2});
+  expect(r.linhas).toHaveLength(2);expect(r.linhas[0]).toMatchObject({CD_NG:null,CD_CA:null,UNIDADE:'M',VL_TOT:10});
+  expect(r.avisos.filter(x=>x.includes('natureza sem NG na tabela de domínio'))).toHaveLength(1);
+  expect(r.avisos.find(x=>x.includes('natureza sem NG na tabela de domínio'))).toContain('2 linha(s); valor afetado 25,00');
+  expect(r.avisos.find(x=>x.startsWith('UNIDADE: Premissa (validar)'))).toContain('2 linha(s); valor afetado 25,00');
+  expect(r.rastros[1]?.['UNIDADE']?.regra).toContain('linha 2');
+});

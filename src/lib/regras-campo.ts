@@ -27,7 +27,7 @@ export const passoSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("condicional"), casos: z.array(z.object({ condicoes: z.array(condicaoSchema).min(1).max(10), resultado: operandoSchema })).min(1).max(20), senao: operandoSchema, ...base }),
   z.object({ tipo: z.literal("coalesce"), opcoes: z.array(operandoSchema).min(1).max(10), ...base }),
   z.object({ tipo: z.literal("regex"), de: operandoSchema.optional(), padrao: z.string().min(1).max(200), grupo: z.number().int().min(0).max(9).optional(), ignorarCaixa: z.boolean().optional(), ...base }),
-  z.object({ tipo: z.literal("dominio"), tabelaId: z.string().max(80), tabelaNome: z.string().max(120), colunaResultado: z.string().max(120), chaves: z.array(operandoSchema).min(1).max(6), padrao: z.union([z.string().max(500), z.number(), z.null()]).optional(), ...base }),
+  z.object({ tipo: z.literal("dominio"), tabelaId: z.string().max(80), tabelaNome: z.string().max(120), colunaResultado: z.string().max(120), chaves: z.array(operandoSchema).min(1).max(6), padrao: z.union([z.string().max(500), z.number(), z.null()]).optional(), rastrearPremissa: z.boolean().optional(), ...base }),
   z.object({ tipo: z.literal("sinal"), indicador: operandoSchema, positivos: z.string().max(100), negativos: z.string().max(100), ...base }),
   z.object({ tipo: z.literal("data"), ano: operandoSchema, mes: operandoSchema, dia: operandoSchema, ...base }),
   z.object({ tipo: z.literal("limpeza"), operacao: z.enum(LIMPEZAS), parametro: z.union([z.string().max(50), z.number().int().min(0).max(500)]).optional(), ...base }),
@@ -62,7 +62,7 @@ export function padraoSeguro(padrao: string): RegExp | null {
   try { return new RegExp(padrao); } catch { return null; }
 }
 
-export type ContextoRegra = { valor: (ref: Ref) => unknown; indice: number; existe: (em: Ref, chave: unknown) => boolean; dominio?: (id: string) => TabelaDominioEntrada | undefined; semMapeamento?: (tabela: string, chaves: unknown[]) => void };
+export type ContextoRegra = { valor: (ref: Ref) => unknown; indice: number; existe: (em: Ref, chave: unknown) => boolean; dominio?: (id: string) => TabelaDominioEntrada | undefined; semMapeamento?: (tabela: string, chaves: unknown[]) => void; ocorrenciaDominio?: (tipo: "premissa" | "semNg", tabela: string, chaves: unknown[], fonte: string) => void };
 
 export function avaliarCondicao(c: Condicao, ctx: ContextoRegra, atual: unknown): boolean {
   const v = operando(c.de, ctx, atual);
@@ -127,7 +127,22 @@ export function executarRegra(regra: Regra, ctx: ContextoRegra, avisar: (m: stri
           ctx.semMapeamento?.(tabela.nome, chaves);
           v = p.padrao ?? null;
           if (p.padrao !== undefined && p.padrao !== null) avisar(`Tabela "${p.tabelaNome}" sem correspondência: usado o padrão ${p.padrao}.`);
-        } else v = linha.valores[p.colunaResultado] ?? null;
+        } else {
+          v = linha.valores[p.colunaResultado] ?? null;
+          if (p.rastrearPremissa) {
+            if (linha.status === "premissa") {
+              const evidencia = `Premissa (validar): tabela "${tabela.nome}", chaves ${JSON.stringify(chaves)}, linha ${ctx.indice + 1}${linha.fonte ? `; fonte: ${linha.fonte}` : ""}.`;
+              rastro.push(evidencia);
+              ctx.ocorrenciaDominio?.("premissa", tabela.nome, chaves, linha.fonte ?? "");
+            }
+            // Natureza 11 tem NG definido pelo passo UC/COM, não pela tabela.
+            if (tabela.nome === "Natureza x NG/CA" && vazio(linha.valores["CD_NG"]) && vazio(linha.valores["CD_CA"]) && ["9", "53", "55", "56", "84", "96"].includes(norm(linha.valores["CODNTZ_LCT"]))) {
+              v = null;
+              rastro.push(`natureza sem NG na tabela de domínio; linha ${ctx.indice + 1}.`);
+              ctx.ocorrenciaDominio?.("semNg", tabela.nome, chaves, linha.fonte ?? "");
+            }
+          }
+        }
         break;
       }
       case "sinal": {
@@ -203,7 +218,7 @@ export function descreverRegra(valor: Regra): string {
       case "condicional": return pre + p.casos.map((c) => `se ${c.condicoes.map(descCond).join(" e ")} então ${descOp(c.resultado)}`).join("; ") + `; senão ${descOp(p.senao)}`;
       case "coalesce": return pre + `primeiro não vazio(${p.opcoes.map(descOp).join(", ")})`;
       case "regex": return pre + `extrair /${p.padrao}/ grupo ${p.grupo ?? 1}${p.de ? ` de ${descOp(p.de)}` : ""}`;
-      case "dominio": return pre + `tabela "${p.tabelaNome}" por ${p.chaves.map(descOp).join(" + ")} → ${p.colunaResultado}${p.padrao !== undefined && p.padrao !== null ? ` (padrão ${p.padrao})` : ""}`;
+      case "dominio": return pre + `tabela "${p.tabelaNome}" por ${p.chaves.map(descOp).join(" + ")} → ${p.colunaResultado}; chave simples ou composta, "*" é curinga e a linha mais exata tem prioridade${p.padrao !== undefined && p.padrao !== null ? ` (padrão explícito ${p.padrao})` : "; sem correspondência: vazio"}${p.rastrearPremissa ? "; rastrear Premissa (validar) das linhas encontradas" : ""}`;
       case "sinal": return pre + `sinal por ${descOp(p.indicador)} (+: ${p.positivos}; −: ${p.negativos})`;
       case "data": return pre + `data(${descOp(p.ano)}, ${descOp(p.mes)}, ${descOp(p.dia)})`;
       case "limpeza": return pre + `${ROTULOS_LIMPEZA[p.operacao]}${p.parametro !== undefined ? ` ${p.parametro}` : ""}`;

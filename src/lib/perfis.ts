@@ -33,6 +33,24 @@ export type DefinicaoPerfil = z.infer<typeof definicaoPerfilSchema>;
 export type Perfil = { id: string; nome: string; aba: string; layoutNome: string; versao: number; definicao: DefinicaoPerfil; atualizadoPor: string; motivo: string; updatedAt: string };
 export const salvarPerfilSchema = z.object({ id: z.string().uuid().optional(), nome: z.string().trim().min(1).max(120), versaoAnterior: z.number().int().min(0), motivo: z.string().trim().min(3, "Informe o motivo da versão.").max(1000), definicao: definicaoPerfilSchema });
 
+/** Resultado de testes de uma definição exata; não é uma aprovação de ativação. */
+const valorComparacaoT10Schema = z.union([z.string(), z.number(), z.null(), z.array(z.string())]);
+const campoT10Schema = z.object({ campo: z.string(), statusAntes: z.enum(["OK", "PARCIAL", "FALHA"]), statusDepois: z.enum(["OK", "PARCIAL", "FALHA"]), comparacoes: z.array(z.object({ caso: z.string(), antes: valorComparacaoT10Schema, depois: valorComparacaoT10Schema, esperado: valorComparacaoT10Schema, statusAntes: z.enum(["OK", "PARCIAL", "FALHA"]), statusDepois: z.enum(["OK", "PARCIAL", "FALHA"]) })) });
+export const validacaoT10Schema = z.object({
+  data: z.string(), origemHash: z.string(), t10Hash: z.string(), suite: z.string(), suiteVerde: z.boolean(),
+  gabaritos: z.array(z.object({ perfil: z.string(), percentual: z.number(), relido: z.number(), linhas: z.number() })),
+  campos: z.array(campoT10Schema), camposContratoLocal: z.array(campoT10Schema).optional(),
+  dependencias: z.array(z.string()), remocoes: z.array(z.object({ natureza: z.string(), linhas: z.number(), valor: z.number() })),
+});
+export type ValidacaoT10 = z.infer<typeof validacaoT10Schema>;
+export type VersaoPerfil = { versao: number; criadoPor: string; motivo: string; criadoEm: string; definicao: DefinicaoPerfil; estado: string; origemVersao: number | null; validacao: ValidacaoT10 | null };
+export const criarT10Schema = z.object({ perfilId: z.string().uuid(), versaoAnterior: z.number().int().positive() });
+export const selecionarT10Schema = criarT10Schema.extend({ destino: z.number().int().positive(), confirmado: z.literal(true), retorno: z.boolean() });
+
+export function ativacaoT10Permitida(ativa: number, versao: Pick<VersaoPerfil, "estado" | "origemVersao" | "validacao">): boolean {
+  return ["rascunho_t10", "aprovada_t10"].includes(versao.estado) && versao.origemVersao === ativa && !!versao.validacao?.suiteVerde && versao.validacao.gabaritos.length >= 2 && versao.validacao.gabaritos.every(g => g.percentual === 100 && g.relido === 100);
+}
+
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Compara códigos de campo sem espaços e sem caixa ("Codigo da Natureza" = "CodigodaNatureza"). */

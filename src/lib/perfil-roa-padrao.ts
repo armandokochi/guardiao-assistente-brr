@@ -88,3 +88,21 @@ export const PERFIL_ROA_PADRAO: DefinicaoPerfil = {
   dominios: [NAT, UN],
   sinonimos: Object.fromEntries(Object.entries(SINONIMOS_ROA).map(([c, v]) => [c, [...v]])),
 };
+
+/** Deriva somente T10 da versão explicitamente escolhida; nunca substitui a versão vigente. */
+export function criarDefinicaoT10(origem: DefinicaoPerfil): DefinicaoPerfil {
+  const explicacoes: Record<string, string> = {
+    CD_NG: 'T10: Natureza x NG/CA por codntz_lct_lct; chave exata prevalece sobre "*". Natureza 11 mantém UC/COM. Naturezas sem NG retornam vazio com contagem/valor; não excluem linhas.',
+    CD_CA: 'T10: Natureza x NG/CA; NAT.181–NAT.185 do complemento só na natureza 62; chave exata prevalece sobre "*". Demais passos, inclusive fallback CA 5 e seus avisos, preservados.',
+    UNIDADE: 'T10: Unidade de Medida por (tuc, tb de 2 dígitos, a2 de 2 dígitos ou "*"). A linha mais exata prevalece; a tabela prevalece sobre dscund_med_uc. Premissa só de linhas encontradas (COM sem atributos: UN; TUC 190: M). Sem correspondência: vazio.',
+  };
+  return {
+    ...origem,
+    campos: origem.campos.map((m) => !explicacoes[m.codigo] || !m.regra ? m : {
+      ...m, justificativa: explicacoes[m.codigo]!,
+      regra: { ...m.regra, passos: m.regra.passos.map((p) => p.tipo === "dominio" ? { ...p, rastrearPremissa: true } : p) },
+    }),
+  };
+}
+
+export const PERFIL_ROA_T10 = criarDefinicaoT10(PERFIL_ROA_PADRAO);

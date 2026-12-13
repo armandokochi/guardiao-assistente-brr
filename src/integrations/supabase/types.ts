@@ -664,9 +664,12 @@ export type Database = {
           created_at: string
           criado_por: string
           definicao: NonNullable<Json>
+          estado: string
           id: string
           motivo: string
+          origem_versao: number | null
           perfil_id: string
+          validacao: Json | null
           versao: number
         }
         ComputedFields: never
@@ -674,18 +677,24 @@ export type Database = {
           created_at?: string
           criado_por?: string
           definicao: NonNullable<Json>
+          estado?: string
           id?: string
           motivo?: string
+          origem_versao?: number | null
           perfil_id: string
+          validacao?: Json | null
           versao: number
         }
         Update: {
           created_at?: string
           criado_por?: string
           definicao?: NonNullable<Json>
+          estado?: string
           id?: string
           motivo?: string
+          origem_versao?: number | null
           perfil_id?: string
+          validacao?: Json | null
           versao?: number
         }
         Relationships: [
@@ -959,6 +968,17 @@ export type Database = {
         Returns: boolean
       }
       salvar_documentos_padrao: { Args: { p_itens: Json }; Returns: undefined }
+      selecionar_versao_perfil_t10: {
+        Args: {
+          p_confirmado: boolean
+          p_destino: number
+          p_esperada: number
+          p_perfil: string
+          p_quem: string
+          p_retorno?: boolean
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

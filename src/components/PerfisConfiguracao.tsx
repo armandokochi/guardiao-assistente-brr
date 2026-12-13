@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { avisarErro } from "@/lib/erros-ui";
-import { compararPerfis, ROTULOS_PAPEL, type DefinicaoPerfil, type Perfil } from "@/lib/perfis";
-import { listarPerfis, listarVersoesPerfil, salvarPerfil } from "@/lib/perfis.functions";
+import { ativacaoT10Permitida, compararPerfis, ROTULOS_PAPEL, type DefinicaoPerfil, type Perfil, type VersaoPerfil } from "@/lib/perfis";
+import { criarVersaoT10, listarPerfis, listarVersoesPerfil, salvarPerfil, selecionarVersaoPerfilT10 } from "@/lib/perfis.functions";
 import { nomeAba } from "@/lib/siglas-aneel";
+import { descreverRegra } from "@/lib/regras-campo";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 
 export const CHAVE_PERFIS = ["perfis-configuracao"] as const;
 const sel = "min-h-9 rounded-md border border-input bg-background px-2 text-xs";
@@ -36,9 +38,10 @@ export function PerfisConfiguracao() {
       <p className="text-muted-foreground">Perfis reúnem assinatura dos arquivos, papéis, base, ligações, filtros, regras dos campos, tabelas de domínio e sinônimos. Ao ler arquivos compatíveis na Formatação, o perfil é sugerido; nada é aplicado sem confirmação e os campos chegam como "Proposta do perfil".</p>
       <label className="block">Perfil<select aria-label="Perfil" className={`${sel} ml-2`} value={atual.id} onChange={(e) => { setId(e.target.value); setA(null); setB(null); }}>{perfis.data!.map((p) => <option key={p.id} value={p.id}>{p.nome} · {nomeAba(p.aba)} · v{p.versao}</option>)}</select></label>
       <ResumoPerfil perfil={atual} />
+      {atual.nome === "ROA · padrão" && <ControleVersaoT10 perfil={atual} versoes={lista} />}
       <section aria-label="Histórico de versões"><h3 className="mb-1 font-semibold">Versões</h3>
         {versoes.isPending ? <p role="status">Carregando histórico…</p> : versoes.isError ? <p role="alert" className="text-destructive">Não foi possível ler o histórico.</p> :
-          <ul className="space-y-1">{lista.map((v) => <li key={v.versao}>v{v.versao} · {v.criadoPor} · {new Date(v.criadoEm).toLocaleString("pt-BR")} · {v.motivo}</li>)}</ul>}
+          <ul className="space-y-1">{lista.map((v) => <li key={v.versao}>v{v.versao} · {v.versao === atual.versao ? "Ativa" : v.estado === "rascunho_t10" ? "Não ativa (rascunho T10)" : "Histórica"}{v.origemVersao ? ` · origem v${v.origemVersao}` : ""} · {v.criadoPor} · {new Date(v.criadoEm).toLocaleString("pt-BR")} · {v.motivo}</li>)}</ul>}
       </section>
       {lista.length > 1 && <section aria-label="Comparar versões"><h3 className="mb-1 font-semibold">Comparar versões</h3>
         <div className="flex gap-2"><select aria-label="Versão de origem" className={sel} value={va?.versao} onChange={(e) => setA(Number(e.target.value))}>{lista.map((v) => <option key={v.versao} value={v.versao}>v{v.versao}</option>)}</select><span className="self-center">→</span><select aria-label="Versão de destino" className={sel} value={vb?.versao} onChange={(e) => setB(Number(e.target.value))}>{lista.map((v) => <option key={v.versao} value={v.versao}>v{v.versao}</option>)}</select></div>
@@ -46,6 +49,54 @@ export function PerfisConfiguracao() {
       </section>}
     </div>
   );
+}
+
+/** Revisão explícita de T10; abrir, comparar e criar nunca ativam o perfil. */
+export function ControleVersaoT10({ perfil, versoes }: { perfil: Perfil; versoes: VersaoPerfil[] }) {
+  const qc = useQueryClient();
+  const criar = useServerFn(criarVersaoT10), selecionar = useServerFn(selecionarVersaoPerfilT10);
+  const [acao, setAcao] = useState<"ativar" | "retornar" | null>(null), [confirmado, setConfirmado] = useState(false);
+  const t10 = versoes.find(v => ["rascunho_t10", "aprovada_t10"].includes(v.estado) && v.origemVersao === perfil.versao) ?? versoes.find(v => v.versao === perfil.versao && v.estado === "aprovada_t10");
+  const origem = versoes.find(v => v.versao === t10?.origemVersao);
+  const invalidar = () => { qc.invalidateQueries({ queryKey: CHAVE_PERFIS }); qc.invalidateQueries({ queryKey: ["perfis-versoes"] }); };
+  const criacao = useMutation({ mutationFn: () => criar({ data: { perfilId: perfil.id, versaoAnterior: perfil.versao } }), onSuccess: () => { invalidar(); toast.success("Rascunho T10 criado sem ativação. A versão vigente foi preservada."); }, onError: e => avisarErro(e instanceof Error ? e.message : "Não foi possível criar T10.") });
+  const mudanca = useMutation({ mutationFn: () => {
+    if (!confirmado || !t10 || !acao) throw new Error("Confirmação explícita obrigatória.");
+    return selecionar({ data: { perfilId: perfil.id, versaoAnterior: perfil.versao, destino: acao === "retornar" ? t10.origemVersao! : t10.versao, confirmado: true, retorno: acao === "retornar" } });
+  }, onSuccess: () => { invalidar(); setAcao(null); setConfirmado(false); toast.success("Versão selecionada somente para próximas gerações; registros existentes preservados."); }, onError: e => avisarErro(e instanceof Error ? e.message : "Não foi possível selecionar a versão.") });
+  const ativaT10 = t10?.versao === perfil.versao;
+  return <section aria-label="Versão T10" className="space-y-3 rounded border border-border p-3">
+    <h3 className="font-semibold">T10 · Tabelas de domínio</h3>
+    <p>Versão vigente: v{perfil.versao}. Configurações e processamentos já salvos não serão reprocessados nem alterados.</p>
+    {!t10 ? <Button variant="outline" disabled={criacao.isPending} onClick={() => criacao.mutate()}>Criar rascunho T10 não ativo</Button> : <>
+      <p className="font-medium">v{t10.versao} · {ativaT10 ? "Ativa por confirmação explícita" : "Não ativa (rascunho T10)"} · origem v{t10.origemVersao}</p>
+      <p>{t10.criadoPor} · {new Date(t10.criadoEm).toLocaleString("pt-BR")} · {t10.motivo}</p>
+      <section aria-label="Comparação T10 com a origem" className="space-y-2">
+        <h4 className="font-semibold">Comparação antes da ativação · campos 6, 7 e 10</h4>
+        {['CD_NG', 'CD_CA', 'UNIDADE'].map(codigo => {
+          const a = (origem?.definicao ?? perfil.definicao).campos.find(c => c.codigo === codigo), b = t10.definicao.campos.find(c => c.codigo === codigo);
+          return <div key={codigo} className="rounded border border-border p-2"><p className="font-medium">{codigo}</p><p className="break-words">Antes: {a?.regra ? descreverRegra(a.regra) : a?.justificativa}</p><p className="break-words">Depois: {b?.regra ? descreverRegra(b.regra) : b?.justificativa}</p><p className="text-muted-foreground">{b?.justificativa}</p></div>;
+        })}
+        <p>Tabelas da origem: {(origem?.definicao ?? perfil.definicao).dominios.join(', ')}. Tabelas T10: {t10.definicao.dominios.join(', ')}. Nenhuma linha da tabela é substituída pela ativação.</p>
+      </section>
+      <section aria-label="Resultados dos testes T10" className="space-y-1">
+        <h4 className="font-semibold">Resultados com versões explicitamente selecionadas</h4>
+        {t10.validacao ? <><p>Data dos testes: {new Date(t10.validacao.data).toLocaleString('pt-BR')}</p><p>{t10.validacao.suite}</p>
+          {t10.validacao.gabaritos.map(g => <p key={g.perfil}>{g.perfil}: gabarito {g.percentual}% · exportação e releitura {g.relido}% · {g.linhas} linhas.</p>)}
+          {t10.validacao.campos.map(c => <div key={c.campo}><p className="font-medium">{c.campo}: {c.statusAntes} → {c.statusDepois}</p><details><summary>Valores obtidos × esperados de {c.campo}</summary>{c.comparacoes.map(x => <p key={x.caso} className="break-words">{x.caso}: {JSON.stringify(x.antes)} → {JSON.stringify(x.depois)} · esperado {JSON.stringify(x.esperado)} · {x.statusAntes} → {x.statusDepois}</p>)}</details></div>)}
+          {!!t10.validacao.camposContratoLocal?.length && <div><p className="font-semibold">Contrato local com tipos anteriormente aprovados (não substitui a origem Cloud)</p>{t10.validacao.camposContratoLocal.map(c => <p key={c.campo}>{c.campo}: {c.statusAntes} → {c.statusDepois}</p>)}</div>}
+          <p className="font-semibold">Premissas e dependências preservadas</p>{t10.validacao.dependencias.map(d => <p key={d}>{d}</p>)}
+        </> : <p role="alert">Sem evidências de testes associadas. Ativação indisponível.</p>}
+      </section>
+      {ativaT10 ? <Button variant="outline" disabled={mudanca.isPending || !origem} onClick={() => { setConfirmado(false); setAcao('retornar'); }}>Voltar para a versão anterior</Button> : <Button disabled={mudanca.isPending || !ativacaoT10Permitida(perfil.versao, t10)} onClick={() => { setConfirmado(false); setAcao('ativar'); }}>Ativar versão T10</Button>}
+    </>}
+    <AlertDialog open={acao !== null} onOpenChange={aberto => { if (!aberto && !mudanca.isPending) { setAcao(null); setConfirmado(false); } }}>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{acao === 'retornar' ? 'Voltar para a versão anterior' : 'Confirmar ativação da versão T10'}</AlertDialogTitle><AlertDialogDescription>A versão {acao === 'retornar' ? t10?.origemVersao : t10?.versao} passa a ser usada nas próximas gerações. Configurações, arquivos e processamentos já salvos permanecem intactos. Nenhuma proposta é aplicada aos trabalhos existentes.</AlertDialogDescription></AlertDialogHeader>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={confirmado} onChange={e => setConfirmado(e.target.checked)} />Confirmo explicitamente esta mudança de versão</label>
+        <AlertDialogFooter><AlertDialogCancel disabled={mudanca.isPending}>Cancelar</AlertDialogCancel><Button disabled={!confirmado || mudanca.isPending} onClick={() => mudanca.mutate()}>Confirmar mudança de versão</Button></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </section>;
 }
 
 function ResumoPerfil({ perfil }: { perfil: Perfil }) {

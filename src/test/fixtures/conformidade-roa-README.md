@@ -30,3 +30,12 @@ O teste escreve `relatorio.json` e `runtime-input.json` apenas no destino explic
 - Contraprova adicional de T13 usa natureza 62 com atributos residuais, sem alterar o C4 original.
 - Gabarito é comparado por TXT_DOC, ignorando IDE_RO_ANALITICO por decisão de Luis. A sequência atual 1..n é conferida após filtro e reordenação; reinício por parte é premissa a confirmar com a Contabilidade, sem implementação nesta etapa.
 - IA real desligada; no máximo seis chamadas apenas após confirmação de custo na tela. Somente a primeira correção de tipos de saída foi autorizada; não executar outros tipos juntos.
+
+## Correção T10 isolada — rascunho não ativo
+
+- `conformidade-roa-perfil-cloud-origem.json`: leitura da versão vigente no Lovable Cloud antes de T10; não substitui o perfil local nem corrige seus tipos legados.
+- `conformidade-roa-relatorio-t10.json`: evidências dos campos 6/7/10 com as versões Cloud atual/T10 e contrato local atual/T10 explicitamente escolhidas. Gabarito compara também a exportação/releitura. Hashes ligam os resultados à definição exata.
+- `ROA_T10_OUTPUT=/tmp/roa-t10 bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=1` gera novo relatório T10; a suíte completa deve ser executada antes de associar evidência verde ao rascunho.
+- C6 mantém CA 5 e seus avisos; aviso/premissa do fallback é PARCIAL e não foi corrigido. T14 continua excluindo somente 9; 53/55/56/84/96 são contraprovas sintéticas mínimas, preservam linha e códigos vazios com aviso agregado.
+- `rastrearPremissa` é opcional nos passos domínio; só T10 a habilita. Perfis antigos e configurações existentes não são alterados. Premissa refere-se à linha encontrada na tabela, não a constantes nem fallback.
+- Histórico T10 nasce não ativo; o perfil vigente continua v1. Ativação e retorno exigem confirmação na tela, identidade verificada e CAS; testes e migrações nunca ativam versões.

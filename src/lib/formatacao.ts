@@ -217,6 +217,7 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
     return !!chave(k) && set.has(chave(k));
   };
   const semMap = new Map<string, SemMapeamento>();
+  const ocorrenciasT10 = new Map<string, { tipo: "premissa" | "semNg"; tabela: string; chaves: string[]; campo: string; fonte: string; linhas: number; valor: number; primeiraLinha: number }>();
   const rastros: Record<string, RastroCampo>[] = [];
   const indices = new Map<string, { lig: Juncao["ligacoes"][number]; kb: (l: Linha) => string; idx: Map<string, Linha[]> }>();
   const resumoLigacoes: ResumoLigacao[] = [];
@@ -262,6 +263,7 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
     };
     const rastro: Record<string, RastroCampo> = {};
     const faltasDominio: { tabela: string; chaves: string[] }[] = [];
+    const ocorrenciasLinha: { tipo: "premissa" | "semNg"; tabela: string; chaves: string[]; campo: string; fonte: string }[] = [];
     const calculando = new Set<string>();
     const colunaPorCodigo = new Map(destino.colunas.map((c) => [c.codigo, c]));
     const calcular = (c: AbaLayout["colunas"][number]): unknown => {
@@ -281,6 +283,7 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
           existe,
           dominio: (id) => dominios.get(id),
           semMapeamento: (tabela, chaves) => faltasDominio.push({ tabela, chaves: chaves.map((k) => (k === null || k === undefined ? "" : String(k))) }),
+          ocorrenciaDominio: (tipo, tabela, chaves, fonte) => ocorrenciasLinha.push({ tipo, tabela, chaves: chaves.map((k) => k == null ? "" : String(k)), campo: tipo === "semNg" ? "CD_NG / CD_CA" : c.codigo, fonte }),
         }, (msg) => avisos.add(`${c.codigo}: ${msg}`));
         const tipo = m.tipoSaida ?? tipoSugerido(c);
         const conv = converterSaida(r.valor, tipo, c.codigo);
@@ -314,6 +317,13 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
       return out[c.codigo];
     };
     for (const c of destino.colunas) calcular(c);
+    for (const f of new Map(ocorrenciasLinha.map((f) => [JSON.stringify(f), f])).values()) {
+      const k = JSON.stringify(f);
+      const atual = ocorrenciasT10.get(k) ?? { ...f, linhas: 0, valor: 0, primeiraLinha: idx + 1 };
+      atual.linhas++;
+      atual.valor = arredondar2(atual.valor + destino.colunas.filter((c) => ehMonetario(c.codigo)).reduce((t, c) => t + (typeof out[c.codigo] === "number" ? out[c.codigo] as number : 0), 0));
+      ocorrenciasT10.set(k, atual);
+    }
     if (faltasDominio.length) {
       const valor = destino.colunas.filter((c) => ehMonetario(c.codigo)).reduce((t, c) => t + (typeof out[c.codigo] === "number" ? (out[c.codigo] as number) : 0), 0);
       for (const f of new Map(faltasDominio.map((f) => [JSON.stringify(f), f])).values()) {
@@ -325,6 +335,7 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
     if (faltou) semLigacao++;
     return out;
   });
+  for (const f of ocorrenciasT10.values()) avisos.add(`${f.campo}: ${f.tipo === "premissa" ? "Premissa (validar) da linha da tabela" : "natureza sem NG na tabela de domínio"} "${f.tabela}"; chaves ${JSON.stringify(f.chaves)}; ${f.linhas} linha(s); valor afetado ${f.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; primeira linha ${f.primeiraLinha}${f.fonte ? `; fonte: ${f.fonte}` : ""}.`);
   return { linhas, semLigacao, avisos: [...avisos], filtradas: base.linhas.length - linhasBase.length, excluidasPorFiltro, semMapeamento: [...semMap.values()].sort((x, y) => y.linhas - x.linhas), rastros, resumoLigacoes };
 }
 

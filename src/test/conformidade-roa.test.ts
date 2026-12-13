@@ -8,8 +8,10 @@ import casosFixture from './fixtures/conformidade-roa-casos.json';
 import cabecalhos from './fixtures/roa-cenario-real.json';
 import inventario from './fixtures/conformidade-roa-tipos.json';
 import retratoOriginal from './fixtures/conformidade-roa-relatorio.json';
-import { aplicarPerfil, reconhecer, codigoNorm } from '@/lib/perfis';
-import { NOME_PERFIL_ROA, PERFIL_ROA_PADRAO } from '@/lib/perfil-roa-padrao';
+import { aplicarPerfil, reconhecer, codigoNorm, definicaoPerfilSchema, compararPerfis, type DefinicaoPerfil, type ValidacaoT10 } from '@/lib/perfis';
+import { NOME_PERFIL_ROA, PERFIL_ROA_PADRAO, criarDefinicaoT10 } from '@/lib/perfil-roa-padrao';
+import origemCloud from './fixtures/conformidade-roa-perfil-cloud-origem.json';
+import { preencherLayout } from '@/lib/preencher-layout';
 import { autoVincular } from '@/lib/auto-vinculo';
 import { consolidar, lerFontes, itemMapaSchema, type Fonte } from '@/lib/formatacao';
 import { lerLayoutArquivo } from '@/lib/layout-aneel';
@@ -20,7 +22,7 @@ import { validarProposta, SAIDA_MAPEAMENTO } from '@/lib/validacao-proposta-ia';
 import { promptDoLote } from '@/lib/sugestao-mapeamento.server';
 import { compararComGabarito, lerTabelaComChave } from '@/lib/comparar-gabarito';
 import { partesExportacao } from '@/lib/processamento-compacto';
-import { MATRIZ_CAMPOS, compararAuditorias, conferirValor, statusCampo, ordenarLacunas, relatorioMarkdown, relatorioExcel, type CampoAuditado, type ComparacaoAuditada, type RelatorioConformidade, type TipoAuditado, type Suporte } from '@/lib/conformidade-roa';
+import { MATRIZ_CAMPOS, compararAuditorias, conferirValor, statusCampo, ordenarLacunas, relatorioMarkdown, relatorioExcel, relatorioT10Markdown, relatorioT10Excel, type CampoAuditado, type ComparacaoAuditada, type RelatorioConformidade, type TipoAuditado, type Suporte } from '@/lib/conformidade-roa';
 
 const fixture=(p:string)=>readFileSync(join(__dirname,'fixtures',p));
 const arquivo=(p:string)=>({name:p.split('/').pop()!,arrayBuffer:async()=>Uint8Array.from(fixture(p)).buffer}) as File;
@@ -286,4 +288,111 @@ describe('Conformidade ROA — primeira correção aprovada e demais lacunas pre
     expect(readFileSync('src/components/ResumoConfiguracao.tsx','utf8')).toContain('escolherSequencia');
     expect(readFileSync('src/lib/regras-campo.ts','utf8')).toContain('case "sequencia"');
   });
+});
+
+describe('T10 — versão explicitamente selecionada, sem ativação',()=>{
+  const hash=(d:DefinicaoPerfil)=>createHash('sha256').update(JSON.stringify(definicaoPerfilSchema.parse(d))).digest('hex');
+  it('conserva valores, C6, filtro e gabarito nas versões atual e T10; registra somente o antes/depois T10',async()=>{
+    const {fs,destino}=await preparar();
+    const atual=definicaoPerfilSchema.parse(origemCloud.definicao);
+    const t10=criarDefinicaoT10(atual);
+    expect(compararPerfis(atual,t10).map(x=>x.item)).toEqual(['CD_NG','CD_CA','UNIDADE']);
+    expect(t10.juncao).toEqual(atual.juncao);
+    const executar=(d:DefinicaoPerfil,fontes=fs,ds=dominios)=>{
+      const c=aplicarPerfil('Versão explicitamente selecionada',d,reconhecer(d,fontes,['origem-51.xlsx']),fontes,destino,ds);
+      return consolidar(fontes,c.juncao,c.mapa,destino,{dominios:ds,rastrear:20});
+    };
+    const antes=executar(atual),depois=executar(t10);
+    expect(depois.linhas).toEqual(antes.linhas);
+    expect(depois.excluidasPorFiltro).toEqual(antes.excluidasPorFiltro);
+    expect(depois.linhas.some(l=>l['TXT_DOC']==='C9')).toBe(false);
+    for(const texto of [null,'Residuo','NAT.189']) {
+      const font=fs.map(f=>f.arquivo==='movimento-obra-odi.xlsx'?{...f,linhas:[{...casos.find(c=>c.id==='C6')!.entrada,dsccpm_his_lct:texto}]}:f);
+      const a=executar(atual,font),d=executar(t10,font);
+      expect(d.linhas[0]).toMatchObject({CD_NG:a.linhas[0]?.['CD_NG'],CD_CA:a.linhas[0]?.['CD_CA']});
+      expect(String(d.linhas[0]?.['CD_NG'])).toBe('3');expect(String(d.linhas[0]?.['CD_CA'])).toBe('5');
+      expect(d.avisos).toEqual(a.avisos);expect(d.semMapeamento).toEqual(a.semMapeamento);
+    }
+    const campos:ValidacaoT10['campos']=['CD_NG','CD_CA','UNIDADE'].map(campo=>{
+      const comparacoes:ValidacaoT10['campos'][number]['comparacoes']=casos.filter(c=>Object.hasOwn(c.esperado,campo)).map(c=>{
+        const valor=(v:unknown)=>v==null?null:typeof v==='string'||typeof v==='number'?v:JSON.stringify(v);
+        const a=valor(antes.linhas.find(l=>l['TXT_DOC']===c.entrada['chave_primaria'])?.[campo]);
+        const d=valor(depois.linhas.find(l=>l['TXT_DOC']===c.entrada['chave_primaria'])?.[campo]);
+        // Tipos estritos já declarados localmente são auditados abaixo. A origem Cloud
+        // conserva seu contrato legado; a versão T10 não corrige outro tipo de regra.
+        return {caso:c.id,antes:a,depois:d,esperado:c.esperado[campo]??null,statusAntes:conferirValor(campo,a,c.esperado[campo])?'OK':'FALHA',statusDepois:conferirValor(campo,d,c.esperado[campo])?'OK':'FALHA'};
+      });
+      if(campo==='CD_CA')comparacoes.push({caso:'C6 · aviso fallback preservado',antes:antes.avisos.filter(a=>a.startsWith('CD_CA:')),depois:depois.avisos.filter(a=>a.startsWith('CD_CA:')),esperado:'Aviso específico em correção própria',statusAntes:'PARCIAL',statusDepois:'PARCIAL'});
+      if(campo==='UNIDADE') {
+        const indice=depois.linhas.findIndex(l=>l['TXT_DOC']==='C12');
+        const a=antes.rastros[indice]?.[campo]?.regra??'';
+        const d=depois.rastros[indice]?.[campo]?.regra??'';
+        expect(d).toContain('Premissa (validar)');expect(d).toContain(`linha ${indice+1}`);
+        expect(depois.avisos.some(a=>a.startsWith('UNIDADE: Premissa (validar)'))).toBe(true);
+        comparacoes.push({caso:'C12 · premissa da tabela',antes:a,depois:d,esperado:'Premissa (validar) com tabela, fonte e linha',statusAntes:a.includes('Premissa (validar)')?'OK':'FALHA',statusDepois:d.includes('Premissa (validar)')?'OK':'FALHA'});
+      }
+      const status=(lado:'statusAntes'|'statusDepois')=>comparacoes.some(c=>c[lado]==='FALHA')?'FALHA':comparacoes.some(c=>c[lado]==='PARCIAL')?'PARCIAL':'OK';
+      return {campo,statusAntes:status('statusAntes'),statusDepois:status('statusDepois'),comparacoes};
+    });
+    // Os casos do contrato local (tipos aprovados anteriormente) mantêm os valores estritos.
+    const localAntes=executar(PERFIL_ROA_PADRAO),local=executar(criarDefinicaoT10(PERFIL_ROA_PADRAO));
+    expect(local.linhas).toEqual(localAntes.linhas);
+    for(const c of casos)for(const campo of ['CD_NG','CD_CA','UNIDADE'])if(Object.hasOwn(c.esperado,campo)) {
+      expect(conferirValor(campo,local.linhas.find(l=>l['TXT_DOC']===c.entrada['chave_primaria'])?.[campo],c.esperado[campo]),`${c.id} ${campo}`).toBe(true);
+    }
+    const minimas=fs.map(f=>f.arquivo==='movimento-obra-odi.xlsx'?{...f,linhas:[53,55,56,84,96].map(n=>({...casos[0]!.entrada,chave_primaria:`SEM-NG-${n}`,codntz_lct_lct:n,vallct_lct:10,inddeb_crd_lct:'D'}))}:f);
+    const semNg=executar(t10,minimas);expect(semNg.linhas).toHaveLength(5);
+    expect(semNg.excluidasPorFiltro).toEqual([0]);
+    for(const l of semNg.linhas){expect(l['CD_NG']).toBeNull();expect(l['CD_CA']).toBeNull();}
+    const avisosNg=semNg.avisos.filter(a=>a.includes('natureza sem NG na tabela de domínio'));
+    expect(avisosNg).toHaveLength(5);expect(avisosNg.every(a=>a.includes('1 linha(s); valor afetado 10,00'))).toBe(true);
+    const pacote=(await Promise.all(['origem-65','movimento-obra-odi','materiais','origem-86','origem-51'].map(n=>lerFontes(arquivo(`pacote/DE/${n}.xlsx`))))).flat();
+    const template=fixture('pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx');
+    const layout=await lerLayoutArquivo(arquivo('pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx'));
+    const esperado=lerTabelaComChave(XLSX.read(fixture('pacote/PARA/PARA_ROA_GABARITO.xlsx'),{cellDates:true}),'TXT_DOC');
+    const gabaritos:ValidacaoT10['gabaritos']=[];
+    for(const [nome,d] of [['Atual Cloud',atual],['T10 Cloud (não ativa)',t10],['Atual local',PERFIL_ROA_PADRAO],['T10 local (não ativa)',criarDefinicaoT10(PERFIL_ROA_PADRAO)]] as const) {
+      const r=executar(d,pacote);expect(r.linhas).toHaveLength(2786);
+      const oficiais=r.linhas.map(l=>Object.fromEntries(destino.colunas.map(c=>[c.codigoOficial??c.codigo,l[c.codigo]])));
+      const percentual=compararComGabarito(oficiais,esperado,{chave:'TXT_DOC',ignorar:['IDE_RO_ANALITICO']}).percentual;
+      const bytes=preencherLayout(new Uint8Array(template),layout,{[destino.aba]:r.linhas});
+      const relido=compararComGabarito(lerTabelaComChave(XLSX.read(bytes,{cellDates:true}),'TXT_DOC'),esperado,{chave:'TXT_DOC',ignorar:['IDE_RO_ANALITICO']}).percentual;
+      expect(percentual,nome).toBe(100);expect(relido,nome).toBe(100);
+      gabaritos.push({perfil:nome,percentual,relido,linhas:r.linhas.length});
+    }
+    const remocoes:ValidacaoT10['remocoes']=[];
+    for(const [natureza,quantidade] of [['2184',134],['93',1]] as const) {
+      const ds=dominios.map(d=>d.id==='nat'?{...d,linhas:d.linhas.filter(l=>String(l.valores['CODNTZ_LCT'])!==natureza)}:d);
+      const r=executar(t10,pacote,ds),falta=r.semMapeamento.find(f=>f.chaves[0]===natureza);
+      expect(falta?.linhas).toBe(quantidade);
+      expect(r.linhas).toHaveLength(2786);
+      for(const l of r.linhas.filter(l=>String(l['CodigodaNaturezadosGasto'])===natureza)){expect(l['CD_NG']).toBeNull();expect(l['CD_CA']).toBeNull();}
+      expect(executar(t10,pacote).semMapeamento.some(f=>f.chaves[0]===natureza)).toBe(false);
+      remocoes.push({natureza,linhas:falta!.linhas,valor:falta!.valor});
+    }
+    const camposContratoLocal:ValidacaoT10['campos']=campos.map(c=>{
+      const comparacoes=c.comparacoes.map(x=>{
+        if(x.caso.includes('aviso fallback'))return x;
+        if(x.caso.includes('premissa da tabela'))return x;
+        const caso=casos.find(caso=>caso.id===x.caso)!;
+        const a=localAntes.linhas.find(l=>l['TXT_DOC']===caso.entrada['chave_primaria'])?.[c.campo]??null;
+        const d=local.linhas.find(l=>l['TXT_DOC']===caso.entrada['chave_primaria'])?.[c.campo]??null;
+        return {...x,antes:typeof a==='string'||typeof a==='number'?a:null,depois:typeof d==='string'||typeof d==='number'?d:null,statusAntes:conferirValor(c.campo,a,x.esperado)?'OK' as const:'FALHA' as const,statusDepois:conferirValor(c.campo,d,x.esperado)?'OK' as const:'FALHA' as const};
+      });
+      const status=(lado:'statusAntes'|'statusDepois')=>comparacoes.some(c=>c[lado]==='FALHA')?'FALHA' as const:comparacoes.some(c=>c[lado]==='PARCIAL')?'PARCIAL' as const:'OK' as const;
+      return {...c,comparacoes,statusAntes:status('statusAntes'),statusDepois:status('statusDepois')};
+    });
+    expect(camposContratoLocal.map(c=>c.statusDepois)).toEqual(['OK','PARCIAL','OK']);
+    const relatorio:ValidacaoT10={data:new Date().toISOString(),origemHash:hash(atual),t10Hash:hash(t10),suite:'Conformidade T10 e quatro comparações após exportação/releitura executadas. Suíte completa aguardando execução.',suiteVerde:false,gabaritos,campos,camposContratoLocal,remocoes,dependencias:[
+      'C6: PARCIAL — aguardando correção própria do aviso/premissa do fallback. CD_NG 3 / CD_CA 5 preservados; nenhuma emissão de aviso específico do fallback observada; sem identificação de linha.',
+      'T14: ampliar o filtro de linhas para excluir também 53,55,56,84,96 ou derivá-lo da tabela de natureza. Atualmente essas cinco linhas sintéticas permanecem, com códigos vazios e aviso de natureza sem NG; natureza 9 continua excluída.',
+      'Origem Cloud ainda usa tipos legados em CD_NG/CD_CA. T10 conserva esses tipos; os casos estritos passam no contrato local com tipos anteriormente aprovados. Não sobrescrever perfis antigos nem corrigir outro contrato.',
+      'Condição por NG de UNIDADE/NR_TUC, avisos de material ausente/D-C e sequência por parte não corrigidos.'
+    ]};
+    if(process.env['ROA_T10_OUTPUT']){mkdirSync(process.env['ROA_T10_OUTPUT'],{recursive:true});writeFileSync(join(process.env['ROA_T10_OUTPUT'],'relatorio-t10.json'),JSON.stringify(relatorio,null,2));}
+    const md=relatorioT10Markdown(relatorio);expect(md).toContain('correção isolada T10 (não ativa)');expect(md).toContain('PARCIAL');expect(md).toContain('tipos legados');
+    const wb=XLSX.read(relatorioT10Excel(relatorio));expect(wb.SheetNames).toEqual(['Resumo','Cloud antes e depois','Contrato local','Gabarito','Sem mapeamento','Dependências']);
+    expect(XLSX.utils.sheet_to_json(wb.Sheets['Gabarito']!)).toHaveLength(4);
+    console.info('T10 ANTES/DEPOIS',JSON.stringify(relatorio));
+  },60000);
 });

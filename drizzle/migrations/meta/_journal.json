@@ -148,6 +148,20 @@
       "when": 1797193692440,
       "tag": "0020_perfis_configuracao",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797202662900,
+      "tag": "0021_perfil_t10_rascunho_ativacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797202977642,
+      "tag": "0022_perfil_t10_confirmacao_validada",
+      "breakpoints": true
     }
   ]
 }

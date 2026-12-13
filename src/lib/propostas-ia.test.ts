@@ -90,3 +90,21 @@ describe("código oficial do layout", () => {
     expect(c[1]!.codigoOficial).toBeUndefined();
   });
 });
+
+describe('T10 — suporte no prompt/contrato, não acerto do modelo',()=>{
+  it('documenta prioridade, curinga, não aplicação e exemplos C10/C12 parseáveis',()=>{
+    expect(GUIA_REGRAS_IA).toContain('a linha com mais chaves exatas tem prioridade');
+    expect(GUIA_REGRAS_IA).toContain('Não transforma fallback em premissa');
+    expect(GUIA_REGRAS_IA).toContain('Exemplo T10 aprovado C12');
+    const json=GUIA_REGRAS_IA.match(/JSON T10 C10: (\{.*\})\./)?.[1];expect(json).toBeDefined();
+    const p=itemMapaSchema.parse(JSON.parse(json!));
+    expect(p.regra?.passos[0]).toMatchObject({tipo:'dominio',rastrearPremissa:true});
+    expect(p.revisado).not.toBe(true);
+  });
+  it('valida e reaproveita a opção T10 sem convertê-la em revisão humana',()=>{
+    const fontes:Fonte[]=[{id:'mov',arquivo:'mov.xlsx',aba:'DE',colunas:['tuc','tb','a2'],linhas:[]}];
+    const destino={aba:'ROA',titulo:'ROA',colunas:[{codigo:'UNIDADE',nome:'UNIDADE'}]};
+    const m:ItemMapa={codigo:'UNIDADE',origem:null,revisado:false,regra:{passos:[{tipo:'dominio',tabelaId:'um',tabelaNome:'Unidade de Medida',colunaResultado:'UNIDADE',chaves:[{tipo:'coluna',fonte:'mov',coluna:'tuc'}],rastrearPremissa:true}]}};
+    for(const r of [validarMapa([m],fontes,destino),reaproveitarMapa([m],fontes,destino)])expect(r[0]).toMatchObject({revisado:false,regra:{passos:[{rastrearPremissa:true}]}});
+  });
+});
