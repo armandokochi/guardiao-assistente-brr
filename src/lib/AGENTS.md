@@ -55,3 +55,4 @@
 
 # Feedback and states
 - Errors go through `avisarErro` (`erros-ui.ts`): persistent dismissible alerts in the root with cause + action and a "state kept" note; toasts only for success/info. Lists use `Estados.tsx` (loading/empty/error); glossary terms live in `Glossario.tsx`; every AI call uses `useConfirmarIA` — consistent, accessible feedback.
+- Result-screen view helpers (severity summary, critique code filters, repeated-pattern grouping, diff filtering, processing timeline) live in `resultados-vista.ts`; bulk decisions call the same per-finding decision once per finding — keeps one audit record per finding.

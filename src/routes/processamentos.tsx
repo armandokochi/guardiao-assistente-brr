@@ -1,3 +1,5 @@
+import { LinhaTempo } from "@/components/LinhaTempo";
+import { etapasProcessamento } from "@/lib/resultados-vista";
 import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/Estados";
 import { descreverCalculo } from "@/lib/calculos-formatacao";
 import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
@@ -82,6 +84,7 @@ function Processamentos() {
             <Badge variant="outline">{d.proc.linhas} linhas</Badge>
             <Badge variant="outline">Por {mostrar(d.proc.criado_por)} em {data(d.proc.created_at)}</Badge>
           </div>
+          <LinhaTempo etapas={etapasProcessamento({ arquivos: d.proc.arquivos.length, camposMapeados: d.mapa.filter(temPreenchimento).length, totalCampos: d.mapa.length, linhas: d.proc.linhas, achados: achados.length, pendentes: porStatus("pendente"), aprovadoEm: d.proc.created_at })} />
           <Passo n={1} titulo="Layout usado">
             {d.layout ? <div className="text-sm">{d.layout.nome} ({mostrar(d.layout.arquivo_nome)}), carregado em {data(d.layout.created_at)} {d.layout.atual ? <Badge>Atual</Badge> : <Badge variant="outline">Versão anterior</Badge>}</div> : <p className="text-sm text-muted-foreground">Layout não registrado.</p>}
           </Passo>

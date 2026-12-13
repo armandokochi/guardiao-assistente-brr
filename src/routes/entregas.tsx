@@ -1,7 +1,7 @@
 import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/Estados";
 import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -171,7 +171,7 @@ function Entregas() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => baixar(false)} disabled={baixando || !d.entrega.abas.length}><Download className="h-4 w-4" /> Baixar parcial</Button>
-                <Button onClick={() => baixar(true)} disabled={!r.completa || baixando}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar planilha Aneel completa</Button>
+                <Button onClick={() => baixar(true)} disabled={!r.completa || baixando} title={r.completa ? undefined : "Disponível quando todas as abas ativas estiverem completas ou dispensadas."}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar final</Button>
                 {arquivoPronto && <Button variant="outline" onClick={() => { for (const a of arquivoPronto) baixarBytesLayout(a.bytes, a.nome); }}>{arquivoPronto.length > 1 ? `Baixar ${arquivoPronto.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
                 {progresso && <div className="w-full sm:w-80"><BarraProgresso p={progresso} /></div>}
               </div>
@@ -185,6 +185,17 @@ function Entregas() {
             )}
           </Card>
 
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Situação por aba">
+            {r.itens.map((i) => {
+              const passo = i.dispensada ? "Não aplicável aprovado" : i.completa ? "Concluída" : !i.proc ? "Arquivos (DE) — falta processar" : !i.proc.achados ? "Críticas — falta analisar" : i.proc.pendentes ? "Críticas — decisões pendentes" : "Cobertura — campos vazios a preencher ou justificar";
+              return <Card key={i.aba} className="min-w-0 p-3 text-xs">
+                <p className="truncate text-sm font-semibold">{nomeAba(i.aba)}</p>
+                <p className="mt-1"><span className="font-medium">Passo atual:</span> {i.completa ? "✓ " : ""}{passo}</p>
+                <p className="text-muted-foreground">{i.percentual === null ? "Sem quantidade de linhas definida" : `${i.percentual}% de cobertura`}</p>
+                {!i.completa && <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/formatacao" onClick={() => mudarContexto({ entregaId: d.entrega.id, aba: i.aba })}>{i.proc ? "Continuar" : "Começar"} na Formatação</Link></Button>}
+              </Card>;
+            })}
+          </div>
           <Card className="mt-4 p-2">
             <Table>
               <TableHeader><TableRow><TableHead>Aba / frente</TableHead><TableHead>Preenchimento</TableHead><TableHead>Colunas e linhas completas</TableHead><TableHead>Processamento que vale</TableHead><TableHead>Críticas</TableHead></TableRow></TableHeader>
@@ -219,7 +230,7 @@ function Entregas() {
             </div>
             <label className="mt-3 block text-xs">Justificativa e referência<textarea aria-label="Justificativa e referência" className="mt-1 min-h-20 w-full rounded-md border border-input bg-background p-2" maxLength={2000} value={textoJust} onChange={(e) => setTextoJust(e.target.value)} /></label>
             <Button className="mt-3" disabled={!abaJust || textoJust.trim().length < 10 || decisao.isPending} onClick={() => { if (window.confirm(`Aprovar não aplicável: ${abaJust} · ${colunaJust || "aba inteira"}? Os campos permanecerão vazios.`)) decisao.mutate({ aba: abaJust, coluna: colunaJust, justificativa: textoJust, revogar: false }); }}>Aprovar não aplicável</Button>
-            <ul className="mt-4 space-y-2">{d.justificativas.map((j) => <li key={`${j.aba}/${j.coluna}`} className="rounded-md border border-border p-3 text-xs"><p className="font-medium">{nomeAba(j.aba)} · {j.coluna || "Aba inteira"}</p><p className="my-1">{j.justificativa}</p><p className="text-muted-foreground">Aprovado por {j.aprovado_por} · {new Date(j.aprovado_em).toLocaleString("pt-BR")}</p><Button size="sm" variant="outline" className="mt-2" disabled={decisao.isPending} onClick={() => { if (window.confirm("Revogar esta aprovação? Os campos vazios voltarão a ficar pendentes.")) decisao.mutate({ aba: j.aba, coluna: j.coluna, justificativa: j.justificativa, revogar: true }); }}>Revogar aprovação</Button></li>)}</ul>
+            <div className="mt-4 space-y-3">{[...new Set(d.justificativas.map((j) => j.aba))].map((aba) => <section key={aba} aria-label={`Justificativas de ${nomeAba(aba)}`}><p className="text-xs font-semibold">{nomeAba(aba)} · {d.justificativas.filter((j) => j.aba === aba).length} justificativa(s)</p><ul className="mt-1 space-y-2">{d.justificativas.filter((j) => j.aba === aba).map((j) => <li key={`${j.aba}/${j.coluna}`} className="rounded-md border border-border p-3 text-xs"><p className="font-medium">Campo: {j.coluna || "todos (aba inteira)"} · Condição: {j.coluna ? "somente células vazias desta coluna" : "aba inteira dispensada"}</p><p className="my-1">{j.justificativa}</p><p className="text-muted-foreground">Aprovado por {j.aprovado_por} · {new Date(j.aprovado_em).toLocaleString("pt-BR")}</p><Button size="sm" variant="outline" className="mt-2" disabled={decisao.isPending} onClick={() => { if (window.confirm("Revogar esta aprovação? Os campos vazios voltarão a ficar pendentes.")) decisao.mutate({ aba: j.aba, coluna: j.coluna, justificativa: j.justificativa, revogar: true }); }}>Revogar aprovação</Button></li>)}</ul></section>)}</div>
           </Card>
         </>
       )}

@@ -78,9 +78,10 @@ function LayoutAneel() {
           <p className="text-xs font-medium text-muted-foreground">Novo arquivo de layout</p>
           <Input type="file" accept=".xlsx,.xls,.xlsb" className="w-full sm:w-72" onChange={(e) => escolher(e.target.files?.[0])} />
         </div>
-        <Button onClick={() => envio.mutate()} disabled={!previa.length || envio.isPending}>
+        <Button onClick={() => { if (window.confirm("Salvar este arquivo como layout atual? Vale para todas as entregas que usam o layout atual; nada salvo é apagado.")) envio.mutate(); }} disabled={!previa.length || envio.isPending}>
           {envio.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Salvar como atual
         </Button>
+        <p className="w-full text-xs text-muted-foreground"><strong>Efeito:</strong> "Salvar como atual" vale para todas as entregas novas e para as abertas que não fixaram um layout; versões anteriores e processamentos já salvos não são apagados. "Tornar atual" reativa uma versão anterior com o mesmo efeito.</p>
         {previa.length > 0 && <p className="text-xs text-muted-foreground">{previa.length} abas e {previa.reduce((n, a) => n + a.colunas.length, 0)} colunas encontradas.</p>}
       </section>
 
@@ -99,7 +100,7 @@ function LayoutAneel() {
                   <TableCell>{l.estrutura.length}</TableCell>
                   <TableCell>{l.criado_por ?? "—"}</TableCell>
                   <TableCell>{new Date(l.created_at).toLocaleDateString("pt-BR")}</TableCell>
-                  <TableCell>{l.atual ? <Badge>Atual</Badge> : <Button size="sm" variant="outline" onClick={() => atual.mutate(l.id)}>Tornar atual</Button>}</TableCell>
+                  <TableCell>{l.atual ? <Badge>Atual</Badge> : <Button size="sm" variant="outline" onClick={() => { if (window.confirm(`Tornar "${l.nome}" o layout atual? Vale para todas as entregas que usam o layout atual; nada salvo é apagado.`)) atual.mutate(l.id); }}>Tornar atual</Button>}</TableCell>
                   <TableCell>
                     {l.arquivo_nome && (
                       <Button size="sm" variant="ghost" aria-label={`Baixar ${l.nome}`} onClick={async () => { try { window.open((await baixar({ data: { id: l.id } })).url, "_blank"); } catch { avisarErro("Arquivo indisponível."); } }}>

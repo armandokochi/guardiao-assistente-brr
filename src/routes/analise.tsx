@@ -26,6 +26,8 @@ import { colunasUsadasPorArquivo, criticasRoa, type OpcoesCriticasRoa, type Resu
 import type { ConfigCriticasAba } from "@/lib/criticas-config";
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
+import { codigosCriticas, padroesRepetidos, resumoSeveridade } from "@/lib/resultados-vista";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/analise")({
   head: () => ({
@@ -74,6 +76,12 @@ function Analise() {
   const [pagina, setPagina] = useState(0);
   const [celula, setCelula] = useState<{ linha: number; coluna: string } | null>(null);
   const [filtro, setFiltro] = useState<"pendente" | "todos">("pendente");
+  const [sevFiltro, setSevFiltro] = useState<"" | "Alta" | "Média" | "Baixa">("");
+  const [codFiltro, setCodFiltro] = useState("");
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [massa, setMassa] = useState<{ itens: Achado[]; aceitar: boolean } | null>(null);
+  const [motivoMassa, setMotivoMassa] = useState("");
+  const [decidindoMassa, setDecidindoMassa] = useState(false);
   const [edicao, setEdicao] = useState<Record<string, string>>({});
   const [opRoa, setOpRoa] = useState<OpcoesCriticasRoa>({});
   const [cfgRoa, setCfgRoa] = useState<ConfigCriticasAba | undefined>();
@@ -98,7 +106,7 @@ function Analise() {
     for (const a of atuais) if (a.status === "pendente") m.set(`${a.linha}|${a.coluna}`, [...(m.get(`${a.linha}|${a.coluna}`) ?? []), a]);
     return m;
   }, [atuais]);
-  const lista = atuais.filter((a) => (filtro === "todos" || a.status === "pendente") && (!celula || (a.linha === celula.linha && a.coluna === celula.coluna)));
+  const lista = atuais.filter((a) => (filtro === "todos" || a.status === "pendente") && (!sevFiltro || a.severidade === sevFiltro) && (!codFiltro || a.regra_codigo === codFiltro) && (!celula || (a.linha === celula.linha && a.coluna === celula.coluna)));
 
   async function rodar() {
     if (!proc.data) return;
@@ -152,6 +160,22 @@ function Analise() {
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao decidir.");
     }
+  }
+
+  const resumo = resumoSeveridade(atuais);
+  const codigos = codigosCriticas(atuais);
+  const padroes = padroesRepetidos(atuais);
+  async function decidirMassa() {
+    if (!massa) return;
+    setDecidindoMassa(true);
+    let ok = 0;
+    try {
+      // Cada achado é decidido e registrado individualmente, como na decisão unitária.
+      for (const a of massa.itens) { await decidir({ data: { id: a.id, aceitar: massa.aceitar } }); ok++; }
+      toast.success(`${ok} achado(s) ${massa.aceitar ? "aceitos" : "recusados"} e registrados na auditoria. Próximo: revise os pendentes restantes.`);
+      setMassa(null); setMotivoMassa("");
+    } catch (e) { avisarErro(e, `${ok} de ${massa.itens.length} foram decididos; repita para os restantes.`); }
+    finally { setDecidindoMassa(false); qc.invalidateQueries({ queryKey: ["achados", procId] }); qc.invalidateQueries({ queryKey: ["processamento", procId] }); }
   }
 
   const d = processamentos.data?.some(p => p.id === procId) ? proc.data : undefined;
@@ -230,6 +254,26 @@ function Analise() {
 
       {d && (
         <Card className="mt-6 p-4">
+          {!!atuais.length && <div role="group" aria-label="Resumo por severidade" className="mb-3 grid gap-2 sm:grid-cols-4">
+            {(["Alta", "Média", "Baixa"] as const).map((sv) => <button key={sv} type="button" aria-pressed={sevFiltro === sv} onClick={() => setSevFiltro(sevFiltro === sv ? "" : sv)} className={`rounded-md border p-3 text-left focus-visible:outline-2 focus-visible:outline-ring ${sevFiltro === sv ? "border-primary bg-primary/5" : ""}`}><span className="block text-xs text-muted-foreground">Severidade {sv}</span><span className={`text-xl font-semibold ${sv === "Alta" ? "text-destructive" : ""}`}>{resumo[sv]}</span></button>)}
+            <div className="rounded-md border p-3"><span className="block text-xs text-muted-foreground">Pendentes de decisão</span><span className="text-xl font-semibold">{resumo.pendentes}</span></div>
+          </div>}
+          {codigos.length > 1 && <div role="group" aria-label="Filtrar por crítica" className="mb-3 flex flex-wrap gap-1">
+            <button type="button" aria-pressed={!codFiltro} onClick={() => setCodFiltro("")} className={`rounded-full border px-2 py-0.5 text-xs ${!codFiltro ? "border-primary bg-primary/10 font-semibold" : ""}`}>Todas</button>
+            {codigos.map((c) => <button key={c} type="button" aria-pressed={codFiltro === c} onClick={() => setCodFiltro(codFiltro === c ? "" : c)} className={`rounded-full border px-2 py-0.5 text-xs ${codFiltro === c ? "border-primary bg-primary/10 font-semibold" : ""}`}>{c} ({atuais.filter((a) => a.regra_codigo === c).length})</button>)}
+          </div>}
+          {padroes.size > 0 && <details className="mb-3 rounded-md border p-3 text-xs"><summary className="cursor-pointer font-medium">Achados repetidos do mesmo padrão ({padroes.size})</summary>
+            <ul className="mt-2 space-y-2">{[...padroes.values()].map((g) => <li key={g[0]!.id} className="flex flex-wrap items-center gap-2"><span className="min-w-0 grow">{g[0]!.regra_codigo} · {g[0]!.coluna} · sugere <b>{mostrar(g[0]!.valor_sugerido)}</b> · {g.length} pendentes</span>
+              <Button size="sm" variant="outline" onClick={() => setMassa({ itens: g, aceitar: true })}>Aceitar todos ({g.length})</Button>
+              <Button size="sm" variant="outline" onClick={() => setMassa({ itens: g, aceitar: false })}>Recusar todos ({g.length})</Button></li>)}</ul></details>}
+          <Dialog open={!!massa} onOpenChange={(o) => { if (!o && !decidindoMassa) setMassa(null); }}>
+            <DialogContent><DialogHeader><DialogTitle>{massa?.aceitar ? "Aceitar" : "Recusar"} {massa?.itens.length} achados do mesmo padrão?</DialogTitle>
+              <DialogDescription>Cada achado é decidido e registrado individualmente na auditoria, com o seu nome. {massa?.aceitar ? "Aceitar aplica o valor sugerido às células." : "Recusar mantém os valores originais."}</DialogDescription></DialogHeader>
+              <p className="text-xs">Linhas: {massa?.itens.slice(0, 20).map((a) => a.linha + 1).join(", ")}{(massa?.itens.length ?? 0) > 20 ? "…" : ""}</p>
+              <label className="text-xs">Motivo (para sua referência)<Input value={motivoMassa} onChange={(e) => setMotivoMassa(e.target.value)} /></label>
+              <DialogFooter><Button variant="outline" disabled={decidindoMassa} onClick={() => setMassa(null)}>Cancelar</Button><Button disabled={decidindoMassa} onClick={decidirMassa}>{decidindoMassa ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Confirmar</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <p className="text-sm font-medium">Críticas {celula ? `da linha ${celula.linha + 1}, coluna ${celula.coluna}` : "da última aplicação"}</p>
             <select aria-label="Filtrar críticas" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={filtro} onChange={(e) => setFiltro(e.target.value as "pendente" | "todos")}>
@@ -250,6 +294,14 @@ function Analise() {
                   </div>
                   <p className="mt-1">{a.comentario}</p>
                   {a.regra_texto && <p className="mt-1 text-xs text-muted-foreground">{a.regra_texto}</p>}
+                  <button type="button" aria-expanded={aberto === a.id} onClick={() => setAberto(aberto === a.id ? null : a.id)} className="mt-1 text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring">{aberto === a.id ? "Ocultar detalhes" : "Ver valor, regra e trilha"}</button>
+                  {aberto === a.id && <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-md bg-muted/50 p-2 text-xs">
+                    <dt className="font-medium">Valor original</dt><dd>{mostrar(a.valor_original)}</dd>
+                    <dt className="font-medium">Valor sugerido</dt><dd>{mostrar(a.valor_sugerido)}</dd>
+                    <dt className="font-medium">Regra</dt><dd>{a.regra_codigo}{a.regra_texto ? ` — ${a.regra_texto}` : ""}</dd>
+                    <dt className="font-medium">Justificativa</dt><dd>{a.comentario}</dd>
+                    <dt className="font-medium">Trilha</dt><dd>Linha {a.linha + 1}, coluna {a.coluna} · origem {a.origem === "ia" ? "IA (amostra)" : "checagem automática"} · criado em {new Date(a.created_at).toLocaleString("pt-BR")}{a.decidido_em ? ` · ${a.status} por ${a.decidido_por} em ${new Date(a.decidido_em).toLocaleString("pt-BR")}` : " · aguardando decisão"}{a.situacao_posterior ? ` · reextração: ${a.situacao_posterior}` : ""}</dd>
+                  </dl>}
                   {(() => {
                     const h = memoria.get(`${a.regra_codigo}|${a.coluna}`);
                     if (!h) return null;

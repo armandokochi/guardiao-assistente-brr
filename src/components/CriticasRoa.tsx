@@ -133,12 +133,12 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado }: Pro
               <p className="mb-1 text-xs font-medium">C1 — conciliação por obra: {resultado.obras.filter((o) => o.fechada).length} de {resultado.obras.length} fecham</p>
               <table className="text-xs">
                 <thead className="bg-muted"><tr>{["Obra", "ROA", "Origem-65", "Diferença", "Saldo com nat. 9", ""].map((h) => <th key={h} className="border px-2 py-1 text-left">{h}</th>)}</tr></thead>
-                <tbody>{resultado.obras.map((o) => (
+                <tbody>{[...resultado.obras].sort((a, b) => Number(a.fechada) - Number(b.fechada) || Math.abs(b.diferenca) - Math.abs(a.diferenca)).map((o) => (
                   <tr key={o.obra} className={o.fechada ? "" : "bg-destructive/10"}>
                     <td className="border px-2 py-1">{o.obra}</td>
-                    {[o.roa, o.origem, o.diferenca].map((n, i) => <td key={i} className="border px-2 py-1 text-right">{n.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>)}
+                    {[o.roa, o.origem, o.diferenca].map((n, i) => <td key={i} className={`border px-2 py-1 text-right ${i === 2 && !o.fechada ? "font-semibold text-destructive" : ""}`}>{n.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>)}
                     <td className="border px-2 py-1 text-right">{o.saldo === null ? "—" : o.saldo.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                    <td className="border px-2 py-1">{o.fechada ? "Fecha" : "Diferença"}</td>
+                    <td className="border px-2 py-1">{o.fechada ? "✓ Fecha" : "⚠ Diferença"}</td>
                   </tr>
                 ))}</tbody>
               </table>
