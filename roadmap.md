@@ -144,3 +144,6 @@
 
 ## IA do ROA (propostas, exemplo PARA)
 - [ ] Conferir com o pacote e o gabarito: campos diretos, CD_SUBODI composto, sinal D/C de VL_TOT, data DT_LCMTO, tabela de natureza e % de acerto por campo — aguarda os arquivos.
+
+- [x] Formatação Aneel em 7 passos, confirmação de IA e Painel "Sua entrega em andamento".
+- [ ] Percorrer os 7 passos com o pacote de teste (aguarda o pacote no projeto).

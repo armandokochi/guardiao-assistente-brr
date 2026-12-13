@@ -1,5 +1,12 @@
 import { documentosPadrao } from "@/lib/documentos-padrao";
-import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { PASSOS, passoAtual, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
+import { PassosFormatacao } from "@/components/PassosFormatacao";
+import { useConfirmarIA } from "@/components/ConfirmarIA";
+import { ExemploPara } from "@/components/ExemploPara";
+import { CriticasRoa } from "@/components/CriticasRoa";
+import { colunasUsadasPorArquivo, criticasRoa, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import { colunasSaoRoa } from "@/lib/roa";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
 import { useTabelasDominio } from "@/components/TabelasDominio";
@@ -58,6 +65,7 @@ function Formatacao() {
   const listarL = useServerFn(listarLayouts);
   const listarP = useServerFn(listarProcessamentos);
   const sugerir = useServerFn(sugerirMapeamentoIA);
+  const { confirmar: confirmarIA, dialogo: dialogoIA } = useConfirmarIA();
   const ultimo = useServerFn(ultimoMapeamento);
   const salvar = useServerFn(salvarProcessamento);
   const prepararEnvio = useServerFn(prepararEnvioProcessamento);
@@ -258,6 +266,10 @@ function Formatacao() {
       return [nome, { ...e, juncao: e.mapa.some(m=>m.revisado) ? e.juncao : ajustarJuncao(e.juncao, lista), mapa: d ? validarMapa(e.mapa, lista, d, e.juncao.derivadas).map(v=>e.mapa.find(a=>a.codigo===v.codigo&&a.revisado)??v) : e.mapa, saida: automatico ? null : e.saida }];
     }));
     if (!automatico && Object.values(guardados).some((e) => e.mapa.some((m) => m.revisado)) && !window.confirm("Gerar novas propostas para as abas selecionadas? Campos revisados serão preservados. As prévias serão limpas.")) return;
+    if (!(await confirmarIA())) {
+      if (automatico) { setEstados(guardados); setProgressoIA("Leitura concluída. A proposta da IA não foi solicitada; use Sugerir com IA quando quiser."); }
+      return;
+    }
     if (automatico) setEstados(guardados);
     setOcupado("ia");
     try {
@@ -364,14 +376,94 @@ function Formatacao() {
   const base = fontes.find((f) => f.id === juncao.base);
   const preenchidas = mapa.filter(m=>temPreenchimento(m)&&!fontesAusentes(m,fontes).length).length;
 
+  const ehRoa = !!destino && colunasSaoRoa(destino.colunas.map((c) => c.codigo));
+  const [passo, setPasso] = useState(() => (inicial ? lerContexto().passo ?? 0 : 0));
+  const [opRoa, setOpRoa] = useState<OpcoesCriticasRoa>({});
+  const [resultadoRoa, setResultadoRoa] = useState<ResultadoCriticasRoa | null>(null);
+  const [ciente, setCiente] = useState(false);
+  const [baixado, setBaixado] = useState(false);
+  const [baixandoEntrega, setBaixandoEntrega] = useState(false);
+  useEffect(() => { setResultadoRoa(null); setCiente(false); }, [saida, abaNome]);
+  useEffect(() => { setBaixado(false); }, [copiaPronta]);
+  // Aviso ao atualizar/fechar com arquivos carregados (eles ficam só na memória do navegador).
+  useEffect(() => {
+    if (!fontes.length) return;
+    const aviso = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = "Os arquivos carregados serão perdidos."; };
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [fontes.length]);
+  function executarCriticas() {
+    if (!destino || !saida) return;
+    const cods = destino.colunas.map((c) => c.codigo);
+    setResultadoRoa(criticasRoa(saida.linhas, cods, { ...opRoa, ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo(arquivosLeitura.map((a) => a.nome), juncao, mapa) } : {}) }));
+  }
+  async function baixarEntrega(final: boolean) {
+    if (!entregaId || !entregaSelecionada) return;
+    setBaixandoEntrega(true);
+    try {
+      const copia = await prepararEntrega({ data: { id: entregaId, final } });
+      const resposta = await fetch(copia.url);
+      if (!resposta.ok) throw new Error("Não foi possível baixar o arquivo de layout original.");
+      const modelo = new Uint8Array(await resposta.arrayBuffer());
+      const dados: Record<string, Record<string, unknown>[]> = {};
+      for (const f of copia.fontes) {
+        try { dados[f.aba] = await baixarLinhasFonte(f); } catch { throw new Error(`Não foi possível ler o preenchimento de ${f.aba}.`); }
+      }
+      const base = `${entregaSelecionada.distribuidora}_${entregaSelecionada.referencia}_${entregaSelecionada.tipo_laudo}`.replace(/[^\w-]+/g, "_");
+      const inicio = Date.now();
+      const arquivos = await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }));
+      for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome);
+      setBaixado(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
+    } finally { setBaixandoEntrega(false); setProgresso(null); }
+  }
+
+  const situacoes = situacoesPassos({
+    destino: !!destino && !!dist, lendo, arquivos: fontes.length, falhaLeitura: !lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido"),
+    configurados: preenchidas, totalCampos: destino?.colunas.length ?? 0, iaEmAndamento: ocupado === "ia", previa: !!saida,
+    avisosPrevia: saida ? (saida.semLigacao ? 1 : 0) + (saida.avisos?.length ?? 0) + (saida.semMapeamento?.length ?? 0) : 0,
+    criticasExecutadas: !!resultadoRoa, criticasAplicaveis: ehRoa, criticasAlta: resultadoRoa?.achados.filter((a) => a.severidade === "Alta").length ?? 0,
+    criticasOutras: (resultadoRoa?.achados.filter((a) => a.severidade !== "Alta").length ?? 0) + (resultadoRoa?.naoExecutadas.length ?? 0), ciente,
+    salvando: ocupado === "salvar", aprovado: !!copiaPronta, baixado,
+  });
+  const visivel = passoLiberado(situacoes, passo) ? passo : passoAtual(situacoes);
+  useEffect(() => { mudarContexto({ passo: visivel }); }, [visivel]);
+  const podeAvancar = visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1);
+  const titulo = (n: number, texto: string) => <div className="mb-3"><h2 className="text-sm font-semibold">Passo {n + 1} · {PASSOS[n]}</h2><p className="mt-1 text-xs text-muted-foreground">{texto}</p><p className="mt-1 text-xs">Situação: <strong>{situacoes[n]}</strong></p></div>;
+
   return (
     <div className="workspace-page">
-      <Cabecalho titulo="Formatação para o modelo Aneel" subtitulo="Selecione as abas Aneel, envie as extrações e revise o DE × PARA proposto pela IA com documentos e histórico aprovado. Gere a prévia e aprove." />
+      {dialogoIA}
+      <Cabecalho titulo="Formatação para o modelo Aneel" subtitulo="Assistente em 7 passos: escolha a entrega, envie as extrações, revise o DE × PARA, confira a prévia e as críticas, aprove e baixe a cópia do layout." />
       {layouts.isError && <p className="text-sm text-destructive">Não foi possível carregar o layout Aneel.</p>}
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
-
       {layout && <p className="mt-4 text-xs text-muted-foreground">{entregaSelecionada ? `${abas.length} abas ativas nesta entrega; a seleção administrativa também atualiza suas pendências e conclusão.` : `${abas.length} abas habilitadas para novos preenchimentos.`} <Link to="/configuracao-administrativa" className="text-primary underline">Configuração administrativa</Link></p>}
       {layout && !abas.length && <p role="alert" className="mt-2 text-sm text-destructive">Nenhuma aba habilitada. Habilite uma aba no painel administrativo.</p>}
+      <div className="sticky top-0 z-10 mt-4 rounded-md border border-border bg-card p-3 shadow-xs">
+        <p className="mb-2 truncate text-xs"><span className="text-muted-foreground">Contexto: </span>{[dist, entregaSelecionada ? `${entregaSelecionada.referencia.split("-").reverse().join("/")} · ${entregaSelecionada.tipo_laudo}` : "Sem entrega", abaNome ? nomeAba(abaNome) : "Aba não escolhida"].filter(Boolean).join(" · ")}</p>
+        <PassosFormatacao situacoes={situacoes} atual={visivel} onAbrir={setPasso} />
+      </div>
+      {frentes.isError && <p className="mt-3 text-sm text-destructive">Não foi possível conferir as frentes do modelo original. Reabra a Formatação em uma sessão autenticada antes de enviar extrações.</p>}
+      {selecionadas.length > 0 && (
+        <div role="tablist" aria-label="Aba em edição" className="mt-6 flex flex-wrap gap-1 border-b border-border">
+          {selecionadas.map((a) => <button key={a} type="button" role="tab" disabled={lendo || !!ocupado} aria-selected={a === abaNome} onClick={() => a !== abaNome && abrirAba(a)} className={`-mb-px rounded-t-md border px-3 py-1.5 text-xs ${a === abaNome ? "border-border border-b-background bg-background font-medium text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{nomeAba(a)}</button>)}
+        </div>
+      )}
+
+      <Card className="mt-4 p-4" role="region" aria-label={`Passo ${visivel + 1}: ${PASSOS[visivel]}`}>
+      <div className={visivel === 0 ? "" : "hidden"}>
+        {titulo(0, "Escolha a distribuidora, a entrega Aneel e as abas de destino. A aba em edição fica nas guias acima.")}
+        <div className="flex flex-wrap items-start gap-4">
+        <Selecao label="Distribuidora" valor={dist} onChange={(v) => { setDist(v); setEntregaId(""); setCopiaPronta(null); }} opcoes={opcoesDist} />
+        <label className="w-full space-y-1.5 sm:w-64">
+          <span className="block text-xs font-medium text-muted-foreground">Entrega Aneel</span>
+          <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} onChange={(e) => setEntregaId(e.target.value)}>
+            <option value="">Sem entrega</option>
+            {entregas.data?.filter((e) => e.distribuidora === dist).map((e) => <option key={e.id} value={e.id}>{e.referencia.split("-").reverse().join("/")} · {e.tipo_laudo}</option>)}
+          </select>
+        </label>
+        </div>
       <Card className="mt-6 p-4">
         <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. A IA propõe o preenchimento de cada aba selecionada. Cada aba tem seu DE × PARA e sua aprovação. A entrega acumula o preenchimento numa cópia do layout original, sem alterar o modelo.</p>
@@ -393,35 +485,14 @@ function Formatacao() {
           })}
         </div>
       </details></Card>
-
-      <section className="work-toolbar flex-col items-stretch">
-        <div className="flex w-full flex-wrap items-start gap-4">
-        <Selecao label="Distribuidora" valor={dist} onChange={(v) => { setDist(v); setEntregaId(""); setCopiaPronta(null); }} opcoes={opcoesDist} />
-        <label className="w-full space-y-1.5 sm:w-64">
-          <span className="block text-xs font-medium text-muted-foreground">Entrega Aneel</span>
-          <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} onChange={(e) => setEntregaId(e.target.value)}>
-            <option value="">Sem entrega</option>
-            {entregas.data?.filter((e) => e.distribuidora === dist).map((e) => <option key={e.id} value={e.id}>{e.referencia.split("-").reverse().join("/")} · {e.tipo_laudo}</option>)}
-          </select>
-        </label>
+      </div>
+      <div className={visivel === 1 ? "" : "hidden"}>
+        {titulo(1, "Envie as extrações. A leitura acontece no navegador; ao terminar, a IA pode propor o DE × PARA após sua confirmação.")}
         <div className="w-full min-w-0 space-y-1.5 sm:w-72">
           <label htmlFor="extracoes-formatacao" className="block text-xs font-medium text-muted-foreground">Extrações (várias)</label>
           <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={!selecionadas.some(nome => abas.some(a => a.aba === nome)) || documentosDisponiveis.isPending || documentosDisponiveis.isError || frentes.isPending || frentes.isError || lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
           <p id="orientacao-txt" className="text-xs text-muted-foreground">{!selecionadas.length && "Selecione ao menos uma aba Aneel antes de enviar arquivos. "}Ao concluir a leitura, a IA propõe o DE × PARA (consome créditos). TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
         </div>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-4">
-        <SeletorDocumentos processo="formatacao" selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending || documentosDisponiveis.isError}>
-          {ocupado === "ia" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Sugerir com IA
-        </Button>
-        <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length || lendo || !!ocupado}><History className="h-4 w-4" /> Usar último aprovado</Button>
-        </div>
-      </section>
-      {progressoIA && <p role="status" className="mt-3 text-sm text-primary">{ocupado === "ia" && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}{progressoIA}</p>}
-      {frentes.isError && <p className="mt-3 text-sm text-destructive">Não foi possível conferir as frentes do modelo original. Reabra a Formatação em uma sessão autenticada antes de enviar extrações.</p>}
-      {layout && <details className="mt-4 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Linhas fixas do modelo · configuração</summary><p className="my-3 text-xs text-muted-foreground">Inicialmente apenas 5A preserva contas e atividades. Quadros desmarcados têm seus registros de exemplo removidos da cópia, sem alterar cabeçalhos, fórmulas ou o original. A mudança vale para as próximas cópias deste layout.</p><div className="flex flex-wrap gap-4">{abas.map((a) => <label key={a.aba} className="flex items-center gap-2 text-xs"><input type="checkbox" aria-label={`Preservar linhas fixas de ${a.aba}`} checked={(layout.quadros_fixos ?? ["5A"]).includes(a.aba)} disabled={fixos.isPending || !!ocupado} onChange={(e) => { const atuais = layout.quadros_fixos ?? ["5A"]; fixos.mutate(e.target.checked ? [...atuais, a.aba] : atuais.filter((q) => q !== a.aba)); }} />{nomeAba(a.aba)}</label>)}</div></details>}
-
       {arquivosLeitura.length > 0 && (
         <Card role="region" className="mt-6 p-4" aria-label="Arquivos selecionados" aria-busy={lendo}>
           <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Arquivos selecionados ({arquivosLeitura.length})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
@@ -443,36 +514,36 @@ function Formatacao() {
           {!lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido") && <p className="mt-2 text-xs text-destructive">O lote não foi incluído. Corrija a falha e selecione os arquivos novamente; as extrações anteriores foram preservadas.</p>}
         </details></Card>
       )}
-
-      {selecionadas.length > 0 && (
-        <div role="tablist" aria-label="Aba em edição" className="mt-6 flex flex-wrap gap-1 border-b border-border">
-          {selecionadas.map((a) => <button key={a} type="button" role="tab" disabled={lendo || !!ocupado} aria-selected={a === abaNome} onClick={() => a !== abaNome && abrirAba(a)} className={`-mb-px rounded-t-md border px-3 py-1.5 text-xs ${a === abaNome ? "border-border border-b-background bg-background font-medium text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{nomeAba(a)}</button>)}
-        </div>
-      )}
-
-      {destino && fontes.length > 0 && (
-        <Card className="mt-6 overflow-x-auto p-4">
-          <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm font-medium"><span>Planilhas carregadas ({fontes.length} abas) · DE × PARA</span><span className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
-          <p className="mt-3 text-xs text-muted-foreground">Destino: {nomeAba(destino.aba)} · modelo {layout?.nome}. A revisão abaixo determina como cada campo da cópia do layout será preenchido. Campos pendentes permanecem vazios.</p>
+      </div>
+      <div className={visivel === 2 ? "" : "hidden"}>
+        {titulo(2, "Revise o que cada campo da cópia do layout recebe. Campos pendentes permanecem vazios.")}
+        <div className="mb-3"><SeletorDocumentos processo="formatacao" selecionados={documentos} onChange={setDocumentos} /></div>
+        {!destino || !fontes.length ? <p className="text-sm text-muted-foreground">Escolha a aba e envie as extrações nos passos anteriores.</p> : <>
+          <p className="text-xs text-muted-foreground">Destino: {nomeAba(destino.aba)} · modelo {layout?.nome}.</p>
           {(frentes.data?.[destino.aba]?.length ?? 0) > 1 && <label className="my-3 block space-y-2 text-xs"><span>Frente de destino dentro da aba</span><select aria-label="Frente de destino" className={sel} disabled={lendo || !!ocupado} value={frentePorAba[destino.aba] ?? 0} onChange={(e) => abrirFrente(Number(e.target.value))}>{frentes.data?.[destino.aba]?.map((f, i) => <option key={f.nome} value={i}>{f.nome}</option>)}</select><p className="text-muted-foreground">Cada frente tem seu DE × PARA. Aprovar complementa a mesma aba, preservando as outras frentes; contas fixas são localizadas por chave, não pela posição do arquivo.</p></label>}
           <div className="my-3 flex flex-wrap gap-2">{fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}</div>
-          <div className="my-4 flex flex-wrap items-center gap-3"><Button asChild disabled={lendo || !!ocupado}><Link to="/configuracao-de-para">Configurar DE × PARA</Link></Button><span className="text-sm">DE × PARA · {preenchidas} de {destino.colunas.length} com fonte disponível · {destino.colunas.length - preenchidas} pendentes</span></div>
-          <p className="mb-3 text-xs text-muted-foreground">Tabela de linhas: {juncao.base || "Pendente"} · {juncao.ligacoes.length} buscas por chave. Edite origens, composições, cálculos e referências na tela de configuração.</p>
-          {observacoes && <p className="mb-3 text-xs text-muted-foreground">{observacoes}</p>}
-          <Table><TableHeader><TableRow><TableHead>Campo Aneel</TableHead><TableHead>Preenchimento configurado</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{destino.colunas.map(c=>{const m=mapa.find(x=>x.codigo===c.codigo);return <TableRow key={c.codigo}><TableCell>{c.codigo} · {c.nome}</TableCell><TableCell>{m?.calculo?descreverCalculo(m.calculo):m?.origem?`${m.origem.fonte} · ${m.origem.coluna}`:"Pendente"}</TableCell><TableCell>{m&&fontesAusentes(m,fontes).length?"Fonte ausente":m?.revisado?"Revisado":temPreenchimento(m??{codigo:c.codigo,origem:null})?"Proposta IA":"Pendente"}</TableCell></TableRow>})}</TableBody></Table>
-          {entregaId && <label className="m-3 block space-y-2 text-xs"><span>Chaves Aneel para complementar a aba (combinação única)</span><select aria-label="Chaves Aneel para complementar" multiple className={sel} value={chavesPorAba[destino.aba] ?? []} onChange={(e) => setChavesPorAba({ ...chavesPorAba, [destino.aba]: [...e.target.selectedOptions].map((o) => o.value) })}>{destino.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select><p className="text-muted-foreground">Ao complementar uma aba já aprovada, use as mesmas chaves. Valores existentes e linhas anteriores são preservados; conflitos impedem o salvamento.</p></label>}
-          <div className="flex flex-wrap gap-2 p-3">
-            <Button variant="outline" onClick={gerar} disabled={!juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
-            <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado}>
-              {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar, salvar e preparar cópia
-            </Button>
-            {copiaPronta && <Button variant="outline" onClick={copiaPronta}>Baixar cópia do layout preenchida</Button>}
+          <div className="my-3 grid gap-3 sm:grid-cols-2">
+            <div className="metric"><p className="text-xs text-muted-foreground">Campos configurados</p><p className="mt-1 text-2xl text-success">{preenchidas}</p></div>
+            <div className="metric"><p className="text-xs text-muted-foreground">Campos pendentes</p><p className="mt-1 text-2xl text-warning">{destino.colunas.length - preenchidas}</p></div>
           </div>
-          {progresso && <div className="px-3 pb-3"><BarraProgresso p={progresso} /></div>}
-          </details>
-        </Card>
-      )}
-
+          <p className="mb-3 text-xs text-muted-foreground">Tabela de linhas: {juncao.base || "Pendente"} · {juncao.ligacoes.length} buscas por chave. Edite origens, composições, cálculos e referências na tela de configuração.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length || lendo || !!ocupado}><History className="h-4 w-4" /> Usar último aprovado</Button>
+            <Button asChild disabled={lendo || !!ocupado}><Link to="/configuracao-de-para" onClick={() => mudarContexto({ passo: 2 })}>Configurar DE × PARA</Link></Button>
+            <Button variant="outline" onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending || documentosDisponiveis.isError}>
+              {ocupado === "ia" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Sugerir com IA
+            </Button>
+          </div>
+          {observacoes && <p className="my-3 text-xs text-muted-foreground">{observacoes}</p>}
+          <div className="mt-3 overflow-x-auto">
+          <Table><TableHeader><TableRow><TableHead>Campo Aneel</TableHead><TableHead>Preenchimento configurado</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{destino.colunas.map(c=>{const m=mapa.find(x=>x.codigo===c.codigo);return <TableRow key={c.codigo}><TableCell>{c.codigo} · {c.nome}</TableCell><TableCell>{m?.calculo?descreverCalculo(m.calculo):m?.origem?`${m.origem.fonte} · ${m.origem.coluna}`:"Pendente"}</TableCell><TableCell>{m&&fontesAusentes(m,fontes).length?"Fonte ausente":m?.revisado?"Revisado":temPreenchimento(m??{codigo:c.codigo,origem:null})?"Proposta IA":"Pendente"}</TableCell></TableRow>})}</TableBody></Table>
+          </div>
+        </>}
+      </div>
+      {progressoIA && visivel <= 2 && <p role="status" className="mt-3 text-sm text-primary">{ocupado === "ia" && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}{progressoIA}</p>}
+      <div className={visivel === 3 ? "" : "hidden"}>
+        {titulo(3, "Gere a prévia, confira contagens e avisos e, se tiver um PARA esperado, compare célula a célula.")}
+        <Button variant="outline" onClick={gerar} disabled={!destino || !juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
       {saida && destino && (
         <Card className="mt-6 overflow-x-auto p-2">
           <p className="p-3 text-sm text-muted-foreground">
@@ -491,6 +562,57 @@ function Formatacao() {
           </Table>
         </Card>
       )}
+        {destino && fontes.length > 0 && <Card className="mt-6 p-4"><h3 className="mb-3 text-sm font-semibold">Comparação com gabarito · acerto por campo</h3><ExemploPara destino={destino} atuais={fontes} mapa={mapa} juncao={juncao} dominios={dominios.data ?? []} /></Card>}
+      </div>
+      <div className={visivel === 4 ? "" : "hidden"}>
+        {titulo(4, ehRoa ? "Críticas determinísticas e conciliação sobre todas as linhas da prévia. Os arquivos auxiliares ficam no navegador." : "Esta aba não tem críticas determinísticas próprias aqui; as conferências completas rodam na Análise após aprovar.")}
+        {ehRoa && destino && saida && <>
+          <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} onChange={(op) => setOpRoa(op)} />
+          <Button className="mt-3" onClick={executarCriticas}>Executar críticas</Button>
+          {resultadoRoa && <div className="mt-3 space-y-2 text-xs">
+            <p>{resultadoRoa.achados.length} achado(s), {resultadoRoa.achados.filter((a) => a.severidade === "Alta").length} de severidade alta · {resultadoRoa.naoExecutadas.length} crítica(s) não executada(s).</p>
+            {resultadoRoa.naoExecutadas.map((n) => <p key={n.codigo} className="text-warning">{n.codigo}: {n.motivo}</p>)}
+            {resultadoRoa.achados.slice(0, 30).map((a, i) => <p key={i} className={a.severidade === "Alta" ? "text-destructive" : "text-muted-foreground"}>{a.regra_codigo} · linha {a.linha + 1} · {a.coluna}: {a.comentario}</p>)}
+            {resultadoRoa.achados.length > 30 && <p className="text-muted-foreground">… e mais {resultadoRoa.achados.length - 30}. A lista completa e a decisão por achado ficam na Análise após aprovar.</p>}
+            {!!resultadoRoa.obras.length && <div className="overflow-x-auto"><p className="mb-1 font-medium">Conciliação por obra</p><Table><TableHeader><TableRow><TableHead>Obra</TableHead><TableHead>ROA</TableHead><TableHead>Origem</TableHead><TableHead>Diferença</TableHead><TableHead>Saldo</TableHead></TableRow></TableHeader><TableBody>{resultadoRoa.obras.slice(0, 50).map((o) => <TableRow key={o.obra}><TableCell>{o.obra}</TableCell><TableCell>{o.roa.toLocaleString("pt-BR")}</TableCell><TableCell>{o.origem.toLocaleString("pt-BR")}</TableCell><TableCell className={o.diferenca ? "text-destructive" : ""}>{o.diferenca.toLocaleString("pt-BR")}</TableCell><TableCell>{o.saldo === null ? "—" : o.saldo.toLocaleString("pt-BR")}</TableCell></TableRow>)}</TableBody></Table></div>}
+            {resultadoRoa.achados.some((a) => a.severidade === "Alta") && <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Revisei as críticas de severidade alta e quero prosseguir para a aprovação</label>}
+          </div>}
+        </>}
+        {ehRoa && !saida && <p className="text-sm text-muted-foreground">Gere a prévia no passo 4.</p>}
+      </div>
+      <div className={visivel === 5 ? "" : "hidden"}>
+        {titulo(5, "Confira o resumo e aprove. O processamento é salvo com histórico e a cópia do layout é preparada.")}
+        {destino && <div className="space-y-3">
+          {!saida && <p className="text-sm text-muted-foreground">Gere a prévia no passo 4 antes de aprovar.</p>}
+          {saida && <ul className="space-y-1 text-xs">
+            <li>Aba: {nomeAba(destino.aba)} · Distribuidora: {dist} · Entrega: {entregaSelecionada ? `${entregaSelecionada.referencia} · ${entregaSelecionada.tipo_laudo}` : "Sem entrega"}</li>
+            <li>Linhas: {saida.linhas.length} · Campos configurados: {preenchidas} de {destino.colunas.length} · Arquivos: {fontes.length}</li>
+            <li>Avisos da prévia: {(saida.avisos?.length ?? 0) + (saida.semLigacao ? 1 : 0)} · Valores sem mapeamento: {saida.semMapeamento?.length ?? 0}{resultadoRoa ? ` · Críticas: ${resultadoRoa.achados.length}` : ""}</li>
+          </ul>}
+          {entregaId && <label className="m-3 block space-y-2 text-xs"><span>Chaves Aneel para complementar a aba (combinação única)</span><select aria-label="Chaves Aneel para complementar" multiple className={sel} value={chavesPorAba[destino.aba] ?? []} onChange={(e) => setChavesPorAba({ ...chavesPorAba, [destino.aba]: [...e.target.selectedOptions].map((o) => o.value) })}>{destino.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select><p className="text-muted-foreground">Ao complementar uma aba já aprovada, use as mesmas chaves. Valores existentes e linhas anteriores são preservados; conflitos impedem o salvamento.</p></label>}
+          <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado}>
+            {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar, salvar e preparar cópia
+          </Button>
+        </div>}
+      </div>
+      <div className={visivel === 6 ? "" : "hidden"}>
+        {titulo(6, "Baixe a cópia do layout: parcial (o que já foi aprovado) ou final (exige cobertura completa ou justificativas aprovadas).")}
+        <div className="flex flex-wrap gap-2">
+          {copiaPronta && <Button onClick={() => { copiaPronta(); setBaixado(true); }}>Baixar cópia do layout preenchida</Button>}
+          {entregaId && <Button variant="outline" disabled={baixandoEntrega} onClick={() => baixarEntrega(false)}>Baixar entrega parcial</Button>}
+          {entregaId && <Button variant="outline" disabled={baixandoEntrega} onClick={() => baixarEntrega(true)}>Baixar entrega final</Button>}
+        </div>
+      </div>
+      {progresso && <div className="mt-3"><BarraProgresso p={progresso} /></div>}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <Button variant="outline" disabled={visivel === 0} onClick={() => setPasso(visivel - 1)}>Voltar</Button>
+        {visivel < PASSOS.length - 1 && <Button disabled={!podeAvancar} onClick={() => setPasso(visivel + 1)} title={podeAvancar ? undefined : "Conclua este passo para liberar o seguinte"}>Avançar: {PASSOS[visivel + 1]}</Button>}
+      </div>
+      </Card>
+
+      <details className="mt-6 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Avançado</summary>
+      {layout && <details className="mt-3 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Linhas fixas do modelo · configuração</summary><p className="my-3 text-xs text-muted-foreground">Inicialmente apenas 5A preserva contas e atividades. Quadros desmarcados têm seus registros de exemplo removidos da cópia, sem alterar cabeçalhos, fórmulas ou o original. A mudança vale para as próximas cópias deste layout.</p><div className="flex flex-wrap gap-4">{abas.map((a) => <label key={a.aba} className="flex items-center gap-2 text-xs"><input type="checkbox" aria-label={`Preservar linhas fixas de ${a.aba}`} checked={(layout.quadros_fixos ?? ["5A"]).includes(a.aba)} disabled={fixos.isPending || !!ocupado} onChange={(e) => { const atuais = layout.quadros_fixos ?? ["5A"]; fixos.mutate(e.target.checked ? [...atuais, a.aba] : atuais.filter((q) => q !== a.aba)); }} />{nomeAba(a.aba)}</label>)}</div></details>}
+      </details>
 
       <Card className="mt-6 overflow-x-auto p-2">
         <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary p-3"><span className="min-w-0">Processamentos gerados ({processamentos.data?.length ?? 0})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>

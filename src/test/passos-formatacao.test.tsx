@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen, fireEvent } from "@testing-library/react";
+import { passoAtual, passoLiberado, situacoesPassos, type EntradaPassos } from "@/lib/passos-formatacao";
+import { useConfirmarIA, MENSAGEM_IA } from "@/components/ConfirmarIA";
+import { coberturaRoa } from "@/components/EntregaEmAndamento";
+
+const base: EntradaPassos = { destino: false, lendo: false, arquivos: 0, falhaLeitura: false, configurados: 0, totalCampos: 32, iaEmAndamento: false, previa: false, avisosPrevia: 0, criticasExecutadas: false, criticasAplicaveis: true, criticasAlta: 0, criticasOutras: 0, ciente: false, salvando: false, aprovado: false, baixado: false };
+
+describe("Passos da Formatação", () => {
+  it("bloqueia o passo seguinte até o anterior concluir", () => {
+    const s = situacoesPassos(base);
+    expect(s[0]).toBe("Pendente");
+    expect(s[1]).toBe("Bloqueado");
+    expect(passoLiberado(s, 1)).toBe(false);
+    expect(passoAtual(s)).toBe(0);
+  });
+  it("libera em sequência e marca Atenção com campos pendentes", () => {
+    const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configurados: 20 });
+    expect(s.slice(0, 4)).toEqual(["Concluído", "Concluído", "Atenção", "Pendente"]);
+    expect(passoLiberado(s, 3)).toBe(true);
+    expect(passoLiberado(s, 4)).toBe(false);
+  });
+  it("crítica alta bloqueia a aprovação até a revisão ser confirmada", () => {
+    const pronto = { ...base, destino: true, arquivos: 5, configurados: 32, previa: true, criticasExecutadas: true, criticasAlta: 2 };
+    expect(situacoesPassos(pronto)[4]).toBe("Bloqueado");
+    expect(passoLiberado(situacoesPassos(pronto), 5)).toBe(false);
+    expect(situacoesPassos({ ...pronto, ciente: true })[4]).toBe("Atenção");
+    expect(passoLiberado(situacoesPassos({ ...pronto, ciente: true }), 5)).toBe(true);
+  });
+  it("passo concluído pode ser reaberto", () => {
+    const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configurados: 32, previa: true, criticasExecutadas: true, aprovado: true });
+    expect(passoLiberado(s, 0)).toBe(true);
+    expect(passoLiberado(s, 6)).toBe(true);
+  });
+});
+
+function Botao({ chamar }: { chamar: () => void }) {
+  const { confirmar, dialogo } = useConfirmarIA();
+  return <>{dialogo}<button onClick={async () => { if (await confirmar()) chamar(); }}>Sugerir</button></>;
+}
+
+describe("Confirmação antes da IA", () => {
+  it("não chama a IA ao cancelar e chama só depois de Continuar", async () => {
+    window.sessionStorage.clear();
+    const chamar = vi.fn();
+    render(<Botao chamar={chamar} />);
+    fireEvent.click(screen.getByText("Sugerir"));
+    expect(await screen.findByText(MENSAGEM_IA)).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByText("Cancelar")); });
+    expect(chamar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Sugerir"));
+    await act(async () => { fireEvent.click(await screen.findByText("Continuar")); });
+    expect(chamar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Cobertura da aba ROA no Painel", () => {
+  it("usa o processamento ROA mais recente", () => {
+    expect(coberturaRoa([
+      { aba: "ROA", created_at: "2026-01-01", cobertura: { total: 100, preenchidas: 50 } },
+      { aba: "ROA", created_at: "2026-02-01", cobertura: { total: 200, preenchidas: 180 } },
+      { aba: "RCO", created_at: "2026-03-01", cobertura: { total: 10, preenchidas: 1 } },
+    ])).toBe(90);
+    expect(coberturaRoa([])).toBeNull();
+  });
+});

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /** Preferência de tela (só neste navegador): distribuidora · entrega · mês · aba. Não altera dados nem regras. */
-export type ContextoTrabalho = { distribuidora: string; entregaId: string; referencia: string; tipoLaudo: string; aba: string };
+export type ContextoTrabalho = { distribuidora: string; entregaId: string; referencia: string; tipoLaudo: string; aba: string; passo?: number };
 export const CONTEXTO_VAZIO: ContextoTrabalho = { distribuidora: "", entregaId: "", referencia: "", tipoLaudo: "", aba: "" };
 const CHAVE = "guardiao-contexto-trabalho";
 const EVENTO = "guardiao-contexto-trabalho";

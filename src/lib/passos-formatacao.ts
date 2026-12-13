@@ -1,0 +1,53 @@
+/** Assistente da Formatação Aneel: estados dos 7 passos calculados do que a tela já tem (sem regras novas). */
+export type SituacaoPasso = "Pendente" | "Em andamento" | "Concluído" | "Atenção" | "Bloqueado";
+export const PASSOS = ["Entrega", "Arquivos", "Configuração", "Prévia e conferência", "Críticas", "Aprovar", "Baixar"] as const;
+
+export type EntradaPassos = {
+  destino: boolean;           // distribuidora + aba de destino escolhidas
+  lendo: boolean;
+  arquivos: number;           // fontes carregadas
+  falhaLeitura: boolean;
+  configurados: number;
+  totalCampos: number;
+  iaEmAndamento: boolean;
+  previa: boolean;
+  avisosPrevia: number;       // sem ligação, avisos, sem mapeamento
+  criticasExecutadas: boolean;
+  criticasAplicaveis: boolean; // há críticas determinísticas para esta aba
+  criticasAlta: number;
+  criticasOutras: number;
+  ciente: boolean;            // revisou as críticas de severidade alta e decidiu prosseguir
+  salvando: boolean;
+  aprovado: boolean;
+  baixado: boolean;
+};
+
+const ok = (s: SituacaoPasso) => s === "Concluído" || s === "Atenção";
+
+/** Situação de cada passo; um passo só é liberado quando o anterior está Concluído ou Atenção. */
+export function situacoesPassos(e: EntradaPassos): SituacaoPasso[] {
+  const proprio: SituacaoPasso[] = [
+    e.destino ? "Concluído" : "Pendente",
+    e.lendo ? "Em andamento" : e.arquivos ? (e.falhaLeitura ? "Atenção" : "Concluído") : e.falhaLeitura ? "Atenção" : "Pendente",
+    e.iaEmAndamento ? "Em andamento" : !e.configurados ? "Pendente" : e.configurados < e.totalCampos ? "Atenção" : "Concluído",
+    !e.previa ? "Pendente" : e.avisosPrevia ? "Atenção" : "Concluído",
+    !e.criticasAplicaveis ? (e.previa ? "Concluído" : "Pendente") : !e.criticasExecutadas ? "Pendente" : e.criticasAlta && !e.ciente ? "Bloqueado" : e.criticasAlta || e.criticasOutras ? "Atenção" : "Concluído",
+    e.salvando ? "Em andamento" : e.aprovado ? "Concluído" : "Pendente",
+    e.baixado ? "Concluído" : "Pendente",
+  ];
+  const out: SituacaoPasso[] = [];
+  proprio.forEach((s, i) => { out.push(i > 0 && !ok(out[i - 1]!) && s !== "Concluído" ? "Bloqueado" : s); });
+  return out;
+}
+
+/** Pode abrir o passo n (0..6)? Passos concluídos sempre podem ser reabertos. */
+export function passoLiberado(sit: SituacaoPasso[], n: number): boolean {
+  if (n <= 0) return true;
+  return sit[n] === "Concluído" || sit.slice(0, n).every(ok);
+}
+
+/** Primeiro passo ainda não concluído (onde continuar). */
+export function passoAtual(sit: SituacaoPasso[]): number {
+  const i = sit.findIndex((s) => !ok(s));
+  return i < 0 ? sit.length - 1 : i;
+}
