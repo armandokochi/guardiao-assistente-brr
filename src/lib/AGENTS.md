@@ -14,3 +14,6 @@
 - Shared document defaults live on each document as process tags with a revision; verified Lovable handlers save whole batches through a version-checked atomic RPC — prevents cross-process coupling and concurrent overwrites.
 - Formatação and DE × PARA share the formatting defaults; explicit selections override defaults, formatting pins the selection when extraction starts, and analysis pins it when execution starts — preserves manual and ongoing work.
 - Assistant defaults initialize only a newly inserted user conversation; explicit reapplication uses the existing conversation CAS and Novo chat retains selection — keeps message history and user choices intact.
+
+# ROA
+- ROA is one output row per base entry; closed-work selection uses optional structured `juncao.filtros` and `roa.ts` deterministic checks run inside `checagensAutomaticas` when ROA codes are present — keeps old configurations valid and no free code.

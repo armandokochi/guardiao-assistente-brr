@@ -4,7 +4,7 @@ import {Input} from '@/components/ui/input';
 import {Table,TableBody,TableCell,TableHead,TableHeader,TableRow} from '@/components/ui/table';
 import {calculoSchema,descreverCalculo,type Calculo} from '@/lib/calculos-formatacao';
 import {fontesAusentes,type CampoCatalogo} from '@/lib/configuracao-de-para';
-import {type Fonte,type ItemMapa,type Juncao} from '@/lib/formatacao';
+import {type FiltroBase,type Fonte,type ItemMapa,type Juncao} from '@/lib/formatacao';
 import type {AbaLayout} from '@/lib/layout-aneel';
 const sel='min-h-9 w-full rounded-md border border-input bg-background px-2 text-xs';
 const SEP='|||';
@@ -15,6 +15,7 @@ export function EditorDePara({destino,fontes,atuais,mapa,juncao,onMapa,onJuncao}
  <div className="rounded-md border border-border p-4"><h2 className="text-sm font-semibold">DE · grupo de tabelas e buscas por chave</h2><p className="my-2 text-xs text-muted-foreground">Escolha a tabela que define as linhas de saída e relacione as demais por chave. Fontes históricas podem ser configuradas antes de reenviar os arquivos.</p>
  <label className="text-xs">Tabela que define as linhas<select aria-label="Tabela que define as linhas" className={sel} value={juncao.base} onChange={e=>onJuncao({base:e.target.value,ligacoes:[]})}><option value="">Selecione uma tabela fundamentada</option>{fontes.map(f=><option key={f.id} value={f.id}>{f.id}{atuais.some(a=>a.id===f.id)?'':' · Fonte ausente'}</option>)}</select></label>
  {base&&<label className="mt-3 block text-xs">Agrupar por colunas<select aria-label="Agrupar por colunas" multiple className={sel} value={juncao.agrupamento??[]} onChange={e=>onJuncao({...juncao,agrupamento:[...e.target.selectedOptions].map(x=>x.value)})}>{base.colunas.map(c=><option key={c}>{c}</option>)}</select></label>}
+ {base&&<FiltrosBase base={base} juncao={juncao} onJuncao={onJuncao}/>}
  {fontes.filter(f=>f.id!==juncao.base).map(f=>{const l=juncao.ligacoes.find(x=>x.fonte===f.id);const mudarLig=(a:string,b:string)=>onJuncao({...juncao,ligacoes:[...juncao.ligacoes.filter(x=>x.fonte!==f.id),...(a&&b?[{fonte:f.id,chaveBase:a,chaveFonte:b}]:[])]});return <details key={f.id} className="mt-3"><summary className="cursor-pointer text-xs text-primary">{f.id} · {l?'Busca configurada':'Sem busca'}</summary><div className="grid gap-2 py-2 sm:grid-cols-2"><select aria-label={`Chave da base para ${f.id}`} className={sel} value={l?.chaveBase??''} onChange={e=>mudarLig(e.target.value,l?.chaveFonte??e.target.value)}><option value="">Chave da tabela base</option>{base?.colunas.map(c=><option key={c}>{c}</option>)}</select><select aria-label={`Chave em ${f.id}`} className={sel} value={l?.chaveFonte??''} onChange={e=>mudarLig(l?.chaveBase??e.target.value,e.target.value)}><option value="">Chave nesta tabela</option>{f.colunas.map(c=><option key={c}>{c}</option>)}</select></div></details>})}
  </div>
  <h2 className="text-sm font-semibold">PARA · {destino.aba} · campos do layout</h2><Input aria-label="Pesquisar campos de origem" placeholder="Pesquisar campos de origem" value={busca} onChange={e=>setBusca(e.target.value)}/>
@@ -48,4 +49,17 @@ export function EditorCalculo({ codigo, calculo, fontes, disabled, onChange }: {
       {calculo && <Button size="sm" variant="ghost" onClick={() => onChange(null)}>Remover cálculo</Button>}
     </div>
   </fieldset>;
+}
+
+const OPS:{v:FiltroBase['operador'];r:string}[]=[{v:'igual',r:'igual a'},{v:'diferente',r:'diferente de'},{v:'preenchido',r:'preenchido'},{v:'vazio',r:'vazio'}];
+/** Filtros estruturados da base, ex.: somente obras encerradas no ROA. Valores múltiplos separados por ";". */
+function FiltrosBase({base,juncao,onJuncao}:{base:Fonte;juncao:Juncao;onJuncao:(j:Juncao)=>void}){
+ const filtros=juncao.filtros??[];const set=(f:FiltroBase[])=>onJuncao({...juncao,filtros:f});
+ return <div className="mt-3 space-y-2"><p className="text-xs font-medium">Filtrar linhas da base</p><p className="text-xs text-muted-foreground">Ex.: no ROA, manter só obras encerradas (coluna de situação igual a ENCERRADA). Vários valores: separe por ";".</p>
+ {filtros.map((f,i)=><div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+  <select aria-label={`Coluna do filtro ${i+1}`} className={sel} value={f.coluna} onChange={e=>set(filtros.map((x,j)=>j===i?{...x,coluna:e.target.value}:x))}>{base.colunas.map(c=><option key={c}>{c}</option>)}</select>
+  <select aria-label={`Condição do filtro ${i+1}`} className={sel} value={f.operador} onChange={e=>set(filtros.map((x,j)=>j===i?{...x,operador:e.target.value as FiltroBase['operador']}:x))}>{OPS.map(o=><option key={o.v} value={o.v}>{o.r}</option>)}</select>
+  {f.operador==='igual'||f.operador==='diferente'?<Input aria-label={`Valor do filtro ${i+1}`} value={f.valor??''} onChange={e=>set(filtros.map((x,j)=>j===i?{...x,valor:e.target.value}:x))}/>:<span/>}
+  <Button type="button" size="sm" variant="outline" onClick={()=>set(filtros.filter((_,j)=>j!==i))}>Remover</Button></div>)}
+ <Button type="button" size="sm" variant="outline" onClick={()=>set([...filtros,{coluna:base.colunas[0]??'',operador:'igual',valor:''}])}>Adicionar filtro</Button></div>;
 }

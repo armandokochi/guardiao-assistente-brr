@@ -81,6 +81,7 @@ function Processamentos() {
           <Passo n={2} titulo="Fontes e junção">
             <p className="text-sm">Arquivos: {d.proc.arquivos.join(", ") || "—"}</p>
             {d.juncao.agrupamento?.length ? <p className="text-sm">Agrupamento: {d.juncao.agrupamento.join(", ")}</p> : null}
+            {d.juncao.filtros?.length ? <p className="text-sm">Filtros da base: {d.juncao.filtros.map((f) => `${f.coluna} ${f.operador}${f.valor ? ` ${f.valor}` : ""}`).join("; ")}</p> : null}
             <p className="text-sm">Base: <strong>{d.juncao.base || "sem junção registrada"}</strong></p>
             {d.juncao.ligacoes.length ? (
               <Table>

@@ -101,9 +101,9 @@ function Formatacao() {
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const [ocupado, setOcupado] = useState<"" | "ia" | "salvar">("");
-  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[] } | null>(inicial?.saida ?? null);
+  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null>(inicial?.saida ?? null);
 
-  type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[] } | null };
+  type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null };
   const [estados, setEstados] = useState<Record<string, Estado>>(inicial?.estados ?? {});
   const [estadosFrentes, setEstadosFrentes] = useState<Record<string, Estado>>(inicial?.estadosFrentes ?? {});
   useEffect(() => { qc.setQueryDefaults(ESPACO_FORMATACAO,{gcTime:Infinity}); qc.setQueryData(ESPACO_FORMATACAO, {fontes, selecionadas, abaNome, frentePorAba, estados, estadosFrentes, dist, entregaId, documentos:selecaoDocumentos, arquivosLeitura, chavesPorAba, layoutId:layout?.id??"", juncao,mapa,observacoes,saida} satisfies EspacoFormatacao); }, [qc,fontes,selecionadas,abaNome,frentePorAba,estados,estadosFrentes,dist,entregaId,selecaoDocumentos,arquivosLeitura,chavesPorAba,layout?.id,juncao,mapa,observacoes,saida]);
@@ -461,6 +461,7 @@ function Formatacao() {
           <p className="p-3 text-sm text-muted-foreground">
             Prévia: {Math.min(20, saida.linhas.length)} de {saida.linhas.length} linhas.
             {saida.semLigacao > 0 && <span className="text-destructive"> {saida.semLigacao} linhas sem correspondência em alguma planilha ligada.</span>}
+            {!!saida.filtradas && <span className="text-muted-foreground"> {saida.filtradas} linhas da base excluídas pelos filtros.</span>}
           </p>
           {saida.avisos?.map((aviso) => <p key={aviso} className="px-3 pb-2 text-xs text-destructive">{aviso}</p>)}
           <Table>

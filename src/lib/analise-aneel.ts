@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Linha } from "./planilha";
+import { colunasSaoRoa, validarRoa } from "./roa";
 
 export const valorSchema = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]);
 export type Valor = z.infer<typeof valorSchema>;
@@ -62,6 +63,7 @@ export function checagensAutomaticas(linhas: Linha[], colunas: string[]): Achado
     if (primeira === undefined) vistos.set(k, i);
     else if (colunas[0]) out.push({ regra_codigo: "AUTO-DUPLICADA", linha: i, coluna: colunas[0], valor_original: paraValor(l[colunas[0]]), valor_sugerido: null, comentario: `Linha idêntica à linha ${primeira + 1}. Verifique se é duplicidade.`, severidade: "Alta", origem: "automatica" });
   });
+  if (colunasSaoRoa(colunas)) out.push(...validarRoa(linhas, colunas));
   return out;
 }
 

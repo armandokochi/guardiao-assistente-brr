@@ -1,3 +1,9 @@
+# Quadro ROA — aprovado
+- [x] Filtros estruturados opcionais da base (obra encerrada) no DE × PARA, junção e Processamentos.
+- [x] Conferências automáticas do ROA na Análise (obrigatórios, datas, números, flags 0/1, CNPJ, identificador único).
+- [x] 250 testes passaram.
+- [ ] Validar com planilha DE real dos sistemas legados — aguarda arquivo de exemplo.
+
 # Documentos padrão por processo — aprovado
 - [x] Nova tela compartilhada pela equipe com documentos de referência marcados independentemente para Formatação, Análise e Assistente.
 - [x] Integrar seleção inicial e aplicação explícita dos padrões, preservando escolhas manuais e conversas existentes; excluir templates DE/PARA deste escopo.

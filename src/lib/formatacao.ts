@@ -16,7 +16,24 @@ export const itemMapaSchema = z.object({
   revisado: z.boolean().optional(),
 });
 export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300) });
-export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50), agrupamento: z.array(z.string().max(300)).max(10).optional() });
+/** Filtro estruturado sobre a base (ex.: somente obras encerradas). Opcional: configurações antigas seguem válidas. */
+export const filtroBaseSchema = z.object({ coluna: z.string().max(300), operador: z.enum(["igual", "diferente", "preenchido", "vazio"]), valor: z.string().max(300).optional() });
+export type FiltroBase = z.infer<typeof filtroBaseSchema>;
+export const juncaoSchema = z.object({ base: z.string().max(400), ligacoes: z.array(ligacaoSchema).max(50), agrupamento: z.array(z.string().max(300)).max(10).optional(), filtros: z.array(filtroBaseSchema).max(10).optional() });
+
+/** Aplica os filtros estruturados (E lógico), comparando texto normalizado; nunca avalia código. */
+export function filtrarBase(linhas: Linha[], filtros: FiltroBase[] = []): Linha[] {
+  if (!filtros.length) return linhas;
+  const norm = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim().toUpperCase());
+  return linhas.filter((l) => filtros.every((f) => {
+    const v = norm(l[f.coluna]);
+    if (f.operador === "preenchido") return v !== "";
+    if (f.operador === "vazio") return v === "";
+    const alvos = (f.valor ?? "").split(";").map(norm).filter(Boolean);
+    const igual = alvos.includes(v);
+    return f.operador === "igual" ? igual : !igual;
+  }));
+}
 export type ItemMapa = z.infer<typeof itemMapaSchema>;
 export type Juncao = z.infer<typeof juncaoSchema>;
 
@@ -116,6 +133,8 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
   if (!base) throw new Error("Escolha a planilha base da junção.");
   const agrupamento = juncao.agrupamento ?? [];
   if (agrupamento.some((c) => !base.colunas.includes(c))) throw new Error("Agrupamento contém coluna ausente na base.");
+  if ((juncao.filtros ?? []).some((f) => !base.colunas.includes(f.coluna))) throw new Error("Filtro contém coluna ausente na base.");
+  const linhasBase = filtrarBase(base.linhas, juncao.filtros);
   const indices = new Map<string, { lig: Juncao["ligacoes"][number]; idx: Map<string, Linha[]> }>();
   for (const lig of juncao.ligacoes) {
     const f = porId.get(lig.fonte);
@@ -125,11 +144,11 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
     indices.set(f.id, { lig, idx });
   }
   const grupos = new Map<string, Linha[]>();
-  if (agrupamento.length) for (const l of base.linhas) {
+  if (agrupamento.length) for (const l of linhasBase) {
     const k = JSON.stringify(agrupamento.map((c) => chave(l[c])));
     const g = grupos.get(k); if (g) g.push(l); else grupos.set(k, [l]);
   }
-  const entradas = agrupamento.length ? [...grupos.values()] : base.linhas.map((l) => [l]);
+  const entradas = agrupamento.length ? [...grupos.values()] : linhasBase.map((l) => [l]);
   const porCodigo = new Map(mapa.map((m) => [m.codigo, m]));
   const avisos = new Set<string>();
   const cache = new Map<string, number | string | null>();
@@ -173,7 +192,7 @@ export function consolidar(fontes: Fonte[], juncao: Juncao, mapa: ItemMapa[], de
     if (faltou) semLigacao++;
     return out;
   });
-  return { linhas, semLigacao, avisos: [...avisos] };
+  return { linhas, semLigacao, avisos: [...avisos], filtradas: base.linhas.length - linhasBase.length };
 }
 
 /** Remove do mapeamento sugerido origens que não existem nas fontes enviadas. */
@@ -232,7 +251,7 @@ export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
 
 /** Mantém só ligações válidas para as planilhas carregadas. */
 export function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
-  if (!j.base) return { base: "", ligacoes: [], ...(j.agrupamento ? { agrupamento: j.agrupamento } : {}) };
+  if (!j.base) return { base: "", ligacoes: [], ...(j.agrupamento ? { agrupamento: j.agrupamento } : {}), ...(j.filtros ? { filtros: j.filtros } : {}) };
   const porId = new Map(fontes.map((f) => [f.id, f]));
   const baseId = porId.has(j.base) ? j.base : fontes.find((f) => f.aba === j.base.split(" › ").pop())?.id ?? fontes[0]?.id ?? "";
   const base = porId.get(baseId);
@@ -240,7 +259,7 @@ export function ajustarJuncao(j: Juncao, fontes: Fonte[]): Juncao {
     const f = porId.get(l.fonte) ?? fontes.find((x) => x.aba === l.fonte.split(" › ").pop());
     return f && f.id !== baseId && base?.colunas.includes(l.chaveBase) && f.colunas.includes(l.chaveFonte) ? [{ ...l, fonte: f.id }] : [];
   });
-  return { base: baseId, ligacoes, ...(j.agrupamento ? { agrupamento: j.agrupamento.filter((c) => base?.colunas.includes(c)) } : {}) };
+  return { base: baseId, ligacoes, ...(j.agrupamento ? { agrupamento: j.agrupamento.filter((c) => base?.colunas.includes(c)) } : {}), ...(j.filtros ? { filtros: j.filtros.filter((f) => base?.colunas.includes(f.coluna)) } : {}) };
 }
 
 const normCol = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");

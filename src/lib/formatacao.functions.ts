@@ -165,7 +165,7 @@ Analise CADA coluna destino: origem direta, cálculo fundamentado ou pendente. N
 Se faltar evidência deixe origem e calculo null, justificando qual dado/documento falta. Nunca substitua ausência por zero.
 Explique a fonte, ligação e documento (nome/trecho se fornecido), ou o processamento aprovado usado como exemplo. Não alegue leitura integral quando só recebeu trechos.
 Escolha base somente se justificada. Sem base confiável retorne base vazia; o usuário revisará antes de gerar.
-Uma linha por registro da base; para resumo, juncao.agrupamento lista colunas da base que definem cada grupo. Não deduza unicidade por amostra.
+Uma linha por registro da base; para resumo, juncao.agrupamento lista colunas da base que definem cada grupo. Não deduza unicidade por amostra. Quadros ROA são 1 linha por lançamento (sem agrupamento); juncao.filtros opcional [{coluna,operador:'igual'|'diferente'|'preenchido'|'vazio',valor}] só com coluna e valor evidentes (ex.: obra encerrada).
 Ligações com outras fontes exigem chaveBase/chaveFonte existente; não faça produto cartesiano. Dados com várias linhas por chave requerem somatório, não primeira linha arbitrária.
 Cálculos são operações estruturadas (soma, subtracao, multiplicacao, divisao, composicao), aplicadas da esquerda para a direita, até 12 operandos.
 Para composicao use separador explícito e valores únicos de texto, sem omitir partes ausentes.
