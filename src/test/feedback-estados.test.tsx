@@ -49,6 +49,14 @@ describe("Alertas persistentes", () => {
     expect(screen.getByText("Por que a IA falhou")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Prompt: 1200 caracteres");
   });
+  it("erro 402 de créditos mantém um alerta com causa, ação e preservação do estado", () => {
+    render(<Alertas />);
+    act(() => avisarErro(new Error("402: Créditos de IA insuficientes")));
+    expect(screen.getByRole("alert")).toHaveTextContent("402: Créditos de IA insuficientes");
+    expect(screen.getByRole("alert")).toHaveTextContent("Adicione créditos de IA");
+    expect(screen.getByRole("alert")).toHaveTextContent("Não houve repetição automática");
+    expect(screen.getByRole("alert")).toHaveTextContent(PRESERVADO);
+  });
   it("não somem sozinhos e saem só ao dispensar", () => {
     render(<Alertas />);
     act(() => avisarErro(new TypeError("Failed to fetch")));

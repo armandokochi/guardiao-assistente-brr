@@ -169,3 +169,9 @@
 ## Passo 3 — caminho direto aprovado
 - [x] Reconhecer perfil antes do vínculo local, resumo e decisões inline, avanço com justificativas, IA só para pendentes e troca de base explicada.
 - [x] Validar Perfil → Prévia no navegador: 41.728 linhas reais pré-carregadas no computador, amostra real e teclado em 692 × 854, listas de servidor controladas; 411 testes passaram, 1 gabarito pulado. O teste do upload completo não concluiu na prévia local.
+
+## Testes do cenário ROA real — aprovado
+- [x] Recortes com 85/58 cabeçalhos, duplicados preservados; escolha da base testada com 2.815 linhas reais, origem-65 primeiro, reconhecimento/faltas e 15 campos de confiança alta sem IA.
+- [x] Respostas simuladas: três campos reais recuperados e um inválido pendente; não-JSON corrigido na tentativa seguinte; alerta 402 de créditos e nenhuma repetição automática.
+- [x] Perfil atual gerou 2.786 linhas, VL_TOT 3.774.821,95, 87 negativos e 67 flags; comparação por nomes oficiais e cópia exportada/relida = 100%. Fixtures documentam as versões reduzidas, distintas do movimento integral de 42.135 linhas.
+- [x] Suíte completa: 420 testes passaram em 60 arquivos, zero pulados/falhas; compilação OK. Motor, perfil, cálculos e telas inalterados.

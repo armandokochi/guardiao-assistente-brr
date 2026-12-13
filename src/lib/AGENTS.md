@@ -68,3 +68,7 @@
 - "ROA · padrão" v1 lives in `perfil-roa-padrao.ts` and is seeded idempotently on first listing; later versions only via the UI with reason.
 - Step 3 presentation uses `configuracao-passo3.ts` and `ResumoConfiguracao`: recognize profiles before local linking, keep decisions inline, require valid accessible references or explicit reviewed blank justification before Preview; complete AI only on unresolved columns and merge without replacing any resolved mapping — no schema or consolidation changes, final human review retained.
 - Local preparation preserves an existing Preview when the join and map are unchanged; applying a complete profile opens Preview on the same route, with generation as its existing explicit action and only confirms replacement of user-owned mappings — avoids a detour through advanced configuration.
+
+# ROA regression fixtures
+- Real-header regression tests use `lerFontes` on original header arrays; base scoring uses the complete reduced DE files, never row-count metadata on a tiny sample — retains duplicates and prevents sample-size bias.
+- `src/test/fixtures/pacote/README.md` identifies reduced versus full extractions; end-to-end tests apply the current profile and restore only `codigoOficial` column names before comparison, then export/re-read the official workbook — verifies values without adapting rules to expected output.
