@@ -1,0 +1,66 @@
+CODNTZ_LCT;DSCNTZ_LCT;TXT_NG;TXT_CA;CD_NG;CD_CA
+1;Pessoal;MOP (pessoal próprio);;3;5
+181;PROJETO EM OBRAS (PESS. INTER.);MOP (pessoal próprio);Projeto;3;2
+182;GERENCIAMENTO EM OBRAS (PESS. INTER.);MOP (pessoal próprio);Gerenciamento;3;3
+183;FISCALIZACAO EM OBRAS (PESS. INTER.);MOP (pessoal próprio);Fiscalização;3;4
+184;MONTAGEM EM OBRAS (PESS. INTER.);MOP (pessoal próprio);Montagem;3;5
+185;SUPORTE EM OBRAS (SERV. TERC.);MOP (pessoal próprio);Custo de Suporte;3;6
+2;Administradores;Outros ( não enquadrados nas rubricas anteriores);;6;
+9;Encerramento;-;;;
+10;Adiant Fornecedores;Outros ( não enquadrados nas rubricas anteriores);;6;
+11;Material;;;;
+12;M.P/Insumos Prod E.E;Outros ( não enquadrados nas rubricas anteriores);;6;
+13;Correção Monetária;Outros ( não enquadrados nas rubricas anteriores);;6;
+20;Fretes/Carretos-Inv;Serv.Terc. (serviços de terceiros);Frete/Transporte;4;1
+21;Serviço de Terceiros;Serv.Terc. (serviços de terceiros);;4;5
+2100;SERVIÇOS DE LAVANDERIA;Outros ( não enquadrados nas rubricas anteriores);;6;
+2151;TRANSPORTE EXCETO VIAGEM;Serv.Terc. (serviços de terceiros);Frete/Transporte;4;1
+2152;ALIMENTAÇÃO EXCETO VIAGEM;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+2156;PASSAGEM AÉREA;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+2157;HOSPEDAGEM;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+2158;ALIMENTAÇÃO;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+2159;TAXI/TRANSPORTE EM VIAGEM;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+2160;TRANSPORTE ENTRE CIDADES;Serv.Terc. (serviços de terceiros);Frete/Transporte;4;1
+2181;PROJETO EM OBRAS (SERV. TERC.);Serv.Terc. (serviços de terceiros);Projeto;4;2
+2182;GERENCIAMENTO EM OBRAS (SERV. TERC.);Serv.Terc. (serviços de terceiros);Gerenciamento;4;3
+2183;FISCALIZACAO EM OBRAS (SERV. TERC.);Serv.Terc. (serviços de terceiros);Fiscalização;4;4
+2184;MONTAGEM EM OBRAS (SERV. TERC.);Serv.Terc. (serviços de terceiros);Montagem;4;5
+2185;SUPORTE EM OBRAS (SERV. TERC.);Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+2191;SERVIÇOS DE EXCESSO DE BAGAGEM;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+33;Indenizações;Material - UAR;;1;
+36;Subvenções CCC;Outros ( não enquadrados nas rubricas anteriores);;6;
+37;Compensação Financ;Outros ( não enquadrados nas rubricas anteriores);;6;
+38;Taxa de Fiscalização;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+39;PESQ E DESENV EFICIE;Outros ( não enquadrados nas rubricas anteriores);;6;
+40;E.ELETRICA C PRAZO;Outros ( não enquadrados nas rubricas anteriores);;6;
+41;E.E.Comp. p/Revenda;Outros ( não enquadrados nas rubricas anteriores);;6;
+42;Encargos uso R.Eletr;Outros ( não enquadrados nas rubricas anteriores);;6;
+53;Depreciação;-;;;
+55;Amortização;-;;;
+56;DESCOMISSIONAMENTO;-;;;
+60;Rateio Administração;MOP (pessoal próprio);Custo de Suporte;3;6
+61;Transporte;MOP (pessoal próprio);Frete/Transporte;3;1
+62;Supervisão e Engen.;MOP (pessoal próprio);;3;5
+63;Serviços Auxiliares;Outros ( não enquadrados nas rubricas anteriores);;6;
+80;Juros Capital Terc ;JOA (juros obras andamento);;5;
+81;Enc. Financ. e infl.;JOA (juros obras andamento);;5;
+82;Aquisição Imov. Inst;Outros ( não enquadrados nas rubricas anteriores);;6;
+83;Material Salvado;Outros ( não enquadrados nas rubricas anteriores);;6;
+84;Desativação;-;;;
+85;Supervisão / Engen.;MOP (pessoal próprio);;3;5
+86;Juros Capital Terc 2015;JOA (juros obras andamento);;5;
+90;Estadias e Refeições;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+91;Arrend. Aluguéis;Serv.Terc. (serviços de terceiros);Custo de Suporte;4;6
+92;Seguros;Outros ( não enquadrados nas rubricas anteriores);;6;
+93;Tributos;Outros ( não enquadrados nas rubricas anteriores);;6;
+94;"Doações; Contr.; Sub";Outros ( não enquadrados nas rubricas anteriores);;6;
+95;Provisão;Outros ( não enquadrados nas rubricas anteriores);;6;
+96;(-)Reversão Provisão;-;;;
+97;Juros Const. Cap. Pr;JOA (juros obras andamento);;5;
+98;Juros Capital Terc.;JOA (juros obras andamento);;5;
+99;Outros;Outros ( não enquadrados nas rubricas anteriores);;6;
+NAT.181;;;;3;2
+NAT.184;;;;3;3
+NAT.182;;;;3;4
+NAT.183;;;;3;5
+NAT.185;;;;3;6

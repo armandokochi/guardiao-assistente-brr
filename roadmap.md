@@ -1,12 +1,12 @@
 # Regras estruturadas do ROA — aprovado
-- [ ] Motor de passos (constante, sequência, condicional, coalesce, regex, domínio, data, limpeza, existência) e condição de aplicação
-- [ ] Filtro de linhas manter/excluir/contém com contagem
-- [ ] Tabelas de domínio no Cloud + tela
-- [ ] Domínio: importar de Documentos contábeis (CSV 1252 ";", XLSB), status Validado/Premissa, fonte por linha, versões com motivo, várias colunas de resultado
-- [ ] Criar tabelas Natureza x NG/CA (65) e Unidade de Medida (253 + COM)
-- [ ] Alerta de valores sem mapeamento (contagem, valor) com adicionar/sugerir IA
-- [ ] Editor de passos com prévia de 5 linhas; IA sugere passos
-- [ ] Configuração ROA dos 32 campos (aguarda P3 e pacote de teste)
+- [x] Motor de passos (constante, sequência, condicional, coalesce, regex, domínio, data, limpeza, existência) e condição de aplicação
+- [x] Filtro de linhas manter/excluir/contém com contagem
+- [x] Tabelas de domínio no Cloud + tela
+- [x] Domínio: importar de Documentos contábeis (CSV 1252 ";", XLSB), status Validado/Premissa, fonte por linha, versões com motivo, várias colunas de resultado
+- [x] Criar tabelas Natureza x NG/CA (65) e Unidade de Medida (253 + COM)
+- [x] Alerta de valores sem mapeamento (contagem, valor) com adicionar/sugerir IA
+- [x] Editor de passos com prévia de 5 linhas; IA sugere passos
+- [ ] Configuração ROA dos 32 campos e conferência das 2.786 linhas (aguarda pacote de teste com as extrações DE)
 
 # Tipos de saída — aprovado
 - [x] Origem direta preserva tipo; datas reais; tipo de saída por campo; 2 casas só em monetários.

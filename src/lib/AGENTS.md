@@ -21,3 +21,8 @@
 # Output types
 - Direct-origin values keep their source type (text keeps leading zeros); optional per-field `tipoSaida` (texto/inteiro/decimal/data) or the layout-suggested type (type row, cell format, Dt_/Vl_ prefixes) is applied by fixed conversions in `tipos-saida.ts`; dates are stored as Excel serials and shown as dd/mm/aaaa only in the UI; only Vl_* fields round to 2 decimals — preserves ROA codes and real dates.
 - The exporter writes date serials (and legacy dd/mm/aaaa text in date-styled cells) as numbers with the template cell style — keeps the official date format.
+
+# Field rules and domain tables
+- Field rules (`regras-campo.ts`) are a fixed, ordered list of typed steps (constant, sequence, conditional, coalesce, bounded regex, domain lookup, sign, date, cleanup, existence) with optional per-step `quando`/`seVazio` and per-field `aplicarSe`; `ItemMapa.regra` is optional and wins over origem/cálculo; fields referenced as "Campo Aneel" are computed lazily with a cycle guard — no free code, old configs unchanged.
+- Domain tables live in Cloud (`tabelas_dominio` + `tabelas_dominio_versoes`), service-role only behind `exigirEquipe`, CAS by version with author/reason history; rows carry status (validado/premissa) and source; "*" is a wildcard and the most exact row wins, ties with different results count as unmapped.
+- consolidar receives current domain tables, reports `semMapeamento` (rows and monetary value) and `excluidasPorFiltro`; adding rows from the alert or AI suggestions only happens when the user saves a new version.
