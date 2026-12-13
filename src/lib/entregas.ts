@@ -1,12 +1,16 @@
 import * as XLSX from "xlsx";
 import type { AbaLayout } from "./layout-aneel";
+import { ehColunasRoa, PADRAO_ROA, vazioEhEsperado, type VazioEsperado } from "./criticas-config";
 
 export type SituacaoAba = "Falta fazer" | "Consolidada" | "Analisada" | "Concluída";
 export type ProcEntrega = { id: string; aba: string; created_at: string; achados: number; pendentes: number };
 
-export type Cobertura = { linhas: number; colunas: number; total: number; preenchidas: number; porColuna: Record<string, number>; linhasCompletas: number; padroesVazios: Record<string, number>; frentesEsperadas?: string[]; frentesPresentes?: string[]; colunasPorFrente?: Record<string, AbaLayout["colunas"]>; linhasPorColuna?: Record<string, number> };
+export type Cobertura = { linhas: number; colunas: number; total: number; preenchidas: number; porColuna: Record<string, number>; linhasCompletas: number; padroesVazios: Record<string, number>; frentesEsperadas?: string[]; frentesPresentes?: string[]; colunasPorFrente?: Record<string, AbaLayout["colunas"]>; linhasPorColuna?: Record<string, number>; vaziosEsperados?: number; vaziosChave?: string };
 export type Justificativa = { aba: string; coluna: string; justificativa: string; aprovado_por: string; aprovado_em: string };
-export function medirCobertura(layout: AbaLayout, linhas: Record<string, unknown>[], frentesEsperadas: string[] = ["Principal"], colunasPorFrente: Record<string, AbaLayout["colunas"]> = {}): Cobertura {
+export function medirCobertura(layout: AbaLayout, linhas: Record<string, unknown>[], frentesEsperadas: string[] = ["Principal"], colunasPorFrente: Record<string, AbaLayout["colunas"]> = {}, vazios?: VazioEsperado[]): Cobertura {
+  // Sem configuração, o ROA usa os vazios esperados padrão; outros quadros continuam como antes.
+  const regras = vazios ?? (ehColunasRoa(layout.colunas.map((c) => c.codigo)) ? PADRAO_ROA.vaziosEsperados : []);
+  let esperados = 0;
     const porColuna: Record<string, number> = frentesEsperadas.length > 1 ? {} : Object.fromEntries(layout.colunas.map((c) => [c.codigo, 0]));
   let preenchidas = 0;
   let total = 0;
@@ -21,14 +25,18 @@ export function medirCobertura(layout: AbaLayout, linhas: Record<string, unknown
     const codigo = `${prefixo}${c.codigo}`;
     linhasPorColuna[codigo] = (linhasPorColuna[codigo] ?? 0) + 1;
     const v = l[c.codigo];
-    if (v != null && String(v).trim() !== "") { preenchidas++; porColuna[codigo] = (porColuna[codigo] ?? 0) + 1; return false; }
+    const cheio = v != null && String(v).trim() !== "";
+    if (cheio || vazioEhEsperado(l, c.codigo, regras)) { if (!cheio) esperados++; preenchidas++; porColuna[codigo] = (porColuna[codigo] ?? 0) + 1; return false; }
     return true;
     }).map((c) => `${prefixo}${c.codigo}`);
     const k = JSON.stringify(vazias); padroesVazios[k] = (padroesVazios[k] ?? 0) + 1;
   }
   const colunas = frentesEsperadas.length > 1 ? frentesEsperadas.reduce((n, f) => n + (colunasPorFrente[f] ?? layout.colunas).length, 0) : (colunasPorFrente[frentesEsperadas[0] ?? "Principal"] ?? layout.colunas).length;
-  return { linhas: linhas.length, colunas, total, preenchidas, porColuna, linhasCompletas: padroesVazios["[]"] ?? 0, padroesVazios, frentesEsperadas, frentesPresentes: [...new Set(linhas.map((l) => typeof l["__frente"] === "string" ? l["__frente"] : frentesEsperadas[0] ?? "Principal"))], colunasPorFrente, linhasPorColuna };
+  return { linhas: linhas.length, colunas, total, preenchidas, porColuna, linhasCompletas: padroesVazios["[]"] ?? 0, padroesVazios, frentesEsperadas, frentesPresentes: [...new Set(linhas.map((l) => typeof l["__frente"] === "string" ? l["__frente"] : frentesEsperadas[0] ?? "Principal"))], colunasPorFrente, linhasPorColuna, vaziosEsperados: esperados, vaziosChave: chaveVazios(regras ?? []) };
 }
+
+/** Identifica as regras de vazio usadas, para recalcular coberturas medidas com regras diferentes. */
+export const chaveVazios = (regras: VazioEsperado[]) => JSON.stringify(regras.map((r) => [r.campos, r.quando ?? null]));
 
 /** Unknown rows never produce a fabricated percentage; waivers resolve blanks but do not fill them. */
 export function progressoEntrega(abas: string[], procs: (ProcEntrega & { cobertura?: Cobertura | null })[], escolhas: Record<string, string>, justificativas: Justificativa[]) {

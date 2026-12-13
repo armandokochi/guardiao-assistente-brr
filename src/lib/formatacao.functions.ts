@@ -296,10 +296,12 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     }
     const id = data.envio?.id ?? crypto.randomUUID();
     const path = await guardarLinhas(`processamentos/${id}`, linhas);
+    const { configAbaLayout } = await import("./criticas-config.server");
+    const cfgCriticas = await configAbaLayout(data.layoutId, data.aba, destino.colunas.map((c) => c.codigo));
     const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
       id, layout_id: data.layoutId, aba: data.aba, distribuidora: data.distribuidora, nome: data.nome, arquivos,
       juncao: data.juncao, mapeamento: mapa, linhas: linhas.length, dados_path: path, entrega_id: data.entregaId ?? null, criado_por: user.displayName ?? user.userId, processamento_anterior_id: anteriorId,
-      cobertura: medirCobertura(destino, linhas, nomesFrentes, Object.fromEntries(regioes.map((f) => [f.nome, f.colunas]))), chaves_complementacao: data.chaves, chaves_por_frente: chavesPorFrente,
+      cobertura: medirCobertura(destino, linhas, nomesFrentes, Object.fromEntries(regioes.map((f) => [f.nome, f.colunas])), cfgCriticas.vaziosEsperados), chaves_complementacao: data.chaves, chaves_por_frente: chavesPorFrente,
     });
     if (error) throw new Error("Falha ao salvar o processamento.");
     if (entrega) {

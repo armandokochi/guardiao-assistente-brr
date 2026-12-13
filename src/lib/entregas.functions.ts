@@ -66,7 +66,8 @@ export const detalharEntrega = createServerFn({ method: "POST" })
       modeloPath = l?.arquivo_path ?? null;
     }
     // Older processings have no cached coverage. Measure only the chosen ones, one file at a time.
-    const { escolherPorAba, medirCobertura } = await import("./entregas");
+    const { escolherPorAba, medirCobertura, chaveVazios } = await import("./entregas");
+    const { configAbaLayout } = await import("./criticas-config.server");
     const { lerLinhas, lerFrentesModelo } = await import("./formatacao.server");
     const regioes = modeloPath ? await lerFrentesModelo(modeloPath, layout) : {};
     layout = layout.map((a) => ({ ...a, colunas: [...new Map((regioes[a.aba]?.flatMap((f) => f.colunas) ?? a.colunas).map((c) => [c.codigo, c])).values()] }));
@@ -75,9 +76,11 @@ export const detalharEntrega = createServerFn({ method: "POST" })
       const mapaCols = Object.fromEntries((regioes[p.aba] ?? []).map((f) => [f.nome, f.colunas]));
       const nomes = regioes[p.aba]?.map((f) => f.nome) ?? ["Principal"];
       const compativel = proc?.cobertura?.frentesEsperadas?.join("\u001f") === nomes.join("\u001f") && Object.entries(mapaCols).every(([f, cs]) => cs.length === proc?.cobertura?.colunasPorFrente?.[f]?.length && cs.every((c, i) => c.codigo === proc?.cobertura?.colunasPorFrente?.[f]?.[i]?.codigo));
-      if (proc && !compativel && proc.dados_path && aba) {
+      const vazios = aba ? (await configAbaLayout(e.layout_id, p.aba, aba.colunas.map((c) => c.codigo))).vaziosEsperados ?? [] : [];
+      const mesmosVazios = (proc?.cobertura?.vaziosChave ?? chaveVazios([])) === chaveVazios(vazios);
+      if (proc && (!compativel || !mesmosVazios) && proc.dados_path && aba) {
         const anterior = proc.cobertura;
-        proc.cobertura = medirCobertura(aba, (await lerLinhas(proc.dados_path)) as never, nomes, mapaCols);
+        proc.cobertura = medirCobertura(aba, (await lerLinhas(proc.dados_path)) as never, nomes, mapaCols, vazios);
         let update = supabaseAdmin.from("processamentos_aneel").update({ cobertura: proc.cobertura }).eq("id", proc.id).eq("dados_path", proc.dados_path);
         update = anterior ? update.eq("cobertura", JSON.stringify(anterior)) : update.is("cobertura", null);
         const { data: gravada, error: erroCobertura } = await update.select("id").maybeSingle();

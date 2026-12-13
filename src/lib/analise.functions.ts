@@ -37,7 +37,7 @@ export const obterProcessamento = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { proc, linhas, colunas } = await carregar(data.id);
-    return { proc: { id: proc.id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
+    return { proc: { id: proc.id, layout_id: proc.layout_id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
   });
 
 const LIMITE = 60000;
@@ -49,7 +49,7 @@ export const executarAnalise = createServerFn({ method: "POST" })
       tipo: z.string().max(100),
       regras: z.string().max(100000),
       documentos: z.array(z.string().uuid()).max(50),
-      automaticos: z.array(achadoNovoSchema).max(20000),
+      automaticos: z.array(achadoNovoSchema).max(100000),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -135,7 +135,9 @@ export const decidirAchado = createServerFn({ method: "POST" })
       pathNovo = await guardarLinhas(`processamentos/${proc.id}/${crypto.randomUUID()}`, linhas as never);
       const { medirCobertura } = await import("./entregas");
       const anterior = proc.cobertura as unknown as import("./entregas").Cobertura | null;
-      cobertura = medirCobertura({ aba: proc.aba, titulo: proc.aba, colunas }, linhas, anterior?.frentesEsperadas, anterior?.colunasPorFrente);
+      const { configAbaLayout } = await import("./criticas-config.server");
+      const cfg = await configAbaLayout(proc.layout_id, proc.aba, colunas.map((c) => c.codigo));
+      cobertura = medirCobertura({ aba: proc.aba, titulo: proc.aba, colunas }, linhas, anterior?.frentesEsperadas, anterior?.colunasPorFrente, cfg.vaziosEsperados);
     }
     const { data: confirmado, error } = await supabaseAdmin.rpc("confirmar_correcao_aneel", { p_achado: data.id, p_path_anterior: pathAnterior, p_path_novo: pathNovo, p_cobertura: cobertura, p_aceitar: data.aceitar, p_valor: final, p_user: user.userId });
     if (error || !confirmado) throw new Error("O processamento ou o achado mudou durante a revisão. Reabra antes de decidir; nenhuma correção anterior foi substituída.");

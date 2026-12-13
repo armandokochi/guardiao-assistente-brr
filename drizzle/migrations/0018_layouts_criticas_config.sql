@@ -1,0 +1,2 @@
+ALTER TABLE public.layouts_aneel ADD COLUMN IF NOT EXISTS criticas_config jsonb;
+COMMENT ON COLUMN public.layouts_aneel.criticas_config IS 'Opcional, por aba: colunas com negativo permitido, coluna D/C e vazios esperados. Nulo usa o padrão do código.';

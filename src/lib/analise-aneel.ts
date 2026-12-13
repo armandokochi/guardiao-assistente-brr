@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Linha } from "./planilha";
 import { colunasSaoRoa, validarRoa } from "./roa";
+import { configDaAba, type ConfigCriticasAba } from "./criticas-config";
 
 export const valorSchema = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]);
 export type Valor = z.infer<typeof valorSchema>;
@@ -39,7 +40,9 @@ export const paraValor = (v: unknown): Valor => (v === undefined ? null : typeof
  * Checagens automáticas sobre TODAS as linhas (não dependem da IA):
  * vazio em coluna quase sempre preenchida, valor/quantidade negativo e linha duplicada.
  */
-export function checagensAutomaticas(linhas: Linha[], colunas: string[]): AchadoNovo[] {
+export function checagensAutomaticas(linhas: Linha[], colunas: string[], config?: ConfigCriticasAba): AchadoNovo[] {
+  const cfg = config ?? configDaAba(null, "", colunas);
+  const permitidos = new Set(cfg.negativosPermitidos ?? []);
   const out: AchadoNovo[] = [];
   const total = linhas.length;
   for (const c of colunas) {
@@ -49,7 +52,14 @@ export function checagensAutomaticas(linhas: Linha[], colunas: string[]): Achado
         if (vazio(l[c])) out.push({ regra_codigo: "AUTO-VAZIO", linha: i, coluna: c, valor_original: null, valor_sugerido: null, comentario: `Campo vazio, mas preenchido em ${Math.round((preenchidos / total) * 100)}% das linhas. Informe o valor.`, severidade: "Média", origem: "automatica" });
       });
     }
-    if (/^(vl|voc|qtd)/i.test(c)) {
+    if (/^(vl|voc|qtd)/i.test(c) && permitidos.has(c)) {
+      // Negativo legítimo (crédito): só alerta quando o sinal contraria o indicador D/C, se houver.
+      const dc = cfg.colunaDC;
+      if (dc && colunas.includes(dc)) linhas.forEach((l, i) => {
+        const n = num(l[c]); const ind = String(l[dc] ?? "").trim().toUpperCase();
+        if (n !== null && n !== 0 && ((ind === "D" && n < 0) || (ind === "C" && n > 0))) out.push({ regra_codigo: "AUTO-SINAL-DC", linha: i, coluna: c, valor_original: n, valor_sugerido: -n, comentario: `Sinal de ${c} contraria o indicador ${dc} = ${ind}.`, severidade: "Média", origem: "automatica" });
+      });
+    } else if (/^(vl|voc|qtd)/i.test(c)) {
       linhas.forEach((l, i) => {
         const n = num(l[c]);
         if (n !== null && n < 0) out.push({ regra_codigo: "AUTO-NEGATIVO", linha: i, coluna: c, valor_original: n, valor_sugerido: Math.abs(n), comentario: "Valor ou quantidade negativo. Confirme o sinal.", severidade: "Alta", origem: "automatica" });

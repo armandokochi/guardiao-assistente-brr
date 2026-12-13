@@ -19,6 +19,10 @@ import { checagensAutomaticas, type Achado } from "@/lib/analise-aneel";
 import { listarProcessamentos } from "@/lib/formatacao.functions";
 import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento } from "@/lib/analise.functions";
 import { revisarRegra } from "@/lib/analise-aneel";
+import { colunasSaoRoa } from "@/lib/roa";
+import { colunasUsadasPorArquivo, criticasRoa, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import type { ConfigCriticasAba } from "@/lib/criticas-config";
+import { CriticasRoa } from "@/components/CriticasRoa";
 
 export const Route = createFileRoute("/analise")({
   head: () => ({
@@ -65,6 +69,19 @@ function Analise() {
   const [celula, setCelula] = useState<{ linha: number; coluna: string } | null>(null);
   const [filtro, setFiltro] = useState<"pendente" | "todos">("pendente");
   const [edicao, setEdicao] = useState<Record<string, string>>({});
+  const [opRoa, setOpRoa] = useState<OpcoesCriticasRoa>({});
+  const [cfgRoa, setCfgRoa] = useState<ConfigCriticasAba | undefined>();
+  const [resultadoRoa, setResultadoRoa] = useState<ResultadoCriticasRoa | null>(null);
+  useEffect(() => { setResultadoRoa(null); }, [procId]);
+  /** Checagens gerais + críticas do ROA (quando o quadro é ROA), sempre sobre todas as linhas. */
+  function automaticas(dp: { proc: { arquivos: string[]; juncao: unknown; mapa: unknown }; linhas: Record<string, unknown>[]; colunas: { codigo: string }[] }, atual: boolean) {
+    const cods = dp.colunas.map((c) => c.codigo);
+    const auto = checagensAutomaticas(dp.linhas, cods, atual ? cfgRoa : undefined);
+    if (!colunasSaoRoa(cods)) return auto;
+    const r = criticasRoa(dp.linhas, cods, { ...opRoa, ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo(dp.proc.arquivos, dp.proc.juncao, dp.proc.mapa) } : {}) });
+    if (atual) setResultadoRoa(r);
+    return [...auto, ...r.achados];
+  }
   useEffect(() => { setPagina(0); setCelula(null); }, [procId]);
 
   // Só a rodada mais recente vale para a tela; as anteriores ficam na auditoria.
@@ -82,7 +99,7 @@ function Analise() {
     if (selecaoDocumentos === null) setDocumentos(documentos);
     setRodando(true);
     try {
-      const auto = checagensAutomaticas(proc.data.linhas, proc.data.colunas.map((c) => c.codigo));
+      const auto = automaticas(proc.data, true);
       const r = await executar({ data: { id: procId, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
       toast.success(`${r.total} achados (${r.ia} pela IA). A IA leu ${r.linhasVistasIA} de ${r.totalLinhas} linhas; as checagens automáticas cobrem todas.`);
       qc.invalidateQueries({ queryKey: ["achados", procId] });
@@ -104,7 +121,7 @@ function Analise() {
     try {
       for (const p of ultimaPorAba) {
         const dp = await obter({ data: { id: p.id } });
-        const auto = checagensAutomaticas(dp.linhas, dp.colunas.map((c) => c.codigo));
+        const auto = automaticas(dp, dp.proc.id === procId);
         const r = await executar({ data: { id: p.id, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
         total += r.total;
         qc.invalidateQueries({ queryKey: ["achados", p.id] });
@@ -154,6 +171,8 @@ function Analise() {
         {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
         </div>
       </section>
+
+      {d && colunasSaoRoa(d.colunas.map((c) => c.codigo)) && <CriticasRoa layoutId={d.proc.layout_id} aba={d.proc.aba} colunas={d.colunas.map((c) => c.codigo)} resultado={resultadoRoa} onChange={(op, c) => { setOpRoa(op); setCfgRoa(c); }} />}
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}
       {proc.isError && <p className="mt-6 text-sm text-destructive">Não foi possível abrir o processamento.</p>}

@@ -137,3 +137,7 @@
 # Processamentos grandes — aprovado
 - [x] Exportação indexada e em fatias com progresso; salvamento compacto em partes; arquivos de 400 mil linhas; barra de progresso na Formatação e Entregas.
 - [ ] Conferir no navegador o fluxo completo com o ROA real de 41.728 linhas (depende do pacote DE).
+
+## Críticas do ROA (C1–C11)
+- [ ] Conferir com o pacote real: C1 29/29 obras, C4 0 (134 sem a natureza 2184), C7 11 linhas, C5 2 linhas, C8/C9/C11 zero, cobertura 100% — aguarda os arquivos chegarem ao projeto.
+- [ ] Confirmar com Luis: nome da coluna de complemento (NAT.18x) disponível no ROA, coluna de data da origem-65 e se TXT_NF vazio é esperado.

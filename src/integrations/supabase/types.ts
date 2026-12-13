@@ -547,6 +547,7 @@ export type Database = {
           atual: boolean
           created_at: string
           criado_por: string | null
+          criticas_config: Json | null
           estrutura: NonNullable<Json>
           id: string
           nome: string
@@ -561,6 +562,7 @@ export type Database = {
           atual?: boolean
           created_at?: string
           criado_por?: string | null
+          criticas_config?: Json | null
           estrutura?: NonNullable<Json>
           id?: string
           nome: string
@@ -574,6 +576,7 @@ export type Database = {
           atual?: boolean
           created_at?: string
           criado_por?: string | null
+          criticas_config?: Json | null
           estrutura?: NonNullable<Json>
           id?: string
           nome?: string

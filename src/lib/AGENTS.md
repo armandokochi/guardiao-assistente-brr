@@ -37,3 +37,7 @@
 - `preencherLayout` indexes rows/cells once and writes rows absent from the model as XML text spliced after serialization (DOM only for model rows, protections unchanged); `preencherLayoutAsync` yields every 2,000 rows with progress — 41,728 ROA rows without freezing.
 - Processings are stored as gzip column-vector parts (50k rows) plus a `.manifest.json` dados_path; the browser uploads parts through signed URLs after identity check; every reader goes through `lerLinhas`/`linksLinhas`/`baixarLinhasFonte`, which also read legacy single-JSON paths — removes the 40M-char ceiling without breaking old records.
 - Exports above 400,000 rows per tab split into `<base>-ptN.xlsx` copies of the same layout (`partesExportacao`); ROA base name is `razao-analitico`.
+
+# ROA critiques and coverage
+- `criticas-roa.ts` runs C1, C4–C11 in the browser over every ROA row with optional auxiliary sources (origem-65, materials, nature domain table, received DE headers); a missing source lists the critique as not executed, never as passed; official checks without data stay "Não verificável" in `CATALOGO_ROA` — deterministic, auditable, no free code.
+- Per-tab `layouts_aneel.criticas_config` (nullable; ROA falls back to `PADRAO_ROA` in `criticas-config.ts`) holds negative-allowed columns, optional D/C column and structured expected-empty rules; `medirCobertura` counts expected empties as covered and stores `vaziosChave`, and delivery detail re-measures when the rules changed — old configs and waivers keep working.
