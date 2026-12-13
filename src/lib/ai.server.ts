@@ -9,13 +9,14 @@ O objetivo é garantir qualidade e integridade dos dados e mitigar riscos de glo
 usando markdown (títulos curtos, listas e tabelas quando útil). Não invente números: use apenas os dados fornecidos.`;
 
 /** Chama a IA em modo streaming e devolve o texto final. */
-export async function perguntarIA(input: Array<{ role: "user" | "assistant"; content: string }>, instrucoes = CONTEXTO_BRR) {
+export async function perguntarIA(input: Array<{ role: "user" | "assistant"; content: string }>, instrucoes = CONTEXTO_BRR, saidaMapeamento?: Record<string, unknown>) {
   try {
     const stream = await streamResponse({
       model: MODEL,
       instructions: instrucoes,
       input,
-      reasoning: { effort: "low" },
+      reasoning: { effort: saidaMapeamento ? "high" : "low" },
+      ...(saidaMapeamento ? { text: { format: { type: "json_schema" as const, name: "mapeamento", schema: saidaMapeamento, strict: true } } } : {}),
     });
     let texto = "";
     for await (const ev of stream as AsyncIterable<{ type: string; delta?: string }>) {
@@ -26,9 +27,11 @@ export async function perguntarIA(input: Array<{ role: "user" | "assistant"; con
   } catch (e) {
     if (e instanceof GatewayError) {
       console.error("AI gateway error", e.code, e.httpStatus, e.message);
+      if (saidaMapeamento && e.code === "timeout") throw new Error("Tempo esgotado na IA. O resultado da chamada é incerto; não houve nova tentativa automática.");
       if (e.httpStatus === 402) throw new Error("Créditos de IA esgotados no workspace.");
       if (e.httpStatus === 429) throw new Error("Muitas solicitações. Aguarde alguns instantes.");
-      throw new Error(`Falha na IA: ${e.message}`);
+      if (!saidaMapeamento) throw new Error(`Falha na IA: ${e.message}`);
+      throw new Error(`Falha na IA (${e.code}). Não houve nova tentativa automática; verifique os registros antes de solicitar novamente.`);
     }
     throw e;
   }

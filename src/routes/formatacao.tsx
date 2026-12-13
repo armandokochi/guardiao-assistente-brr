@@ -1,5 +1,5 @@
 import { avisarErro } from "@/lib/erros-ui";
-import { documentosPadrao } from "@/lib/documentos-padrao";
+import { mesclarProposta, resumoCustoIA } from "@/lib/validacao-proposta-ia";
 import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { PASSOS, passoAtual, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
 import { PassosFormatacao } from "@/components/PassosFormatacao";
@@ -115,7 +115,7 @@ function Formatacao() {
   useEffect(() => () => { leitura.current?.abort(); }, []);
   const documentosDisponiveis = useDocumentos();
   const [selecaoDocumentos, setDocumentos] = useState<string[] | null>(inicial?.documentos ?? null);
-  const documentos = selecaoDocumentos ?? documentosPadrao(documentosDisponiveis.data ?? [], "formatacao");
+  const documentos = selecaoDocumentos ?? [];
   const [juncao, setJuncao] = useState<Juncao>(inicial?.juncao ?? { base: "", ligacoes: [] });
   const [mapa, setMapa] = useState<ItemMapa[]>(inicial?.mapa ?? []);
   const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? "");
@@ -268,7 +268,7 @@ function Formatacao() {
       return [nome, { ...e, juncao: e.mapa.some(m=>m.revisado) ? e.juncao : ajustarJuncao(e.juncao, lista), mapa: d ? validarMapa(e.mapa, lista, d, e.juncao.derivadas).map(v=>e.mapa.find(a=>a.codigo===v.codigo&&a.revisado)??v) : e.mapa, saida: automatico ? null : e.saida }];
     }));
     if (!automatico && Object.values(guardados).some((e) => e.mapa.some((m) => m.revisado)) && !window.confirm("Gerar novas propostas para as abas selecionadas? Campos revisados serão preservados. As prévias serão limpas.")) return;
-    if (!(await confirmarIA())) {
+    if (!(await confirmarIA(resumoCustoIA(selecionadas.reduce((n,nome)=>n+(abas.find(a=>a.aba===nome)?.colunas.length??0),0),documentos.length)))) {
       if (automatico) { setEstados(guardados); setProgressoIA("Leitura concluída. A proposta da IA não foi solicitada; use Sugerir com IA quando quiser."); }
       return;
     }
@@ -287,16 +287,18 @@ function Formatacao() {
           if (!montado.current) return;
           const anterior = guardados[nome];
           const revisados = (anterior?.mapa ?? []).filter((m) => m.revisado&&d.colunas.some(c=>c.codigo===m.codigo));
-          const novoMapa = validarMapa(r.mapa, lista, d, r.juncao?.derivadas).map((m) => revisados.find((a) => a.codigo === m.codigo) ?? { ...m, revisado: false });
-          let novaJuncao: Juncao = revisados.length && anterior ? anterior.juncao : r.juncao.base ? ajustarJuncao(r.juncao, lista) : { base: "", ligacoes: [] };
-          if (revisados.length && anterior && novaJuncao.base === r.juncao.base) {
+          const novoMapa = mesclarProposta(anterior?.mapa??[], validarMapa(r.mapa, lista, d, r.juncao?.derivadas).map(m=>({...m,revisado:false})));
+          let novaJuncao: Juncao = anterior?.juncao.base ? anterior.juncao : r.juncao.base ? ajustarJuncao(r.juncao, lista) : { base: "", ligacoes: [] };
+          if (!r.diagnostico?.erros.length && !r.diagnostico?.falha && anterior && novaJuncao.base === r.juncao.base) {
             const novasLigacoes = ajustarJuncao(r.juncao, lista).ligacoes.filter((l) => !novaJuncao.ligacoes.some((a) => a.fonte === l.fonte));
             novaJuncao = { ...novaJuncao, ligacoes: [...novaJuncao.ligacoes, ...novasLigacoes] };
           }
           guardados[nome] = { juncao: novaJuncao, mapa: novoMapa, observacoes: `${r.observacoes}${revisados.length ? " Campos revisados preservados; confira a ligação com as novas fontes." : ""}`, saida: null };
+          if (r.diagnostico && (r.diagnostico.erros.length || r.diagnostico.falha)) avisarErro(r.observacoes, undefined, `Tamanho dos prompts (caracteres): ${r.diagnostico.tamanhosPrompt.join(', ')}\n${r.diagnostico.erros.join('\n')}`);
           setEstados({ ...guardados });
           setEstadosFrentes(prev=>({...prev,[`${nome}/${frentePorAba[nome]??0}`]:guardados[nome]!}));
           if (nome === abaNome) { setJuncao(novaJuncao); setMapa(novoMapa); setObservacoes(guardados[nome]!.observacoes); setSaida(null); }
+          if (r.diagnostico?.falha) { setProgressoIA(r.observacoes); return; }
         } catch (e) {
           if (!montado.current) return;
           avisarErro(`${nomeAba(nome)}: ${e instanceof Error ? e.message : "Falha na sugestão."} Os arquivos foram preservados. Use Sugerir com IA para tentar novamente.`);
@@ -538,13 +540,14 @@ function Formatacao() {
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length || lendo || !!ocupado}><History className="h-4 w-4" /> Usar último aprovado</Button>
             <Button asChild disabled={lendo || !!ocupado}><Link to="/configuracao-de-para" onClick={() => mudarContexto({ passo: 2 })}>Configurar DE × PARA</Link></Button>
-            <Button variant="outline" onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending || documentosDisponiveis.isError}>
-              {ocupado === "ia" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Sugerir com IA
+            <Button aria-label="Sugerir com IA" variant="outline" onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending || documentosDisponiveis.isError}>
+              {ocupado === "ia" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} <span>Sugerir com IA</span><span aria-hidden className="text-xs">· {documentos.length} documentos</span>
             </Button>
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">{resumoCustoIA(destino.colunas.length,documentos.length)}</p>
           {observacoes && <p className="my-3 text-xs text-muted-foreground">{observacoes}</p>}
           <div className="mt-3 overflow-x-auto">
-          <Table><TableHeader><TableRow><TableHead>Campo Aneel</TableHead><TableHead>Preenchimento configurado</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{destino.colunas.map(c=>{const m=mapa.find(x=>x.codigo===c.codigo);return <TableRow key={c.codigo}><TableCell>{c.codigo} · {c.nome}</TableCell><TableCell>{m?.calculo?descreverCalculo(m.calculo):m?.origem?`${m.origem.fonte} · ${m.origem.coluna}`:"Pendente"}</TableCell><TableCell>{m&&fontesAusentes(m,fontes).length?"Fonte ausente":m?.revisado?"Revisado":temPreenchimento(m??{codigo:c.codigo,origem:null})?"Proposta IA":"Pendente"}</TableCell></TableRow>})}</TableBody></Table>
+          <Table><TableHeader><TableRow><TableHead>Campo Aneel</TableHead><TableHead>Preenchimento configurado</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{destino.colunas.map(c=>{const m=mapa.find(x=>x.codigo===c.codigo);return <TableRow key={c.codigo}><TableCell>{c.codigo} · {c.nome}</TableCell><TableCell>{m?.calculo?descreverCalculo(m.calculo):m?.origem?`${m.origem.fonte} · ${m.origem.coluna}`:"Pendente"}{m?.justificativa&&<p className="mt-1 text-xs text-muted-foreground">{m.justificativa}</p>}</TableCell><TableCell>{m&&fontesAusentes(m,fontes).length?"Fonte ausente":m?.revisado?"Revisado":temPreenchimento(m??{codigo:c.codigo,origem:null})?"Proposta IA":"Pendente"}</TableCell></TableRow>})}</TableBody></Table>
           </div>
         </>}
       </div>

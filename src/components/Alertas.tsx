@@ -12,6 +12,7 @@ export function Alertas() {
           <div className="min-w-0">
             <p><strong>Erro · Causa:</strong> <span className="break-words">{a.causa}</span></p>
             <p className="mt-1"><strong>O que fazer:</strong> {a.acao}</p>
+            {a.detalhes && <details className="mt-2"><summary className="cursor-pointer font-medium">Por que a IA falhou</summary><p className="mt-2 whitespace-pre-wrap break-words text-xs">{a.detalhes}</p></details>}
           </div>
           <button type="button" onClick={() => dispensarAlerta(a.id)} aria-label="Dispensar alerta" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-ring"><X className="h-4 w-4" aria-hidden /></button>
         </div>

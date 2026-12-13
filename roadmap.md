@@ -1,3 +1,10 @@
+# Robustez das sugestões de IA — aprovado
+- [x] Recuperação JSON e validação por campo; resposta parcial com motivos; preservar configuração existente.
+- [x] Lotes de 8 e duas chamadas simultâneas; até duas correções apenas após resposta concluída inválida; parar fila em falha incerta/permanente.
+- [x] Documentos desmarcados em trabalhos novos, trechos limitados e confirmação com estimativa de referência.
+- [x] Conferir testes, confirmação e erros no navegador com os quatro arquivos reais e respostas controladas; cancelamento e falha posterior preservam fontes, configuração e vínculo.
+- [ ] Conferir chamada real do modelo no acesso Lovable do usuário — sessão autenticada de teste indisponível; não afrouxar autorização nem chamar IA fora da tela para contornar.
+
 # Regras estruturadas do ROA — aprovado
 - [x] Motor de passos (constante, sequência, condicional, coalesce, regex, domínio, data, limpeza, existência) e condição de aplicação
 - [x] Filtro de linhas manter/excluir/contém com contagem

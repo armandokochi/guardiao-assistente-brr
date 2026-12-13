@@ -27,8 +27,24 @@ describe("explicarErro", () => {
   });
 });
 
+describe("Erros específicos da IA", () => {
+  it("formato da IA não recebe orientação de arquivo", () => {
+    const x = explicarErro("Resposta da IA fora do formato (2 campos recuperados, 1 pendente).");
+    expect(x.acao).not.toContain("Verifique o arquivo"); expect(x.acao).toContain("campos recuperados");
+  });
+  it("créditos insuficientes e tempo esgotado têm ações distintas", () => {
+    expect(explicarErro("Créditos de IA esgotados").acao).toContain("Adicione créditos");
+    expect(explicarErro("Tempo esgotado na IA").acao).toContain("pode ter sido cobrada");
+  });
+});
 describe("Alertas persistentes", () => {
   beforeEach(() => limparAlertas());
+  it("mostra detalhes técnicos recolhíveis sem mudar a causa", () => {
+    render(<Alertas />);
+    act(() => avisarErro("Resposta da IA fora do formato", undefined, "Prompt: 1200 caracteres; A: too_big"));
+    expect(screen.getByText("Por que a IA falhou")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Prompt: 1200 caracteres");
+  });
   it("não somem sozinhos e saem só ao dispensar", () => {
     render(<Alertas />);
     act(() => avisarErro(new TypeError("Failed to fetch")));

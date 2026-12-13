@@ -46,7 +46,7 @@ describe("revisão de processamento antigo", () => {
   fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "novo.xlsx")] } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Reaproveitar configurações" }));
-  expect(screen.getByRole("cell", { name: "novo.xlsx › bens · ODI" })).toBeInTheDocument();
+  expect(screen.getByRole("cell", { name: /^novo\.xlsx › bens · ODI(?: |$)/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeDisabled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
   confirmacao.mockRestore();
@@ -79,7 +79,7 @@ describe("carregar apenas configurações", () => {
   vi.mocked(carregarConfiguracoesProcessamento).mockResolvedValue({ ...antigo, aba: "AIS" });
   abrir(); await enviarExtracoes();
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
-  await waitFor(() => expect(screen.getByRole("cell", { name: "novo.xlsx › bens · ODI" })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("cell", { name: /^novo\.xlsx › bens · ODI(?: |$)/ })).toBeInTheDocument());
   expect(screen.queryByRole("region", { name: "Processamento antigo em revisão" })).not.toBeInTheDocument();
   expect(carregarProcessamentoAntigo).not.toHaveBeenCalled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe("carregar apenas configurações", () => {
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
   await waitFor(() => expect(screen.getByRole("tab", { name: "AIS — Ativo Imobilizado em Serviço" })).toHaveAttribute("aria-selected", "true"));
   fireEvent.click(screen.getByRole("tab", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" }));
-  expect(screen.getByRole("cell", { name: "novo.xlsx › bens · ODI" })).toBeInTheDocument();
+  expect(screen.getByRole("cell", { name: /^novo\.xlsx › bens · ODI(?: |$)/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeEnabled();
  });
  it("recusar substituição conserva as configurações e a prévia", async () => {

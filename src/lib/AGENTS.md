@@ -12,7 +12,7 @@
 
 # Document defaults
 - Shared document defaults live on each document as process tags with a revision; verified Lovable handlers save whole batches through a version-checked atomic RPC — prevents cross-process coupling and concurrent overwrites.
-- Formatação and DE × PARA share the formatting defaults; explicit selections override defaults, formatting pins the selection when extraction starts, and analysis pins it when execution starts — preserves manual and ongoing work.
+- New Formatação and DE × PARA mapping starts with no documents; existing selections and explicit Use defaults stay available, and analysis pins its selection on execution — limits mapping disclosure without changing analysis/assistant defaults.
 - Assistant defaults initialize only a newly inserted user conversation; explicit reapplication uses the existing conversation CAS and Novo chat retains selection — keeps message history and user choices intact.
 
 # ROA
@@ -43,7 +43,8 @@
 - Per-tab `layouts_aneel.criticas_config` (nullable; ROA falls back to `PADRAO_ROA` in `criticas-config.ts`) holds negative-allowed columns, optional D/C column and structured expected-empty rules; `medirCobertura` counts expected empties as covered and stores `vaziosChave`, and delivery detail re-measures when the rules changed — old configs and waivers keep working.
 
 # AI proposals and example PARA
-- AI mapping proposals pass through `normalizarPropostaIA` (`propostas-ia.ts`): never reviewed, invalid rules dropped per field, optional `confianca`/`propostaIA` kept only when `validarMapa` accepts the source; "antes → depois" examples come from the engine's preview traces, never from the model. Users accept/reject per field — the model never applies changes.
+- Mapping uses `sugestao-mapeamento.server.ts` (8 fields, 2 in flight, 2 corrections only for completed invalid output) and `validacao-proposta-ia.ts` (closed schema, tolerant non-executable JSON, field-level validation and safe merge); SDK streaming stays in `ai.server.ts`, high effort/structured output only for mapping, no artificial output cap — preserves reviewed fields and never replays unknown or credit failures.
+- Mapping sends only relevant columns, two sample rows, key profiles and at most 8,000 indexed-document excerpt characters; UI shows document count and a clearly qualified token-based cost reference — no full-document mapping disclosure.
 - Each AI call asks for confirmation in the UI and stores prompt/response in `ia_registros` (service role, `registro-ia.server.ts`) — auditable data sharing.
 - Example PARA files stay in the browser; `inferir-dominios.ts` infers domain tables by counting (conflicts, anomalies, divergences) and saves only on user confirmation as "premissa" rows; accuracy uses `compararComGabarito`.
 - Layout columns keep `codigo` without spaces (stable for saved configs) and optional `codigoOficial` with the original text; export compares without spaces.

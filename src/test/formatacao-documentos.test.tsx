@@ -35,10 +35,11 @@ function abrir(documentos = docs) {
 }
 
 describe("Documentos na Formatação", () => {
-  it("seleciona apenas os padrões desse processo e permite reaplicá-los após escolha manual", () => {
+  it("começa sem documentos e permite aplicar os padrões explicitamente", () => {
     const personalizados = docs.map((d, i) => ({ ...d, padroes_processos: i === 0 ? ["formatacao"] : ["assistente"] }));
     abrir(personalizados);
-    fireEvent.click(screen.getByRole("button", { name: "Documentos (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (0)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usar documentos padrão" }));
     expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
     expect(screen.getAllByRole("checkbox")[1]).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Nenhum" }));
@@ -52,20 +53,22 @@ describe("Documentos na Formatação", () => {
     abrir(personalizados);
     expect(screen.getByRole("button", { name: "Documentos (0)" })).toBeInTheDocument();
   });
-  it("seleciona todos por padrão", () => {
+  it("não seleciona todos automaticamente, mas permite seleção explícita", () => {
     abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Documentos (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (0)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Todos" }));
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).toBeChecked();
   });
-  it("seleciona os documentos quando são carregados depois da abertura", async () => {
+  it("não seleciona documentos que chegam depois da abertura", async () => {
     const client = abrir([]);
     await act(async () => { client.setQueryData(["documentos"], docs); });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Documentos (2)" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Documentos (0)" })).toBeInTheDocument());
   });
   it("conserva a desmarcação individual ao atualizar a lista", async () => {
     const client = abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Documentos (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (0)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Todos" }));
     fireEvent.click(screen.getAllByRole("checkbox")[0]!);
     await act(async () => { client.setQueryData(["documentos"], [...docs]); });
     expect(screen.getByRole("button", { name: "Documentos (1)" })).toBeInTheDocument();
@@ -73,7 +76,8 @@ describe("Documentos na Formatação", () => {
   });
   it("respeita Nenhum mesmo quando aparece um novo documento", async () => {
     const client = abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Documentos (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Documentos (0)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Todos" }));
     fireEvent.click(screen.getByRole("button", { name: "Nenhum" }));
     await act(async () => { client.setQueryData(["documentos"], [...docs, { id: "doc-3", nome: "Documento C", tipo: "Manual" }]); });
     expect(screen.getByRole("button", { name: "Documentos (0)" })).toBeInTheDocument();

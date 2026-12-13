@@ -8,6 +8,10 @@ const texto = (e: unknown): string => (e instanceof Error ? e.message : typeof e
 
 export function explicarErro(e: unknown, acaoPadrao?: string): ErroExplicado {
   const m = texto(e).trim() || "Falha inesperada.";
+  if (/cr[eé]ditos.*(esgot|insuf)|payment.required|\b402\b/i.test(m))
+    return { causa: m, acao: `Adicione créditos de IA antes de uma nova solicitação. Não houve repetição automática. ${PRESERVADO}` };
+  if (/IA|gateway|JSON|sugest[aã]o/i.test(m))
+    return { causa: m, acao: /tempo|timeout|incerto|network/i.test(m) ? `Confira os registros da IA antes de solicitar novamente: a chamada pode ter sido cobrada. ${PRESERVADO}` : `Revise os campos recuperados e os motivos dos pendentes; configure-os manualmente ou solicite uma nova sugestão. ${PRESERVADO}` };
   if (/failed to fetch|networkerror|network request|load failed|err_network|offline/i.test(m))
     return { causa: "Sem conexão com o servidor (falha de rede).", acao: `Verifique a internet e tente de novo. ${PRESERVADO}` };
   if (/unauthori[sz]ed|\b401\b|sess[aã]o expirad|n[aã]o autenticad/i.test(m))
@@ -23,16 +27,16 @@ export function explicarErro(e: unknown, acaoPadrao?: string): ErroExplicado {
   return { causa: m, acao: `${acaoPadrao ?? "Revise os dados indicados e tente de novo."} ${PRESERVADO}` };
 }
 
-export type Alerta = ErroExplicado & { id: number; quando: number };
+export type Alerta = ErroExplicado & { id: number; quando: number; detalhes?: string };
 let alertas: Alerta[] = [];
 let seq = 0;
 const ouvintes = new Set<() => void>();
 const emitir = () => ouvintes.forEach((f) => f());
 
 /** Mostra um alerta persistente (não some sozinho). Repetir a mesma causa não duplica. */
-export function avisarErro(e: unknown, acao?: string) {
+export function avisarErro(e: unknown, acao?: string, detalhes?: string) {
   const x = explicarErro(e, acao);
-  alertas = [{ ...x, id: ++seq, quando: Date.now() }, ...alertas.filter((a) => a.causa !== x.causa)].slice(0, 5);
+  alertas = [{ ...x, id: ++seq, quando: Date.now(), ...(detalhes ? { detalhes } : {}) }, ...alertas.filter((a) => a.causa !== x.causa)].slice(0, 5);
   emitir();
 }
 export function dispensarAlerta(id: number) { alertas = alertas.filter((a) => a.id !== id); emitir(); }

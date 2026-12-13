@@ -30,13 +30,8 @@ export async function lerFrentesModelo(path: string, estrutura: import("./layout
   return frentesLayout(wb, atual.filter((a) => estrutura.some((s) => s.aba === a.aba)));
 }
 
-/** Extrai o primeiro objeto JSON de um texto da IA. */
-export function extrairJson(texto: string): unknown {
-  const ini = texto.indexOf("{");
-  const fim = texto.lastIndexOf("}");
-  if (ini < 0 || fim <= ini) throw new Error("A IA não devolveu um mapeamento legível.");
-  return JSON.parse(texto.slice(ini, fim + 1));
-}
+/** Recupera JSON sem executar conteúdo; compartilhado com a validação de propostas. */
+export { extrairJsonTolerante as extrairJson } from "./validacao-proposta-ia";
 
 async function baixarBytes(path: string) {
   const { data, error } = await supabaseAdmin.storage.from(BUCKET).download(path);

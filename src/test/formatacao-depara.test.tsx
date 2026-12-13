@@ -37,12 +37,12 @@ describe("DE × PARA inicial com IA", () => {
  it("exige aba antes da importação, inclusive no manipulador", () => {
   abrir(); expect(screen.getByLabelText("Extrações (várias)")).toBeDisabled(); enviar(); expect(carregarFontes).not.toHaveBeenCalled();
  });
- it("propõe automaticamente para cada aba com documentos e resumo, deixando pendências", async () => {
+ it("propõe automaticamente para cada aba sem documentos por padrão e com resumo, deixando pendências", async () => {
   abrir(); fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); fireEvent.click(screen.getByRole("button", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" })); enviar();
   await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
-  expect(sugerirMapeamentoIA).toHaveBeenNthCalledWith(1, { data: expect.objectContaining({ destino, documentos: ["00000000-0000-4000-8000-000000000003"], fontes: [expect.objectContaining({ registros: 1, amostra: fonte.linhas })] }) });
-  expect(screen.getByRole("cell", { name: `${fonte.id} · ODI` })).toBeInTheDocument();
+  expect(sugerirMapeamentoIA).toHaveBeenNthCalledWith(1, { data: expect.objectContaining({ destino, documentos: [], fontes: [expect.objectContaining({ registros: 1, amostra: fonte.linhas })] }) });
+  expect(screen.getByRole("cell", { name: new RegExp(`^${fonte.id.replaceAll(".", "\\.")} · ODI(?: |$)`) })).toBeInTheDocument();
   expect(screen.getAllByRole("cell", { name: "Pendente" }).length).toBeGreaterThan(0);
   expect(screen.queryByRole("combobox", {name:"Origem de COD"})).not.toBeInTheDocument();
   expect(salvarProcessamento).not.toHaveBeenCalled();
@@ -55,8 +55,8 @@ describe("DE × PARA inicial com IA", () => {
   vi.mocked(sugerirMapeamentoIA).mockResolvedValue({ ...proposta, mapa: [...proposta.mapa.filter((m) => m.codigo !== "FALTA"), { codigo: "FALTA", origem: { fonte: fonte.id, coluna: "VALOR" }, justificativa: "Nova origem" }] });
   enviar(); await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
-  expect(screen.getAllByRole("cell",{name:`${fonte.id} · VALOR`}).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole("cell",{name:`${fonte.id} · VALOR`})).toHaveLength(2);
+  expect(screen.getAllByRole("cell",{name:new RegExp(`^${fonte.id.replaceAll(".", "\\.")} · VALOR(?: |$)`)}).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole("cell",{name:new RegExp(`^${fonte.id.replaceAll(".", "\\.")} · VALOR(?: |$)`)})).toHaveLength(2);
  });
  it("falha de IA mantém fontes e não repete inferência automaticamente", async () => {
   abrir(); vi.mocked(sugerirMapeamentoIA).mockRejectedValue(new Error("Falha de IA"));
