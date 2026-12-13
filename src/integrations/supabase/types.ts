@@ -619,6 +619,85 @@ export type Database = {
         }
         Relationships: []
       }
+      perfis_configuracao: {
+        Row: {
+          aba: string
+          atualizado_por: string
+          created_at: string
+          definicao: NonNullable<Json>
+          id: string
+          layout_nome: string
+          motivo: string
+          nome: string
+          updated_at: string
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          atualizado_por?: string
+          created_at?: string
+          definicao: NonNullable<Json>
+          id?: string
+          layout_nome?: string
+          motivo?: string
+          nome: string
+          updated_at?: string
+          versao?: number
+        }
+        Update: {
+          aba?: string
+          atualizado_por?: string
+          created_at?: string
+          definicao?: NonNullable<Json>
+          id?: string
+          layout_nome?: string
+          motivo?: string
+          nome?: string
+          updated_at?: string
+          versao?: number
+        }
+        Relationships: []
+      }
+      perfis_configuracao_versoes: {
+        Row: {
+          created_at: string
+          criado_por: string
+          definicao: NonNullable<Json>
+          id: string
+          motivo: string
+          perfil_id: string
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          criado_por?: string
+          definicao: NonNullable<Json>
+          id?: string
+          motivo?: string
+          perfil_id: string
+          versao: number
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string
+          definicao?: NonNullable<Json>
+          id?: string
+          motivo?: string
+          perfil_id?: string
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "perfis_configuracao_versoes_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfis_configuracao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       processamentos_aneel: {
         Row: {
           aba: string

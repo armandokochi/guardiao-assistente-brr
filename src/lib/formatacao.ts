@@ -25,6 +25,8 @@ export const itemMapaSchema = z.object({
   /** Proposta da IA ainda não aceita e sua confiança (opcionais; só informativos). */
   propostaIA: z.boolean().optional(),
   confianca: z.enum(["alta", "media", "baixa"]).optional(),
+  /** Aplicado por um perfil de configuração e ainda não confirmado pelo usuário (opcional). */
+  propostaPerfil: z.boolean().optional(),
 });
 /** chaveBase/chaveFonte seguem obrigatórias (compatibilidade); chavesBase/chavesFonte opcionais definem uma chave composta, em ordem. */
 export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300), chavesBase: z.array(z.string().max(300)).max(8).optional(), chavesFonte: z.array(z.string().max(300)).max(8).optional() });

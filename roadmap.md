@@ -160,3 +160,8 @@
 - [x] Formatação Aneel em 7 passos, confirmação de IA e Painel "Sua entrega em andamento".
 - [ ] Percorrer os 7 passos com o pacote de teste (aguarda o pacote no projeto).
 - [x] Editor DE × PARA em blocos, filtros, prévia inline, lote, comparação e atalhos.
+
+## Perfis de configuração
+- [x] Perfis versionados no Cloud, aba Perfis, "Salvar esta configuração como perfil", cartão "Padrão reconhecido" e "ROA · padrão" v1 (32/32 com os arquivos reais; origem-86 → movimento com 67 correspondências).
+- [ ] Confirmar com Luis: complemento NAT.18x (natureza 62) lido de dsccpm_his_lct.
+- [ ] Percorrer o cartão no navegador com sessão autenticada (perfis vêm do servidor).

@@ -37,7 +37,7 @@ export function EditorDePara({destino,fontes,atuais,mapa,juncao,onMapa,onJuncao,
 }
 
 type Previa=ReturnType<typeof consolidar>|{erro:string}|null;
-const COR_STATUS:Record<StatusCampo,string>={'Pendente':'bg-muted text-muted-foreground','Proposta IA':'bg-primary/10 text-primary','Revisado':'bg-success/10 text-success','Configurado':'bg-secondary text-secondary-foreground','Fonte ausente':'bg-destructive/10 text-destructive','Atenção':'bg-warning/10 text-foreground'};
+const COR_STATUS:Record<StatusCampo,string>={'Pendente':'bg-muted text-muted-foreground','Proposta IA':'bg-primary/10 text-primary','Proposta do perfil':'bg-primary/10 text-primary','Revisado':'bg-success/10 text-success','Configurado':'bg-secondary text-secondary-foreground','Fonte ausente':'bg-destructive/10 text-destructive','Atenção':'bg-warning/10 text-foreground'};
 const ATALHOS=[['N','Próximo campo pendente'],['P','Campo pendente anterior'],['/','Buscar campo'],['R','Marcar o campo atual como revisado'],['Ctrl+S','Salvar versão da configuração']] as const;
 
 function CamposPara({destino,fontesD,atuais,mapa,onMapa,mudar,dominios,previa,onSalvar}:{destino:AbaLayout;fontesD:Fonte[];atuais:Fonte[];mapa:ItemMapa[];onMapa:(m:ItemMapa[])=>void;mudar:(m:ItemMapa)=>void;dominios:DominioCarregado[];previa:Previa;onSalvar?:()=>void}){

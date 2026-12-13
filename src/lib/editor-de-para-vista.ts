@@ -27,7 +27,7 @@ export function agruparCampos<T extends { codigo: string }>(colunas: T[]): { blo
   return ordem.map((bloco) => ({ bloco, colunas: colunas.filter((c) => blocoDoCampo(c.codigo, roa) === bloco) })).filter((g) => g.colunas.length);
 }
 
-export type StatusCampo = "Pendente" | "Proposta IA" | "Revisado" | "Configurado" | "Fonte ausente" | "Atenção";
+export type StatusCampo = "Pendente" | "Proposta IA" | "Proposta do perfil" | "Revisado" | "Configurado" | "Fonte ausente" | "Atenção";
 export const FILTROS = ["Todos", "Pendentes", "Revisados", "Premissas", "Com alerta"] as const;
 export type FiltroCampo = (typeof FILTROS)[number];
 
@@ -35,6 +35,7 @@ export function statusCampo(m: ItemMapa | undefined, ausentes: number): StatusCa
   if (m?.confianca === "media" && !temPreenchimento(m) && !m.propostaIA && !m.revisado && m.justificativa?.startsWith("Vínculo automático:")) return "Atenção";
   if (!m || !temPreenchimento(m)) return "Pendente";
   if (ausentes) return "Fonte ausente";
+  if (m.propostaPerfil && !m.revisado) return "Proposta do perfil";
   if (m.propostaIA && !m.revisado) return "Proposta IA";
   return m.revisado ? "Revisado" : "Configurado";
 }
@@ -50,7 +51,7 @@ export function passaFiltro(f: FiltroCampo, m: ItemMapa | undefined, ausentes: n
   if (f === "Pendentes") return !m || !temPreenchimento(m);
   if (f === "Revisados") return !!m?.revisado;
   if (f === "Premissas") return usaPremissa(m, dominios);
-  if (f === "Com alerta") return s === "Fonte ausente" || s === "Proposta IA" || s === "Atenção";
+  if (f === "Com alerta") return s === "Fonte ausente" || s === "Proposta IA" || s === "Proposta do perfil" || s === "Atenção";
   return true;
 }
 
@@ -77,7 +78,7 @@ export function descreverItem(m: ItemMapa | undefined): string {
 
 /** Copia a regra de um campo para outro; a revisão e a proposta da IA não são copiadas. */
 export function copiarRegra(de: ItemMapa, para: ItemMapa | undefined, codigo: string): ItemMapa {
-  const { propostaIA: _p, confianca: _c, revisado: _r, ...fonte } = de;
+  const { propostaIA: _p, propostaPerfil: _pp, confianca: _c, revisado: _r, ...fonte } = de;
   const out: ItemMapa = { ...fonte, codigo, justificativa: `Regra copiada de ${de.codigo}. ${para?.justificativa ?? ""}`.trim().slice(0, 1000), revisado: false };
   return out;
 }

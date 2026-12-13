@@ -62,3 +62,7 @@
 - `auto-vinculo.ts` is a pure browser-side proposal engine; score bases independently of upload order, use `sinonimos-vinculo.ts` for explicit per-tab aliases, and apply high-confidence origins only to unconfigured fields — keeps human review and existing rules intact.
 - Automatic joins require full lookup-key uniqueness and coverage of lookup rows, not base rows; launch-key parts must never become independent joins, and derived keys reuse the existing fixed-part contract — prevents plausible but incorrect partial matches.
 - Duplicate extraction headers are read with unique `__N` suffixes only when actual duplicates exist; inspect header cells without converting the whole sheet twice — preserves official nonduplicate names and large-file memory.
+
+# Configuration profiles
+- Profiles (`perfis.ts`, Cloud `perfis_configuracao` + `_versoes`, service role behind `exigirEquipe`, CAS by version) use logical file keys recognized by name pattern + expected columns; applying remaps refs, resolves domain tables by name, marks fields `propostaPerfil` (never `revisado`) and lists every missing file/column — portable across distributors, auditable, no silent overwrite.
+- "ROA · padrão" v1 lives in `perfil-roa-padrao.ts` and is seeded idempotently on first listing; later versions only via the UI with reason.

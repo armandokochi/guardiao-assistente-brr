@@ -37,7 +37,7 @@ export const GRUPOS_MENU: GrupoMenu[] = [
 export function itemAtivo(item: ItemMenu, caminho: string, secao: string | undefined): boolean {
   if (item.to === "/") return caminho === "/";
   if (caminho !== item.to) return false;
-  return (item.search?.["secao"] ?? undefined) === (secao || undefined);
+  return (item.search?.["secao"] ?? undefined) === (secao === "perfis" ? undefined : secao || undefined);
 }
 
 export function grupoDe(caminho: string, secao?: string): GrupoMenu | undefined {
@@ -50,7 +50,7 @@ export function migalhas(caminho: string, secao?: string): Migalha[] {
   if (caminho === "/") return [];
   if (caminho === "/configuracao-de-para") {
     const base: Migalha[] = [{ label: "Operação do mês" }, { label: "Formatação Aneel", to: "/formatacao" }];
-    return secao === "dominios" ? [...base, { label: "Configuração DE × PARA", to: "/configuracao-de-para" }, { label: "Tabelas de domínio" }] : [...base, { label: "Configuração DE × PARA" }];
+    return secao === "dominios" || secao === "perfis" ? [...base, { label: "Configuração DE × PARA", to: "/configuracao-de-para" }, { label: secao === "perfis" ? "Perfis" : "Tabelas de domínio" }] : [...base, { label: "Configuração DE × PARA" }];
   }
   const g = grupoDe(caminho, secao);
   const item = g?.itens.find((i) => itemAtivo(i, caminho, secao));

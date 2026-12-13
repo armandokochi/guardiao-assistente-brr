@@ -1,5 +1,8 @@
 import { autoVincular, type RelatorioVinculo } from "@/lib/auto-vinculo";
 import { RelatorioAutoVinculo } from "@/components/RelatorioAutoVinculo";
+import { CartaoPerfilReconhecido } from "@/components/CartaoPerfilReconhecido";
+import { aplicarPerfil, reconhecer } from "@/lib/perfis";
+import { listarPerfis } from "@/lib/perfis.functions";
 import { statusCampo } from "@/lib/editor-de-para-vista";
 import { avisarErro } from "@/lib/erros-ui";
 import { mesclarProposta, resumoCustoIA } from "@/lib/validacao-proposta-ia";
@@ -399,6 +402,31 @@ function Formatacao() {
   const usadas = useMemo(() => new Set(mapa.flatMap((m) => m.calculo ? m.calculo.operandos.flatMap((o) => "fonte" in o ? [o.fonte] : []) : m.origem ? [m.origem.fonte] : [])), [mapa]);
   const outras = fontes.filter((f) => f.id !== juncao.base);
   const base = fontes.find((f) => f.id === juncao.base);
+  const obterPerfis = useServerFn(listarPerfis);
+  const perfis = useQuery({ queryKey: ["perfis-configuracao"], queryFn: () => obterPerfis(), retry: false });
+  // Reconhecimento por assinatura (nome + colunas) dos perfis da aba; só propõe, nunca aplica sozinho.
+  const perfilReconhecido = useMemo(() => {
+    if (!destino || !fontes.length) return null;
+    const vazios = arquivosLeitura.filter((a) => a.situacao === "Ignorado").map((a) => a.nome);
+    const refs = (dominios.data ?? []).map((d) => ({ id: d.id, nome: d.nome }));
+    const opcoes = (perfis.data ?? []).filter((p) => p.aba === destino.aba).map((perfil) => {
+      const rec = reconhecer(perfil.definicao, fontes, vazios);
+      return { perfil, rec, previa: aplicarPerfil(`${perfil.nome} v${perfil.versao}`, perfil.definicao, rec, fontes, destino, refs) };
+    }).filter((o) => o.rec.arquivos.some((a) => a.papel === "base" && a.fonte));
+    return opcoes.sort((a, b) => Number(b.rec.reconhecido) - Number(a.rec.reconhecido) || b.previa.configurados - a.previa.configurados)[0] ?? null;
+  }, [destino, fontes, arquivosLeitura, perfis.data, dominios.data]);
+  function aplicarPerfilReconhecido() {
+    if (!perfilReconhecido || !destino) return;
+    if ((mapa.some((m) => temPreenchimento(m) || m.revisado) || juncao.ligacoes.length) && !window.confirm(`Substituir a configuração atual da aba "${nomeAba(destino.aba)}" pelo perfil ${perfilReconhecido.perfil.nome}? Campos revisados também serão substituídos por propostas do perfil.`)) return;
+    const { previa, perfil } = perfilReconhecido;
+    const chave = `${abaNome}/${frentePorAba[abaNome] ?? 0}`;
+    const obs = `Perfil ${perfil.nome} v${perfil.versao} aplicado: ${previa.configurados} de ${previa.total} campos como "Proposta do perfil". Confirme cada campo antes de aprovar.${previa.faltas.length ? ` Pendências: ${previa.faltas.slice(0, 5).join("; ")}.` : ""}`;
+    const e = { juncao: previa.juncao, mapa: previa.mapa, observacoes: obs, saida: null };
+    setJuncao(previa.juncao); setMapa(previa.mapa); setObservacoes(obs); setSaida(null); setCopiaPronta(null);
+    setEstados((x) => ({ ...x, [abaNome]: e })); setEstadosFrentes((x) => ({ ...x, [chave]: e }));
+    toast.success(`Perfil ${perfil.nome} aplicado. Gere a prévia e confirme os campos.`);
+    setPasso(3);
+  }
   const preenchidas = mapa.filter(m=>temPreenchimento(m)&&!fontesAusentes(m,fontes).length).length;
 
   const ehRoa = !!destino && colunasSaoRoa(destino.colunas.map((c) => c.codigo));
@@ -551,6 +579,7 @@ function Formatacao() {
         <div className="mb-3"><SeletorDocumentos processo="formatacao" selecionados={documentos} onChange={setDocumentos} /></div>
         {!destino || !fontes.length ? <p className="text-sm text-muted-foreground">Escolha a aba e envie as extrações nos passos anteriores.</p> : <>
           <p className="text-xs text-muted-foreground">Destino: {nomeAba(destino.aba)} · modelo {layout?.nome}.</p>
+          {perfilReconhecido && <CartaoPerfilReconhecido perfil={perfilReconhecido.perfil} reconhecimento={perfilReconhecido.rec} previa={perfilReconhecido.previa} onAplicar={aplicarPerfilReconhecido} desabilitado={lendo || !!ocupado} />}
           {(frentes.data?.[destino.aba]?.length ?? 0) > 1 && <label className="my-3 block space-y-2 text-xs"><span>Frente de destino dentro da aba</span><select aria-label="Frente de destino" className={sel} disabled={lendo || !!ocupado} value={frentePorAba[destino.aba] ?? 0} onChange={(e) => abrirFrente(Number(e.target.value))}>{frentes.data?.[destino.aba]?.map((f, i) => <option key={f.nome} value={i}>{f.nome}</option>)}</select><p className="text-muted-foreground">Cada frente tem seu DE × PARA. Aprovar complementa a mesma aba, preservando as outras frentes; contas fixas são localizadas por chave, não pela posição do arquivo.</p></label>}
           <div className="my-3 flex flex-wrap gap-2">{fontes.map((f) => <span key={f.id} className={`rounded px-2 py-1 text-xs ${usadas.has(f.id) ? "bg-primary/10 text-primary" : "bg-muted"}`}>{f.id} · {f.linhas.length} linhas</span>)}</div>
           <div className="my-3 grid gap-3 sm:grid-cols-2">
