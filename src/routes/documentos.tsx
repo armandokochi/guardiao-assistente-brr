@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,13 +60,13 @@ function Documentos() {
       return salvar({ data: { id: form.id, nome: form.nome, tipo: form.tipo, orgao: n(form.orgao), versao: n(form.versao), data_publicacao: n(form.data_publicacao), url_origem: n(form.url_origem), texto, arquivo: arq } });
     },
     onSuccess: () => { toast.success(form.id ? "Documento atualizado." : "Documento cadastrado e indexado."); setForm(VAZIO); setArquivo(null); qc.invalidateQueries({ queryKey: ["documentos"] }); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Erro ao salvar"),
+    onError: (e) => avisarErro(e instanceof Error ? e.message : "Erro ao salvar"),
   });
 
   const mExcluir = useMutation({
     mutationFn: (id: string) => excluir({ data: { id } }),
     onSuccess: () => { toast.success("Documento excluído."); qc.invalidateQueries({ queryKey: ["documentos"] }); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Erro ao excluir"),
+    onError: (e) => avisarErro(e instanceof Error ? e.message : "Erro ao excluir"),
   });
 
   const total = docs.reduce((n, d) => n + d.caracteres, 0);
@@ -141,12 +142,12 @@ function PainelVersoes({ doc, onClose }: { doc: DocumentoResumo; onClose: () => 
   const mBuscar = useMutation({
     mutationFn: () => buscar({ data: { id: doc.id, sites: sites.split(",").map((s) => s.trim()).filter(Boolean) } }),
     onSuccess: (b) => { toast[b.candidato ? "success" : "info"](b.candidato ? "Encontramos uma possível versão mais nova." : "Nenhuma versão mais nova encontrada."); atualizar(); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Erro na busca"),
+    onError: (e) => avisarErro(e instanceof Error ? e.message : "Erro na busca"),
   });
   const mDecidir = useMutation({
     mutationFn: (v: { buscaId: string; aceitar: boolean }) => decidir({ data: v }),
     onSuccess: (_r, v) => { toast.success(v.aceitar ? "Documento substituído. A versão anterior ficou no histórico." : "Sugestão recusada."); atualizar(); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Erro"),
+    onError: (e) => avisarErro(e instanceof Error ? e.message : "Erro"),
   });
 
   return (

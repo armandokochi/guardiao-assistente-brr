@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,7 +46,7 @@ function LayoutAneel() {
       setArquivo(f);
       setPrevia(await lerLayoutArquivo(f));
     } catch {
-      toast.error("Não foi possível ler o layout.");
+      avisarErro("Não foi possível ler o layout.");
     }
   }
 
@@ -60,12 +61,12 @@ function LayoutAneel() {
       setPrevia([]);
       qc.invalidateQueries({ queryKey: ["layouts-aneel"] });
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar."),
+    onError: (e) => avisarErro(e instanceof Error ? e.message : "Falha ao salvar."),
   });
   const atual = useMutation({
     mutationFn: (id: string) => definir({ data: { id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["layouts-aneel"] }),
-    onError: () => toast.error("Falha ao definir o layout atual."),
+    onError: () => avisarErro("Falha ao definir o layout atual."),
   });
 
   const visto = data.find((l) => l.id === verId) ?? data.find((l) => l.atual);
@@ -101,7 +102,7 @@ function LayoutAneel() {
                   <TableCell>{l.atual ? <Badge>Atual</Badge> : <Button size="sm" variant="outline" onClick={() => atual.mutate(l.id)}>Tornar atual</Button>}</TableCell>
                   <TableCell>
                     {l.arquivo_nome && (
-                      <Button size="sm" variant="ghost" aria-label={`Baixar ${l.nome}`} onClick={async () => { try { window.open((await baixar({ data: { id: l.id } })).url, "_blank"); } catch { toast.error("Arquivo indisponível."); } }}>
+                      <Button size="sm" variant="ghost" aria-label={`Baixar ${l.nome}`} onClick={async () => { try { window.open((await baixar({ data: { id: l.id } })).url, "_blank"); } catch { avisarErro("Arquivo indisponível."); } }}>
                         <Download className="h-4 w-4" />
                       </Button>
                     )}

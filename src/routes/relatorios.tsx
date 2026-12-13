@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -80,7 +81,7 @@ function Relatorios() {
       qc.invalidateQueries({ queryKey: ["achados", procId] });
       toast.success("Comparação registrada na auditoria.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha na comparação.");
+      avisarErro(e instanceof Error ? e.message : "Falha na comparação.");
     } finally {
       setComparando(false);
     }
@@ -103,7 +104,7 @@ function Relatorios() {
       const corpo = itens.slice(0, 400).map((a) => `- ${a.regra_codigo} | ${a.severidade} | linha ${a.linha + 1} ${a.coluna} | original ${mostrar(a.valor_original)} | ${STATUS[a.status]} | final ${mostrar(a.valor_final)} | ${a.comentario}`).join("\n");
       setTexto((await gerar({ data: { distribuidora: proc.distribuidora ?? "—", analises: `Processamento ${proc.nome} (aba ${proc.aba}, ${proc.linhas} linhas). ${itens.length} apontamentos: ${conta("aceito")} aceitos, ${conta("recusado")} recusados, ${conta("pendente")} pendentes.\n${corpo}` } })).texto);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao gerar relatório");
+      avisarErro(e instanceof Error ? e.message : "Erro ao gerar relatório");
     } finally {
       setCarregando(false);
     }

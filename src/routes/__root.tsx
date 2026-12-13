@@ -1,3 +1,4 @@
+import { Alertas } from "@/components/Alertas";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -148,7 +149,7 @@ function RootComponent() {
               <div className="min-w-0 flex-1"><ContextoTrabalho /></div>
               <div className="flex min-w-0 items-center gap-2.5 text-xs text-foreground"><UserRound className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="max-w-64 truncate">{user.displayName ?? user.email}</span></div>
             </header>
-            <main className="min-w-0 flex-1 px-4 py-7 sm:px-6 md:px-6 md:py-8"><Migalhas /><Outlet /></main>
+            <main className="min-w-0 flex-1 px-4 py-7 sm:px-6 md:px-6 md:py-8"><Migalhas /><Alertas /><Outlet /></main>
           </div>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, Link, useBlocker, type ErrorComponentProps } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { queryOptions, useSuspenseQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +34,7 @@ function DocumentosPadrao() {
   const itens = rascunho ?? itensPadrao(docs);
   const gravar = useMutation({ mutationFn: () => salvar({ data: { itens } }),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['documentos'] }); setRascunho(null); toast.success('Padrões salvos para toda a equipe. Seleções manuais e conversas existentes foram preservadas.'); },
-    onError: e => toast.error(e.message),
+    onError: e => avisarErro(e.message),
   });
   useBlocker({ shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && rascunho !== null && !window.confirm('Sair sem salvar as marcações de documentos padrão?'), enableBeforeUnload: rascunho !== null });
   function marcar(id: string, processo: ProcessoDocumentos, checked: boolean) {

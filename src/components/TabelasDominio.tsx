@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -34,11 +35,11 @@ export function TabelasDominio() {
     setMotivo(existente ? "Reimportação a partir do documento oficial" : "Importação inicial a partir do documento oficial");
     toast.info(`${t.linhas.length} linhas lidas. Revise e salve para criar uma nova versão.`);
   };
-  const leitura = useMutation({ mutationFn: () => importar({ data: { documentoId: doc, modelo, ...(aba ? { aba } : {}), ...(modelo === "generica" ? { nome, colunasChave: lista(chaves), colunasResultado: lista(resultados) } : {}) } }), onSuccess: (r) => receber(r.tabela), onError: (e) => toast.error(e.message) });
+  const leitura = useMutation({ mutationFn: () => importar({ data: { documentoId: doc, modelo, ...(aba ? { aba } : {}), ...(modelo === "generica" ? { nome, colunasChave: lista(chaves), colunasResultado: lista(resultados) } : {}) } }), onSuccess: (r) => receber(r.tabela), onError: (e) => avisarErro(e.message) });
   const gravar = useMutation({
     mutationFn: () => salvar({ data: { ...(edicao!.id ? { id: edicao!.id } : {}), versaoAnterior: edicao!.versao, nome: edicao!.nome, descricao: edicao!.descricao, colunasChave: edicao!.colunasChave, colunasResultado: edicao!.colunasResultado, linhas: edicao!.linhas, motivo } }),
     onSuccess: (t) => { abrir(t); qc.invalidateQueries({ queryKey: CHAVE_DOMINIOS }); qc.invalidateQueries({ queryKey: ["tabelas-dominio-versoes"] }); toast.success(`Tabela salva · versão ${t.versao}.`); },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => avisarErro(e.message),
   });
   const colunas = edicao ? [...edicao.colunasChave, ...edicao.colunasResultado] : [];
   const visiveis = useMemo(() => (edicao?.linhas ?? []).map((l, i) => ({ l, i })).filter(({ l }) => !filtro || Object.values(l.valores).some((v) => String(v ?? "").toUpperCase().includes(filtro.toUpperCase()))).slice(0, 150), [edicao, filtro]);
@@ -58,7 +59,7 @@ export function TabelasDominio() {
         {modelo === "generica" && <><label className="text-xs">Nome da tabela<Input aria-label="Nome da nova tabela" value={nome} onChange={(e) => setNome(e.target.value)} /></label><label className="text-xs">Colunas de chave (separadas por vírgula)<Input aria-label="Colunas de chave" value={chaves} onChange={(e) => setChaves(e.target.value)} /></label><label className="text-xs">Colunas de resultado<Input aria-label="Colunas de resultado" value={resultados} onChange={(e) => setResultados(e.target.value)} /></label></>}
       </div>
       <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" disabled={!doc || leitura.isPending || (modelo === "generica" && (!nome || !lista(chaves).length || !lista(resultados).length))} onClick={() => leitura.mutate()}>{leitura.isPending ? "Lendo documento…" : "Ler documento"}</Button>
-        <label className="text-xs">Ou planilha local (usa as colunas acima)<input aria-label="Planilha de domínio" type="file" accept=".csv,.txt,.xlsx,.xls,.xlsb" className="block text-xs" disabled={!nome || !lista(chaves).length || !lista(resultados).length} onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { receber(tabelaGenerica(nome, lerPlanilhaDominio(new Uint8Array(await f.arrayBuffer()), f.name, aba || undefined), lista(chaves), lista(resultados), f.name)); } catch { toast.error("Não foi possível ler a planilha."); } e.target.value = ""; }} /></label>
+        <label className="text-xs">Ou planilha local (usa as colunas acima)<input aria-label="Planilha de domínio" type="file" accept=".csv,.txt,.xlsx,.xls,.xlsb" className="block text-xs" disabled={!nome || !lista(chaves).length || !lista(resultados).length} onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { receber(tabelaGenerica(nome, lerPlanilhaDominio(new Uint8Array(await f.arrayBuffer()), f.name, aba || undefined), lista(chaves), lista(resultados), f.name)); } catch { avisarErro("Não foi possível ler a planilha."); } e.target.value = ""; }} /></label>
         <Button size="sm" variant="outline" onClick={() => { setEdicao({ nome: "Nova tabela", descricao: "", colunasChave: ["CHAVE"], colunasResultado: ["RESULTADO"], linhas: [], versao: 0 }); setMotivo("Criação manual"); }}>Criar tabela vazia</Button></div>
     </details>
 

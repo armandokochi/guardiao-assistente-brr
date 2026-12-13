@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { documentosPadrao } from "@/lib/documentos-padrao";
 import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { PASSOS, passoAtual, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
@@ -26,6 +27,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Cabecalho } from "@/components/Markdown";
+import { GLOSSARIO, Glossario, type TermoGlossario } from "@/components/Glossario";
 import { Selecao } from "@/components/Selecao";
 import { SeletorDocumentos, useDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
@@ -61,7 +63,7 @@ function Formatacao() {
   const qc = useQueryClient();
   const inicial = qc.getQueryData<EspacoFormatacao>(ESPACO_FORMATACAO);
   const registrar = useServerFn(registrarCatalogo);
-  const registro = useMutation({ mutationFn: (lista: Fonte[]) => registrar({data:catalogar(lista)}), onSuccess:()=>qc.invalidateQueries({queryKey:["catalogo-de-para"]}), onError:()=>toast.error("Não foi possível atualizar o catálogo histórico. Os arquivos carregados foram preservados.") });
+  const registro = useMutation({ mutationFn: (lista: Fonte[]) => registrar({data:catalogar(lista)}), onSuccess:()=>qc.invalidateQueries({queryKey:["catalogo-de-para"]}), onError:()=>avisarErro("Não foi possível atualizar o catálogo histórico. Os arquivos carregados foram preservados.") });
   const listarL = useServerFn(listarLayouts);
   const listarP = useServerFn(listarProcessamentos);
   const sugerir = useServerFn(sugerirMapeamentoIA);
@@ -89,7 +91,7 @@ function Formatacao() {
   const obterFrentes = useServerFn(listarFrentesLayout);
   const frentes = useQuery({ queryKey: ["frentes-layout", layout?.id], queryFn: () => obterFrentes({ data: { id: layout!.id } }), enabled: !!layout, retry: false });
   const [frentePorAba, setFrentePorAba] = useState<Record<string, number>>(inicial?.frentePorAba ?? {});
-  const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
+  const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => avisarErro(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
   const abas = layout ? abasPermitidas(layout.estrutura, layout.abas_habilitadas).filter(a => a.colunas.length) : [];
   const [abaNome, setAbaNome] = useState(inicial?.abaNome ?? "");
   const destinoBase = abas.find((a) => a.aba === abaNome);
@@ -180,7 +182,7 @@ function Formatacao() {
 
   async function escolher(files: FileList | null) {
     if (!files?.length || leitura.current || ocupado) return;
-    if (!selecionadas.some(nome => abas.some(a => a.aba === nome))) { toast.error("Selecione pelo menos uma aba Aneel de destino antes de enviar as extrações."); return; }
+    if (!selecionadas.some(nome => abas.some(a => a.aba === nome))) { avisarErro("Selecione pelo menos uma aba Aneel de destino antes de enviar as extrações."); return; }
     if (selecaoDocumentos === null) setDocumentos(documentos);
     const arquivos = [...files];
     const controle = new AbortController();
@@ -208,7 +210,7 @@ function Formatacao() {
       setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Aguardando" || item.situacao === "Lendo"
         ? { ...item, situacao: "Não lido", detalhe: "Lote interrompido por falha de leitura." }
         : item.situacao === "Lido" ? { ...item, detalhe: `${item.detalhe} · Não incluído: corrija o erro e reenvie o lote.` } : item));
-      toast.error(e instanceof Error ? e.message : "Não foi possível ler um dos arquivos.");
+      avisarErro(e instanceof Error ? e.message : "Não foi possível ler um dos arquivos.");
     } finally {
       leitura.current = null;
       if (!controle.signal.aborted) setLendo(false);
@@ -219,14 +221,14 @@ function Formatacao() {
     if ((fontes.length || saida || selecionadas.length || antigo) && !window.confirm("Carregar este processamento para revisão? O resultado em revisão será substituído; suas extrações atuais serão preservadas.")) return;
     setCarregandoAntigo(true);
     try { setAntigo(await recuperar({ data: { id } })); }
-    catch (erro) { toast.error(erro instanceof Error ? erro.message : "Não foi possível recuperar o processamento."); }
+    catch (erro) { avisarErro(erro instanceof Error ? erro.message : "Não foi possível recuperar o processamento."); }
     finally { setCarregandoAntigo(false); }
   }
 
   async function carregarSoConfiguracoes(id: string, aba: string) {
     const atual = abas.find((a) => a.aba === aba);
-    if (!atual) { toast.error("Esta aba não existe no layout atual. Confira o Layout Aneel antes de continuar."); return; }
-    if (!fontes.length) { toast.error("Envie as extrações antes de carregar as configurações."); return; }
+    if (!atual) { avisarErro("Esta aba não existe no layout atual. Confira o Layout Aneel antes de continuar."); return; }
+    if (!fontes.length) { avisarErro("Envie as extrações antes de carregar as configurações."); return; }
     const existente = aba === abaNome ? { mapa, juncao, saida } : estados[aba];
     if (existente && (existente.mapa.some(temPreenchimento) || existente.juncao.ligacoes.length || existente.saida) && !window.confirm(`Substituir as configurações da aba "${nomeAba(aba)}"? A prévia desta aba será limpa; as outras abas e o processamento antigo serão preservados.`)) return;
     setCarregandoAntigo(true);
@@ -240,14 +242,14 @@ function Formatacao() {
       setAbaNome(aba); setJuncao(config.juncao); setMapa(config.mapa.map((m) => ({ ...m, revisado: true }))); setSaida(null);
       setObservacoes(`Configurações reaproveitadas de "${anterior.nome}". Revise todas as origens e ligações antes de aprovar.`);
       toast.success("Configurações carregadas na aba atual. Revise e gere uma nova prévia.");
-    } catch (erro) { toast.error(erro instanceof Error ? erro.message : "Não foi possível carregar as configurações."); }
+    } catch (erro) { avisarErro(erro instanceof Error ? erro.message : "Não foi possível carregar as configurações."); }
     finally { setCarregandoAntigo(false); }
   }
 
   function reaproveitarAntigo() {
     if (!antigo) return;
     const atual = abas.find((a) => a.aba === antigo.destino.aba);
-    if (!atual) { toast.error("Esta aba não existe no layout atual. Confira o Layout Aneel antes de continuar."); return; }
+    if (!atual) { avisarErro("Esta aba não existe no layout atual. Confira o Layout Aneel antes de continuar."); return; }
     if ((mapa.some(temPreenchimento) || saida || selecionadas.length) && !window.confirm("Substituir o trabalho atual da Formatação pelas configurações deste processamento? O registro antigo não será alterado.")) return;
     try {
       const config = reaproveitarConfiguracoes(antigo, fontes, atual);
@@ -255,7 +257,7 @@ function Formatacao() {
       setJuncao(config.juncao); setMapa(config.mapa.map((m) => ({ ...m, revisado: true }))); setSaida(null);
       setObservacoes(`Configurações reaproveitadas de "${antigo.nome}". Revise todas as origens e ligações antes de aprovar.`);
       toast.success("Configurações reaproveitadas. Revise o mapeamento e gere uma nova prévia.");
-    } catch (erro) { toast.error(erro instanceof Error ? erro.message : "Falha ao reaproveitar configurações."); }
+    } catch (erro) { avisarErro(erro instanceof Error ? erro.message : "Falha ao reaproveitar configurações."); }
   }
 
   async function proporAbas(lista: Fonte[], automatico: boolean) {
@@ -297,7 +299,7 @@ function Formatacao() {
           if (nome === abaNome) { setJuncao(novaJuncao); setMapa(novoMapa); setObservacoes(guardados[nome]!.observacoes); setSaida(null); }
         } catch (e) {
           if (!montado.current) return;
-          toast.error(`${nomeAba(nome)}: ${e instanceof Error ? e.message : "Falha na sugestão."} Os arquivos foram preservados. Use Sugerir com IA para tentar novamente.`);
+          avisarErro(`${nomeAba(nome)}: ${e instanceof Error ? e.message : "Falha na sugestão."} Os arquivos foram preservados. Use Sugerir com IA para tentar novamente.`);
           // Do not replay inference or keep spending after a failed/unknown outcome.
           setProgressoIA("Sugestão interrompida. Arquivos e propostas anteriores preservados; abas restantes aguardam sugestão.");
           return;
@@ -320,13 +322,13 @@ function Formatacao() {
       setObservacoes(`Mapeamento reaproveitado de "${r.nome}" (${new Date(r.created_at).toLocaleDateString("pt-BR")}).`);
       setSaida(null);
     } catch {
-      toast.error("Não foi possível ler o último mapeamento.");
+      avisarErro("Não foi possível ler o último mapeamento.");
     }
   }
 
   function gerar() {
     if (!destino) return;
-    try { const { rastros: _r, ...r } = consolidar(fontes, juncao, mapa, destino, { dominios: dominios.data ?? [] }); setSaida(r); } catch (e) { toast.error(e instanceof Error ? e.message : "Falha na junção."); }
+    try { const { rastros: _r, ...r } = consolidar(fontes, juncao, mapa, destino, { dominios: dominios.data ?? [] }); setSaida(r); } catch (e) { avisarErro(e instanceof Error ? e.message : "Falha na junção."); }
   }
 
   async function aprovar() {
@@ -365,7 +367,7 @@ function Formatacao() {
       qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
       toast.success("Preenchimento aprovado e salvo. A cópia do layout está pronta para baixar e a entrega foi atualizada.");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha ao salvar.");
+      avisarErro(e instanceof Error ? e.message : "Falha ao salvar.");
     } finally {
       setOcupado(""); setProgresso(null);
     }
@@ -415,7 +417,7 @@ function Formatacao() {
       for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome);
       setBaixado(true);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
+      avisarErro(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
     } finally { setBaixandoEntrega(false); setProgresso(null); }
   }
 
@@ -436,6 +438,11 @@ function Formatacao() {
     <div className="workspace-page">
       {dialogoIA}
       <Cabecalho titulo="Formatação para o modelo Aneel" subtitulo="Assistente em 7 passos: escolha a entrega, envie as extrações, revise o DE × PARA, confira a prévia e as críticas, aprove e baixe a cópia do layout." />
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Glossário">
+        <span className="font-medium">Glossário:</span>
+        {(Object.keys(GLOSSARIO) as TermoGlossario[]).map((t) => <span key={t} className="inline-flex items-center gap-0.5">{t}<Glossario termo={t} /></span>)}
+        {(fontes.length > 0 || (!!saida && !copiaPronta)) && <span role="status" className="ml-auto inline-flex items-center gap-1 rounded-full border border-warning px-2 py-0.5 font-medium text-foreground">● Alterações não salvas{saida && !copiaPronta ? " · prévia não aprovada" : " · arquivos só nesta sessão"}</span>}
+      </div>
       {layouts.isError && <p className="text-sm text-destructive">Não foi possível carregar o layout Aneel.</p>}
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
       {layout && <p className="mt-4 text-xs text-muted-foreground">{entregaSelecionada ? `${abas.length} abas ativas nesta entrega; a seleção administrativa também atualiza suas pendências e conclusão.` : `${abas.length} abas habilitadas para novos preenchimentos.`} <Link to="/configuracao-administrativa" className="text-primary underline">Configuração administrativa</Link></p>}
@@ -499,6 +506,7 @@ function Formatacao() {
           <p role="status" className="my-2 flex items-center gap-2 text-xs text-muted-foreground">
             {lendo && <Loader2 className="h-4 w-4 animate-spin" />}
             {lendo ? `Lendo arquivos: ${arquivosLeitura.filter((a) => ["Lido", "Ignorado", "Erro"].includes(a.situacao)).length} de ${arquivosLeitura.length} finalizados.` : `Leitura finalizada: ${arquivosLeitura.filter((a) => a.situacao === "Carregado").length} arquivo(s) carregado(s), ${arquivosLeitura.filter((a) => a.situacao === "Ignorado").length} ignorado(s).`}
+                      {lendo && <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => { leitura.current?.abort(); leitura.current = null; setLendo(false); setArquivosLeitura((l) => l.map((it) => ["Aguardando", "Lendo", "Lido"].includes(it.situacao) ? { ...it, situacao: "Não lido", detalhe: "Leitura cancelada: nada deste lote foi incluído." } : it)); toast.info("Leitura cancelada. Os arquivos já carregados foram mantidos; envie o lote de novo quando quiser."); }}>Cancelar leitura</Button>}
           </p>
           <ul className="max-h-72 space-y-2 overflow-y-auto" aria-label="Lista de arquivos selecionados">
             {arquivosLeitura.map((arquivo, i) => (
@@ -575,6 +583,7 @@ function Formatacao() {
             {resultadoRoa.achados.slice(0, 30).map((a, i) => <p key={i} className={a.severidade === "Alta" ? "text-destructive" : "text-muted-foreground"}>{a.regra_codigo} · linha {a.linha + 1} · {a.coluna}: {a.comentario}</p>)}
             {resultadoRoa.achados.length > 30 && <p className="text-muted-foreground">… e mais {resultadoRoa.achados.length - 30}. A lista completa e a decisão por achado ficam na Análise após aprovar.</p>}
             {!!resultadoRoa.obras.length && <div className="overflow-x-auto"><p className="mb-1 font-medium">Conciliação por obra</p><Table><TableHeader><TableRow><TableHead>Obra</TableHead><TableHead>ROA</TableHead><TableHead>Origem</TableHead><TableHead>Diferença</TableHead><TableHead>Saldo</TableHead></TableRow></TableHeader><TableBody>{resultadoRoa.obras.slice(0, 50).map((o) => <TableRow key={o.obra}><TableCell>{o.obra}</TableCell><TableCell>{o.roa.toLocaleString("pt-BR")}</TableCell><TableCell>{o.origem.toLocaleString("pt-BR")}</TableCell><TableCell className={o.diferenca ? "text-destructive" : ""}>{o.diferenca.toLocaleString("pt-BR")}</TableCell><TableCell>{o.saldo === null ? "—" : o.saldo.toLocaleString("pt-BR")}</TableCell></TableRow>)}</TableBody></Table></div>}
+            {resultadoRoa.achados.some((a) => a.severidade === "Alta") && !ciente && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs"><p><strong>Bloqueado · Causa:</strong> {resultadoRoa.achados.filter((a) => a.severidade === "Alta").length} crítica(s) de severidade alta na prévia.</p><p><strong>O que fazer:</strong> corrija a configuração (passo 3) e gere a prévia de novo, ou revise as críticas e marque a confirmação abaixo para prosseguir. A prévia e os arquivos foram mantidos.</p></div>}
             {resultadoRoa.achados.some((a) => a.severidade === "Alta") && <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Revisei as críticas de severidade alta e quero prosseguir para a aprovação</label>}
           </div>}
         </>}
@@ -591,14 +600,14 @@ function Formatacao() {
           </ul>}
           {entregaId && <label className="m-3 block space-y-2 text-xs"><span>Chaves Aneel para complementar a aba (combinação única)</span><select aria-label="Chaves Aneel para complementar" multiple className={sel} value={chavesPorAba[destino.aba] ?? []} onChange={(e) => setChavesPorAba({ ...chavesPorAba, [destino.aba]: [...e.target.selectedOptions].map((o) => o.value) })}>{destino.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select><p className="text-muted-foreground">Ao complementar uma aba já aprovada, use as mesmas chaves. Valores existentes e linhas anteriores são preservados; conflitos impedem o salvamento.</p></label>}
           <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado}>
-            {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar, salvar e preparar cópia
+            {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar e salvar
           </Button>
         </div>}
       </div>
       <div className={visivel === 6 ? "" : "hidden"}>
         {titulo(6, "Baixe a cópia do layout: parcial (o que já foi aprovado) ou final (exige cobertura completa ou justificativas aprovadas).")}
         <div className="flex flex-wrap gap-2">
-          {copiaPronta && <Button onClick={() => { copiaPronta(); setBaixado(true); }}>Baixar cópia do layout preenchida</Button>}
+          {copiaPronta && <Button onClick={() => { copiaPronta(); setBaixado(true); }}>Baixar cópia do layout</Button>}
           {entregaId && <Button variant="outline" disabled={baixandoEntrega} onClick={() => baixarEntrega(false)}>Baixar entrega parcial</Button>}
           {entregaId && <Button variant="outline" disabled={baixandoEntrega} onClick={() => baixarEntrega(true)}>Baixar entrega final</Button>}
         </div>

@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import { useQuery } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado }: Pro
 
   async function abrir(files: FileList | null, fazer: (f: FonteAuxiliar[]) => void) {
     if (!files?.length) return;
-    try { fazer(await Promise.all([...files].map(lerFonte))); } catch { toast.error("Não foi possível ler o arquivo."); }
+    try { fazer(await Promise.all([...files].map(lerFonte))); } catch { avisarErro("Não foi possível ler o arquivo."); }
   }
   const vazios = config?.vaziosEsperados ?? [];
   const setVazios = (v: VazioEsperado[]) => setRascunho({ ...(config ?? {}), vaziosEsperados: v });
@@ -62,7 +63,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado }: Pro
     if (!layoutId || !config) return;
     setSalvando(true);
     try { await salvar({ data: { layoutId, aba, config } }); await cfg.refetch(); setRascunho(null); toast.success("Configuração das críticas salva. A cobertura passa a usar estes vazios esperados."); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao salvar."); }
+    catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao salvar."); }
     finally { setSalvando(false); }
   }
 

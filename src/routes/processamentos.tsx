@@ -1,8 +1,10 @@
+import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/Estados";
 import { descreverCalculo } from "@/lib/calculos-formatacao";
 import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { paresLigacao, temPreenchimento } from "@/lib/formatacao";
 import { nomeAba } from "@/lib/siglas-aneel";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -61,7 +63,9 @@ function Processamentos() {
   return (
     <div className="space-y-4">
       <Cabecalho titulo="Processamentos" subtitulo="Revise cada passo de um processamento: layout, junção, mapeamento aprovado, críticas e comparações com a nova extração." />
-      {lista.isError && <p className="text-sm text-destructive">Não foi possível listar os processamentos.</p>}
+      {lista.isPending && <EstadoCarregando rotulo="Carregando processamentos…" />}
+      {lista.isError && <EstadoErro titulo="Não foi possível listar os processamentos." erro={lista.error} acao={<Button size="sm" variant="outline" onClick={() => lista.refetch()}>Tentar de novo</Button>} />}
+      {lista.data && !lista.data.length && <EstadoVazio mensagem="Nenhum processamento salvo ainda." acao={<Button asChild size="sm"><Link to="/formatacao">Ir para a Formatação Aneel</Link></Button>} />}
       <label className="block max-w-xl space-y-1 text-sm">
         <span className="text-muted-foreground">Processamento</span>
         <select aria-label="Processamento" className="h-9 w-full rounded-md border border-input bg-background px-2" value={id} onChange={(e) => setId(e.target.value)}>
@@ -69,7 +73,7 @@ function Processamentos() {
           {lista.data?.map((p) => <option key={p.id} value={p.id}>{p.nome} · {nomeAba(p.aba)} · {data(p.created_at)}</option>)}
         </select>
       </label>
-      {det.isError && <p className="text-sm text-destructive">Não foi possível abrir o processamento.</p>}
+      {det.isError && <EstadoErro titulo="Não foi possível abrir o processamento." erro={det.error} acao={<Button size="sm" variant="outline" onClick={() => det.refetch()}>Tentar de novo</Button>} />}
       {d && (
         <>
           <div className="flex flex-wrap gap-2 text-xs">

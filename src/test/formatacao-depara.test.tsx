@@ -72,7 +72,7 @@ describe("DE × PARA inicial com IA", () => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
   expect(screen.getByRole("cell", { name: "20" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeEnabled();
  });
 });
 

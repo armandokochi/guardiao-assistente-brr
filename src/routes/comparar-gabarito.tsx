@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
 import * as XLSX from "xlsx";
@@ -39,7 +40,7 @@ function CompararGabarito() {
       const ler = async (f: File) => lerTabelaComChave(XLSX.read(await f.arrayBuffer(), { cellDates: true }), chave);
       const [g, e] = await Promise.all([ler(gerado), ler(esperado)]);
       setRes(compararComGabarito(g, e, { chave, ignorar: ignorar.split(/[;,]/).map((s) => s.trim()).filter(Boolean) }));
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao comparar."); }
+    } catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao comparar."); }
     finally { setOcupado(false); }
   }
   function baixar() {

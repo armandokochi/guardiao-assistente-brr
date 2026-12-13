@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { documentosPadrao } from "@/lib/documentos-padrao";
 import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { nomeAba } from "@/lib/siglas-aneel";
@@ -24,6 +25,7 @@ import { colunasSaoRoa } from "@/lib/roa";
 import { colunasUsadasPorArquivo, criticasRoa, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import type { ConfigCriticasAba } from "@/lib/criticas-config";
 import { CriticasRoa } from "@/components/CriticasRoa";
+import { useConfirmarIA } from "@/components/ConfirmarIA";
 
 export const Route = createFileRoute("/analise")({
   head: () => ({
@@ -68,6 +70,7 @@ function Analise() {
   // null mantém o padrão automático; [] representa a escolha explícita de nenhum.
   const documentos = selecaoDocumentos ?? documentosPadrao(documentosDisponiveis.data ?? [], "analise");
   const [rodando, setRodando] = useState(false);
+  const ia = useConfirmarIA();
   const [pagina, setPagina] = useState(0);
   const [celula, setCelula] = useState<{ linha: number; coluna: string } | null>(null);
   const [filtro, setFiltro] = useState<"pendente" | "todos">("pendente");
@@ -99,6 +102,7 @@ function Analise() {
 
   async function rodar() {
     if (!proc.data) return;
+    if (!(await ia.confirmar())) return;
     if (selecaoDocumentos === null) setDocumentos(documentos);
     setRodando(true);
     try {
@@ -107,7 +111,7 @@ function Analise() {
       toast.success(`${r.total} achados (${r.ia} pela IA). A IA leu ${r.linhasVistasIA} de ${r.totalLinhas} linhas; as checagens automáticas cobrem todas.`);
       qc.invalidateQueries({ queryKey: ["achados", procId] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha na análise.");
+      avisarErro(e instanceof Error ? e.message : "Falha na análise.");
     } finally {
       setRodando(false);
     }
@@ -118,6 +122,7 @@ function Analise() {
   const daEntrega = (processamentos.data ?? []).filter((p) => entregaDoProc && p.entrega_id === entregaDoProc);
   const ultimaPorAba = [...new Map([...daEntrega].reverse().map((p) => [p.aba, p])).values()];
   async function rodarEntrega() {
+    if (!(await ia.confirmar())) return;
     if (selecaoDocumentos === null) setDocumentos(documentos);
     setRodando(true);
     let total = 0;
@@ -131,7 +136,7 @@ function Analise() {
       }
       toast.success(`${ultimaPorAba.length} abas analisadas, ${total} achados. Escolha cada aba na lista para decidir.`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha na análise da entrega.");
+      avisarErro(e instanceof Error ? e.message : "Falha na análise da entrega.");
     } finally {
       setRodando(false);
     }
@@ -145,7 +150,7 @@ function Analise() {
       qc.invalidateQueries({ queryKey: ["achados", procId] });
       if (aceitar) qc.invalidateQueries({ queryKey: ["processamento", procId] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha ao decidir.");
+      avisarErro(e instanceof Error ? e.message : "Falha ao decidir.");
     }
   }
 
@@ -155,6 +160,7 @@ function Analise() {
 
   return (
     <div className="workspace-page">
+      {ia.dialogo}
       <Cabecalho titulo="Análise de planilhas" subtitulo="Escolha um processamento gerado na Formatação Aneel, aplique as regras e decida cada crítica. Aceitar corrige a célula; recusar mantém o valor original. Tudo fica registrado na auditoria." />
       {processamentos.data && !processamentos.data.length && <p className="text-sm">Nenhum processamento. Gere um em <Link to="/formatacao" className="underline">Formatação Aneel</Link>.</p>}
       {processamentos.isError && <p className="text-sm text-destructive">Não foi possível carregar os processamentos.</p>}

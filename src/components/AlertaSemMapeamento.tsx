@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,8 +18,8 @@ export function AlertaSemMapeamento({ itens, tabelas }: { itens: SemMapeamento[]
   const salvar = useServerFn(salvarTabelaDominio), sugerir = useServerFn(sugerirLinhasDominio);
   const [novas, setNovas] = useState<Record<string, LinhaDominio[]>>({});
   const porTabela = [...new Set(itens.map((i) => i.tabela))];
-  const ia = useMutation({ mutationFn: (t: TabelaDominio) => sugerir({ data: { tabelaId: t.id, faltantes: itens.filter((i) => i.tabela === t.nome).slice(0, 30) } }), onSuccess: (r, t) => { setNovas({ ...novas, [t.nome]: r }); toast.info("Sugestões da IA marcadas como Premissa (validar). Revise antes de salvar."); }, onError: (e) => toast.error(e.message) });
-  const gravar = useMutation({ mutationFn: (t: TabelaDominio) => salvar({ data: { id: t.id, versaoAnterior: t.versao, nome: t.nome, descricao: t.descricao, colunasChave: t.colunasChave, colunasResultado: t.colunasResultado, linhas: [...t.linhas, ...(novas[t.nome] ?? [])], motivo: `Inclusão de ${novas[t.nome]?.length ?? 0} valor(es) sem mapeamento encontrados na Formatação` } }), onSuccess: (r) => { setNovas({ ...novas, [r.nome]: [] }); qc.invalidateQueries({ queryKey: CHAVE_DOMINIOS }); toast.success(`Tabela ${r.nome} salva · versão ${r.versao}. Gere a prévia novamente.`); }, onError: (e) => toast.error(e.message) });
+  const ia = useMutation({ mutationFn: (t: TabelaDominio) => sugerir({ data: { tabelaId: t.id, faltantes: itens.filter((i) => i.tabela === t.nome).slice(0, 30) } }), onSuccess: (r, t) => { setNovas({ ...novas, [t.nome]: r }); toast.info("Sugestões da IA marcadas como Premissa (validar). Revise antes de salvar."); }, onError: (e) => avisarErro(e.message) });
+  const gravar = useMutation({ mutationFn: (t: TabelaDominio) => salvar({ data: { id: t.id, versaoAnterior: t.versao, nome: t.nome, descricao: t.descricao, colunasChave: t.colunasChave, colunasResultado: t.colunasResultado, linhas: [...t.linhas, ...(novas[t.nome] ?? [])], motivo: `Inclusão de ${novas[t.nome]?.length ?? 0} valor(es) sem mapeamento encontrados na Formatação` } }), onSuccess: (r) => { setNovas({ ...novas, [r.nome]: [] }); qc.invalidateQueries({ queryKey: CHAVE_DOMINIOS }); toast.success(`Tabela ${r.nome} salva · versão ${r.versao}. Gere a prévia novamente.`); }, onError: (e) => avisarErro(e.message) });
   if (!itens.length) return null;
   return <div role="alert" className="space-y-3 rounded-md border border-destructive/50 p-3 text-xs">
     <p className="font-medium text-destructive">Valores do DE sem mapeamento nas tabelas de domínio: {itens.reduce((t, i) => t + i.linhas, 0)} linha(s) afetada(s).</p>

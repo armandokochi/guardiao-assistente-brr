@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Trash2, Plus, Pencil, X } from "lucide-react";
@@ -33,7 +34,7 @@ function Distribuidoras() {
 
   function salvar() {
     const erro = validarDistribuidora(cod, sigla, nome, lista, editando);
-    if (erro) { toast.error(erro); return; }
+    if (erro) { avisarErro(erro); return; }
     const item: Distribuidora = { id: editando ?? crypto.randomUUID(), cod_empresa: Number(cod), sigla: sigla.trim().toUpperCase(), nome_empresa: nome.trim() };
     const nova = editando ? lista.map((d) => (d.id === editando ? item : d)) : [...lista, item];
     setLista(nova.sort((a, b) => a.cod_empresa - b.cod_empresa));

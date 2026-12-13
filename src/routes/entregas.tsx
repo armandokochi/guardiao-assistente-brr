@@ -1,3 +1,5 @@
+import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/Estados";
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { useServerFn } from "@tanstack/react-start";
@@ -62,7 +64,7 @@ function Entregas() {
   const nova = useMutation({
     mutationFn: () => criar({ data: { distribuidora: dist, referencia: ref, tipo_laudo: tipo } }),
     onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setId(r.id); toast.success("Entrega aberta."); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao abrir a entrega."),
+    onError: (e) => avisarErro(e instanceof Error ? e.message : "Falha ao abrir a entrega."),
   });
   const trocar = useMutation({
     mutationFn: (v: { aba: string; processamento: string }) => escolher({ data: { id, ...v } }),
@@ -77,7 +79,7 @@ function Entregas() {
   const decisao = useMutation({
     mutationFn: (v: { aba: string; coluna: string; justificativa: string; revogar: boolean }) => justificar({ data: { id, ...v } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["entrega", id] }); qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setArquivoPronto(null); setTextoJust(""); toast.success("Decisão registrada. Campos permanecem vazios e o progresso será recalculado."); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível registrar a decisão."),
+    onError: (e) => avisarErro(e instanceof Error ? e.message : "Não foi possível registrar a decisão."),
   });
   useEffect(() => { setArquivoPronto(null); setAbaJust(""); setColunaJust(""); setTextoJust(""); }, [id, det.data?.entrega.abas.join("|")]);
 
@@ -101,7 +103,7 @@ function Entregas() {
       const inicio = Date.now();
       setArquivoPronto(await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio })));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
+      avisarErro(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
     } finally {
       setBaixando(false); setProgresso(null);
     }
@@ -144,8 +146,9 @@ function Entregas() {
         </Card>
       )}
 
-      {entregas.isError && <p className="mt-4 text-sm text-destructive">Não foi possível carregar as entregas.</p>}
-      {entregas.data && !entregas.data.length && <p className="mt-4 text-sm text-muted-foreground">Nenhuma entrega aberta ainda.</p>}
+      {entregas.isPending && <EstadoCarregando rotulo="Carregando entregas…" />}
+      {entregas.isError && <div className="mt-4"><EstadoErro titulo="Não foi possível carregar as entregas." erro={entregas.error} acao={<Button size="sm" variant="outline" onClick={() => entregas.refetch()}>Tentar de novo</Button>} /></div>}
+      {entregas.data && !entregas.data.length && <EstadoVazio mensagem="Nenhuma entrega aberta ainda. Escolha a distribuidora e o mês acima e clique em Abrir entrega." />}
 
       {!!entregas.data?.length && (
         <label className="mt-6 block w-full space-y-1.5 sm:w-96">
@@ -156,7 +159,7 @@ function Entregas() {
         </label>
       )}
 
-      {det.isError && <p className="mt-4 text-sm text-destructive">Não foi possível abrir a entrega.</p>}
+      {det.isError && <div className="mt-4"><EstadoErro titulo="Não foi possível abrir a entrega." erro={det.error} acao={<Button size="sm" variant="outline" onClick={() => det.refetch()}>Tentar de novo</Button>} /></div>}
       {d && r && (
         <>
           <Card className="mt-4 p-4">

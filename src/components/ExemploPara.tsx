@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,7 +43,7 @@ export function ExemploPara({ destino, atuais, mapa, juncao, dominios }: Props) 
       const cab = (matriz[h] ?? []).map((v) => { const n = norm(v); return destino.colunas.find((c) => c.codigo.toUpperCase() === n)?.codigo ?? String(v ?? "").trim(); });
       const linhas = matriz.slice(h + 1).map((r) => Object.fromEntries(cab.map((c, i) => [c, r[i] ?? null]))).filter((l) => Object.values(l).some((v) => v !== null && String(v).trim() !== ""));
       setExemplo({ arquivo: f.name, linhas, colunas: cab.filter(Boolean) }); setAcerto(null); setInferida(null);
-    } catch { toast.error("Não foi possível ler o PARA de exemplo."); }
+    } catch { avisarErro("Não foi possível ler o PARA de exemplo."); }
   }
   function gerar() {
     const r = consolidar(atuais, juncao, mapa, destino, { dominios });
@@ -51,7 +52,7 @@ export function ExemploPara({ destino, atuais, mapa, juncao, dominios }: Props) 
   function medir() {
     if (!exemplo) return;
     try { setAcerto(compararComGabarito(gerado ?? gerar(), exemplo.linhas, { chave, ignorar: ["IDE_RO_ANALITICO"] })); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível gerar a saída para comparar."); }
+    catch (e) { avisarErro(e instanceof Error ? e.message : "Não foi possível gerar a saída para comparar."); }
   }
   function inferir() {
     if (!exemplo) return;
@@ -69,7 +70,7 @@ export function ExemploPara({ destino, atuais, mapa, juncao, dominios }: Props) 
       await salvar({ data: { nome: PRESETS_INFERENCIA[preset].nome, descricao: `Inferida por contagem a partir de ${exemplo.arquivo}. Conflitos não incluídos: ${inferida.conflitos.length}.`, colunasChave: inferida.colunasChave, colunasResultado: inferida.colunasResultado, linhas: paraLinhasDominio(inferida, exemplo.arquivo), versaoAnterior: 0, motivo } });
       qc.invalidateQueries({ queryKey: CHAVE_DOMINIOS });
       toast.success("Tabela criada com as linhas como Premissa (validar).");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao criar a tabela."); }
+    } catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao criar a tabela."); }
   }
 
   return (

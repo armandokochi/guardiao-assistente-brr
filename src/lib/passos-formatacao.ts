@@ -1,6 +1,6 @@
 /** Assistente da Formatação Aneel: estados dos 7 passos calculados do que a tela já tem (sem regras novas). */
 export type SituacaoPasso = "Pendente" | "Em andamento" | "Concluído" | "Atenção" | "Bloqueado";
-export const PASSOS = ["Entrega", "Arquivos", "Configuração", "Prévia e conferência", "Críticas", "Aprovar", "Baixar"] as const;
+export const PASSOS = ["Entrega", "Arquivos (DE)", "Configuração (DE × PARA)", "Prévia", "Críticas", "Aprovar e salvar", "Baixar cópia do layout"] as const;
 
 export type EntradaPassos = {
   destino: boolean;           // distribuidora + aba de destino escolhidas

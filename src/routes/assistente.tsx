@@ -1,3 +1,4 @@
+import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, useLoaderData } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -69,7 +70,7 @@ function Assistente() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const receber = (c: Conversa) => qc.setQueryData(chaveConversa, c);
   const falha = (e: Error) => {
-    toast.error(e.message);
+    avisarErro(e.message);
     void historico.refetch();
   };
   const mDocumentos = useMutation({
@@ -126,10 +127,10 @@ function Assistente() {
         },
       });
       receber(r.conversa);
-      if (r.conversa.erro) toast.error(r.conversa.erro);
+      if (r.conversa.erro) avisarErro(r.conversa.erro);
     } catch (e) {
       setTexto(pergunta);
-      toast.error(e instanceof Error ? e.message : "Erro no assistente");
+      avisarErro(e instanceof Error ? e.message : "Erro no assistente");
       await historico.refetch();
     } finally {
       setOtimista(null);

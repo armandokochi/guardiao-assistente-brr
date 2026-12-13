@@ -47,7 +47,7 @@ describe("revisão de processamento antigo", () => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Reaproveitar configurações" }));
   expect(screen.getByRole("cell", { name: "novo.xlsx › bens · ODI" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeDisabled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
   confirmacao.mockRestore();
  });
@@ -83,18 +83,18 @@ describe("carregar apenas configurações", () => {
   expect(screen.queryByRole("region", { name: "Processamento antigo em revisão" })).not.toBeInTheDocument();
   expect(carregarProcessamentoAntigo).not.toHaveBeenCalled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeDisabled();
  });
  it("preserva o trabalho da outra aba, inclusive a prévia", async () => {
   vi.mocked(carregarConfiguracoesProcessamento).mockResolvedValue({ ...antigo, aba: "AIS" });
   abrir(); await enviarExtracoes();
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
   await waitFor(() => expect(screen.getByRole("tab", { name: "AIS — Ativo Imobilizado em Serviço" })).toHaveAttribute("aria-selected", "true"));
   fireEvent.click(screen.getByRole("tab", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" }));
   expect(screen.getByRole("cell", { name: "novo.xlsx › bens · ODI" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeEnabled();
  });
  it("recusar substituição conserva as configurações e a prévia", async () => {
   const confirmacao = vi.spyOn(window, "confirm").mockReturnValue(false);
@@ -104,7 +104,7 @@ describe("carregar apenas configurações", () => {
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
   expect(confirmacao).toHaveBeenCalledOnce();
   expect(carregarConfiguracoesProcessamento).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeEnabled();
   confirmacao.mockRestore();
  });
  it("aceitar substituição limpa somente a prévia da aba alvo", async () => {
@@ -114,7 +114,7 @@ describe("carregar apenas configurações", () => {
   fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" }));
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
   fireEvent.click(screen.getByRole("button", { name: "Carregar só configurações" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Aprovar, salvar e preparar cópia" })).toBeDisabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeDisabled());
   expect(confirmacao).toHaveBeenCalledOnce();
   expect(salvarProcessamento).not.toHaveBeenCalled();
   confirmacao.mockRestore();
