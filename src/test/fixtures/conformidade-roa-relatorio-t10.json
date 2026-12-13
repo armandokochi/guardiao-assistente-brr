@@ -1,8 +1,8 @@
 {
-  "data": "2026-12-13T23:24:40.372Z",
+  "data": "2026-12-13T23:32:05.550Z",
   "origemHash": "748c020b6901549fb4317d5f3a1563a4876f82a590dac60fe86bf48cc49e62a2",
   "t10Hash": "0b693ff77acaf5e53f0f7a973f51b6d98ae649705938d0239eefe3cbbc0f0611",
-  "suite": "476 testes passaram em 63 arquivos; zero falhas e zero pulados. Suíte final completa com o novo gabarito oficial: bun run test -- --maxWorkers=1. Quatro definições explicitamente selecionadas, 100% inclusive após exportação/releitura. Tipos exportados do Cloud: CD_NG 2786/2786 e CD_CA 581/581 textuais; contrato local numérico permanece FALHA de conformidade. Nenhuma regra, perfil ou registro no Cloud alterado; nenhuma ativação.",
+  "suite": "482 testes passaram em 63 arquivos; zero falhas e zero pulados. Suíte completa: bun run test -- --maxWorkers=1. Quatro definições explicitamente selecionadas atingiram gabarito 100% inclusive após exportação/releitura. CD_NG 2786/2786 e CD_CA 581/581 células preenchidas como TEXTO em todas as definições. Correção apenas dos dois tipos e descrições da semente local; Cloud v1/v2, hashes e validação intactos, sem ativação.",
   "suiteVerde": true,
   "gabaritos": [
     {
@@ -288,111 +288,111 @@
   "camposContratoLocal": [
     {
       "campo": "CD_NG",
-      "statusAntes": "FALHA",
-      "statusDepois": "FALHA",
+      "statusAntes": "OK",
+      "statusDepois": "OK",
       "comparacoes": [
         {
           "caso": "C1",
-          "antes": 1,
-          "depois": 1,
+          "antes": "1",
+          "depois": "1",
           "esperado": "1",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C2",
-          "antes": 1,
-          "depois": 1,
+          "antes": "1",
+          "depois": "1",
           "esperado": "1",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C4",
-          "antes": 3,
-          "depois": 3,
+          "antes": "3",
+          "depois": "3",
           "esperado": "3",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C5",
-          "antes": 3,
-          "depois": 3,
+          "antes": "3",
+          "depois": "3",
           "esperado": "3",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C6",
-          "antes": 3,
-          "depois": 3,
+          "antes": "3",
+          "depois": "3",
           "esperado": "3",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C7",
-          "antes": 4,
-          "depois": 4,
+          "antes": "4",
+          "depois": "4",
           "esperado": "4",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C8",
-          "antes": 4,
-          "depois": 4,
+          "antes": "4",
+          "depois": "4",
           "esperado": "4",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C10",
-          "antes": 1,
-          "depois": 1,
+          "antes": "1",
+          "depois": "1",
           "esperado": "1",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C11",
-          "antes": 2,
-          "depois": 2,
+          "antes": "2",
+          "depois": "2",
           "esperado": "2",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C12",
-          "antes": 2,
-          "depois": 2,
+          "antes": "2",
+          "depois": "2",
           "esperado": "2",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C13",
-          "antes": 1,
-          "depois": 1,
+          "antes": "1",
+          "depois": "1",
           "esperado": "1",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C14",
-          "antes": 1,
-          "depois": 1,
+          "antes": "1",
+          "depois": "1",
           "esperado": "1",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         }
       ]
     },
     {
       "campo": "CD_CA",
-      "statusAntes": "FALHA",
-      "statusDepois": "FALHA",
+      "statusAntes": "PARCIAL",
+      "statusDepois": "PARCIAL",
       "comparacoes": [
         {
           "caso": "C1",
@@ -404,43 +404,43 @@
         },
         {
           "caso": "C4",
-          "antes": 3,
-          "depois": 3,
+          "antes": "3",
+          "depois": "3",
           "esperado": "3",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C5",
-          "antes": 4,
-          "depois": 4,
+          "antes": "4",
+          "depois": "4",
           "esperado": "4",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C6",
-          "antes": 5,
-          "depois": 5,
+          "antes": "5",
+          "depois": "5",
           "esperado": "5",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C7",
-          "antes": 1,
-          "depois": 1,
+          "antes": "1",
+          "depois": "1",
           "esperado": "1",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C8",
-          "antes": 6,
-          "depois": 6,
+          "antes": "6",
+          "depois": "6",
           "esperado": "6",
-          "statusAntes": "FALHA",
-          "statusDepois": "FALHA"
+          "statusAntes": "OK",
+          "statusDepois": "OK"
         },
         {
           "caso": "C6 · aviso fallback preservado",
@@ -555,16 +555,16 @@
   "dependencias": [
     "C6: PARCIAL — aguardando correção própria do aviso/premissa do fallback. CD_NG 3 / CD_CA 5 preservados; nenhuma emissão de aviso específico do fallback observada; sem identificação de linha.",
     "T14: ampliar o filtro de linhas para excluir também 53,55,56,84,96 ou derivá-lo da tabela de natureza. Atualmente essas cinco linhas sintéticas permanecem, com códigos vazios e aviso de natureza sem NG; natureza 9 continua excluída.",
-    "Esperados CD_NG/CD_CA corrigidos para TEXTO por Luis. Origem Cloud/T10 textuais corretos; contrato local inteiro permanece FALHA de tipo, sem alteração de perfil.",
-    "Novo gabarito oficial recebido, SHA-256 500ecdcd3c9749555b66ae707137eb767be265167ef8862b69f6c900b2b6459a: CD_NG/CD_CA textuais verificados; quatro comparações 100% inclusive após exportação/releitura. A igualdade de tipos é auditada separadamente; o contrato local permanece divergente.",
+    "Esperados CD_NG/CD_CA corrigidos para TEXTO por Luis. Origem Cloud/T10 textuais corretos e intactos; semente local corrigida apenas em CD_NG/CD_CA para TEXTO, sem alterar passos.",
+    "Novo gabarito oficial recebido, SHA-256 500ecdcd3c9749555b66ae707137eb767be265167ef8862b69f6c900b2b6459a: CD_NG/CD_CA textuais verificados; quatro comparações 100% inclusive após exportação/releitura. A igualdade de tipos é auditada separadamente; o contrato local também exporta texto conforme o esperado.",
     "Atual Cloud — CD_NG: 2786/2786 células preenchidas como TEXTO; OK.",
     "Atual Cloud — CD_CA: 581/581 células preenchidas como TEXTO; OK.",
     "T10 Cloud (não ativa) — CD_NG: 2786/2786 células preenchidas como TEXTO; OK.",
     "T10 Cloud (não ativa) — CD_CA: 581/581 células preenchidas como TEXTO; OK.",
-    "Atual local — CD_NG: 0/2786 células preenchidas como TEXTO; FALHA — contrato local numérico preservado.",
-    "Atual local — CD_CA: 0/581 células preenchidas como TEXTO; FALHA — contrato local numérico preservado.",
-    "T10 local (não ativa) — CD_NG: 0/2786 células preenchidas como TEXTO; FALHA — contrato local numérico preservado.",
-    "T10 local (não ativa) — CD_CA: 0/581 células preenchidas como TEXTO; FALHA — contrato local numérico preservado.",
+    "Atual local — CD_NG: 2786/2786 células preenchidas como TEXTO; OK.",
+    "Atual local — CD_CA: 581/581 células preenchidas como TEXTO; OK.",
+    "T10 local (não ativa) — CD_NG: 2786/2786 células preenchidas como TEXTO; OK.",
+    "T10 local (não ativa) — CD_CA: 581/581 células preenchidas como TEXTO; OK.",
     "Condição por NG de UNIDADE/NR_TUC, avisos de material ausente/D-C e sequência por parte não corrigidos."
   ]
 }

@@ -1,7 +1,8 @@
 # Correção exclusiva da semente local — CD_NG/CD_CA texto
-- [ ] Alterar somente os dois tipos de saída e descrições na semente; testes de nulos e outros tipos preservados.
-- [ ] Conformidade das quatro definições, gabarito 100% após exportação/releitura, suíte completa e relatório antes/depois.
-- [ ] Conferir hashes Cloud v1/v2 e validação intactos; não ativar T10 nem iniciar outra correção.
+- [x] Apenas tipoSaida/descrições CD_NG/CD_CA corrigidos para texto; códigos 1–6, nulos, outros tipos e passos preservados.
+- [x] 482 testes em 63 arquivos, zero falhas/pulados. Quatro definições com gabarito 100% inclusive exportação/releitura; CD_NG 2786/2786 e CD_CA 581/581 textos. Relatório antes/depois concluído; C6 continua PARCIAL.
+- [x] Hashes de definição/validação Cloud v1/v2 conferidos antes/depois e intactos. V1 ativa; v2 rascunho_t10 não ativa; nenhuma gravação.
+- [ ] Ativação e próximas correções aguardam confirmação explícita de Luis; não iniciar outra correção.
 
 # Correção aprovada dos esperados CD_NG/CD_CA — somente auditoria
 - [x] Esperados C1–C14 CD_NG/CD_CA corrigidos para texto; todas as entradas e demais esperados preservados. Origem Cloud/T10 corretos no tipo; contrato local inteiro permanece FALHA.
