@@ -78,6 +78,27 @@
       "when": 1797026787337,
       "tag": "0010_configuracao_dinamica_de_para",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797168824053,
+      "tag": "0011_painel_administrativo_templates_aneel",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797168866840,
+      "tag": "0012_escopo_abas_novas_entregas",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797169330827,
+      "tag": "0013_restringir_acesso_direto_templates",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,10 @@
+# Painel administrativo e templates DE × PARA
+- [x] Persistir abas habilitadas e templates privados/versionados por layout, aba e frente.
+- [x] Painel administrativo com visão DE/PARA, interpretação, revisão e aprovação.
+- [x] Integrar abas e referências às operações e novas entregas sem alterar escopos antigos.
+- [x] 214 testes; navegador com respostas controladas conferiu habilitação, templates, revisão preservada, versões, cabeçalhos, isolamento por frente, download e reaproveitamento na Configuração DE × PARA; código sem erros.
+- [ ] Validar interpretação e salvamento com templates reais em sessão Lovable — navegador de teste sem identidade Lovable; não gravar exemplos no Cloud para contornar acesso.
+
 # Configuração dinâmica DE × PARA
 - [x] Separar editor da operação, conservando arquivos e estados por aba/frente ao navegar.
 - [x] Catálogo histórico e configurações versionadas no Lovable Cloud, fontes ausentes e composição.

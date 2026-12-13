@@ -1,3 +1,4 @@
+import { abasPermitidas } from "@/lib/configuracao-administrativa";
 import { ESPACO_FORMATACAO, catalogar, fontesAusentes, type EspacoFormatacao } from "@/lib/configuracao-de-para";
 import { registrarCatalogo } from "@/lib/configuracao-de-para.functions";
 import { nomeAba } from "@/lib/siglas-aneel";
@@ -71,7 +72,7 @@ function Formatacao() {
   const frentes = useQuery({ queryKey: ["frentes-layout", layout?.id], queryFn: () => obterFrentes({ data: { id: layout!.id } }), enabled: !!layout, retry: false });
   const [frentePorAba, setFrentePorAba] = useState<Record<string, number>>(inicial?.frentePorAba ?? {});
   const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
-  const abas = layout?.estrutura.filter((a) => a.colunas.length) ?? [];
+  const abas = layout ? abasPermitidas(layout.estrutura, layout.abas_habilitadas, entregaSelecionada?.abas).filter(a => a.colunas.length) : [];
   const [abaNome, setAbaNome] = useState(inicial?.abaNome ?? "");
   const destinoBase = abas.find((a) => a.aba === abaNome);
   const frenteAtual = frentes.data?.[abaNome]?.[frentePorAba[abaNome] ?? 0];
@@ -113,7 +114,7 @@ function Formatacao() {
     const proxima = destinoBase ? { ...destinoBase, colunas: frentes.data?.[abaNome]?.[indice]?.colunas ?? destinoBase.colunas } : null;
     setMapa(proxima ? proxima.colunas.map(c=>e?.mapa.find(m=>m.codigo===c.codigo)??{codigo:c.codigo,origem:null}) : []); setSaida(e?.saida ?? null); setObservacoes(e?.observacoes ?? "Frente diferente: use Sugerir com IA para propor seu DE × PARA com os documentos."); setCopiaPronta(null); setChavesPorAba({ ...chavesPorAba, [abaNome]: [] });
   }
-  const sugestoes = useMemo(() => sugerirAbas(fontes, abas), [fontes, layout?.id]);
+  const sugestoes = useMemo(() => sugerirAbas(fontes, abas), [fontes, layout?.id, layout?.versao_configuracao, entregaSelecionada?.id]);
 
   /** Guarda o trabalho da guia atual e abre outra aba de destino. */
   function abrirAba(nova: string, lista = fontes) {
@@ -131,6 +132,7 @@ function Formatacao() {
   }
 
   function alternarAba(aba: string) {
+    if (!abas.some(a => a.aba === aba)) return;
     if (selecionadas.includes(aba)) {
       const resto = selecionadas.filter((x) => x !== aba);
       setSelecionadas(resto);
@@ -150,7 +152,7 @@ function Formatacao() {
 
   async function escolher(files: FileList | null) {
     if (!files?.length || leitura.current || ocupado) return;
-    if (!selecionadas.length) { toast.error("Selecione pelo menos uma aba Aneel de destino antes de enviar as extrações."); return; }
+    if (!selecionadas.some(nome => abas.some(a => a.aba === nome))) { toast.error("Selecione pelo menos uma aba Aneel de destino antes de enviar as extrações."); return; }
     const arquivos = [...files];
     const controle = new AbortController();
     leitura.current = controle;
@@ -246,7 +248,7 @@ function Formatacao() {
         if (!d) continue;
         setProgressoIA(`Propondo DE × PARA: ${indice + 1} de ${selecionadas.length} · ${nomeAba(nome)}`);
         try {
-          const r = await sugerir({ data: { destino: infoFrente && infoFrente.nome !== "Principal" ? { ...d, titulo: `${d.titulo} — ${infoFrente.nome}` } : d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist, frente:frentePorAba[nome]??0 } });
+          const r = await sugerir({ data: { destino: infoFrente && infoFrente.nome !== "Principal" ? { ...d, titulo: `${d.titulo} — ${infoFrente.nome}` } : d, documentos, fontes: resumo, ...(layout ? { layoutId: layout.id } : {}), distribuidora: dist, frente:frentePorAba[nome]??0, ...(entregaId ? {entregaId} : {}) } });
           if (!montado.current) return;
           const anterior = guardados[nome];
           const revisados = (anterior?.mapa ?? []).filter((m) => m.revisado&&d.colunas.some(c=>c.codigo===m.codigo));
@@ -344,6 +346,8 @@ function Formatacao() {
       {layouts.isError && <p className="text-sm text-destructive">Não foi possível carregar o layout Aneel.</p>}
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
 
+      {layout && <p className="mt-4 text-xs text-muted-foreground">{entregaSelecionada ? "Abas do escopo original desta entrega; alterações administrativas posteriores não mudam sua conclusão." : `${abas.length} abas habilitadas para novos preenchimentos.`} <Link to="/configuracao-administrativa" className="text-primary underline">Configuração administrativa</Link></p>}
+      {layout && !abas.length && <p role="alert" className="mt-2 text-sm text-destructive">Nenhuma aba habilitada. Habilite uma aba no painel administrativo.</p>}
       <Card className="mt-6 p-4">
         <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. A IA propõe o preenchimento de cada aba selecionada. Cada aba tem seu DE × PARA e sua aprovação. A entrega acumula o preenchimento numa cópia do layout original, sem alterar o modelo.</p>
@@ -378,7 +382,7 @@ function Formatacao() {
         </label>
         <div className="w-full min-w-0 space-y-1.5 sm:w-72">
           <label htmlFor="extracoes-formatacao" className="block text-xs font-medium text-muted-foreground">Extrações (várias)</label>
-          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={!selecionadas.length || documentosDisponiveis.isPending || frentes.isPending || frentes.isError || lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
+          <Input id="extracoes-formatacao" aria-describedby="orientacao-txt" type="file" multiple disabled={!selecionadas.some(nome => abas.some(a => a.aba === nome)) || documentosDisponiveis.isPending || frentes.isPending || frentes.isError || lendo || !!ocupado} accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
           <p id="orientacao-txt" className="text-xs text-muted-foreground">{!selecionadas.length && "Selecione ao menos uma aba Aneel antes de enviar arquivos. "}Ao concluir a leitura, a IA propõe o DE × PARA (consome créditos). TXT: cabeçalhos na primeira linha; colunas separadas por tabulação, ponto e vírgula ou vírgula.</p>
         </div>
         </div>

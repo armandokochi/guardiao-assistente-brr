@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 const { query, from } = vi.hoisted(() => {
- const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn() };
+ const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), in: vi.fn() };
  const from = vi.fn(() => query);
  return { query, from };
 });
@@ -31,3 +31,12 @@ describe("contexto de mapeamentos aprovados", () => {
 });
 
 it("filtra configurações pela frente escolhida",async()=>{preparar([]);await contextoMapeamentos("5A","layout","Empresa",4);expect(query.eq).toHaveBeenCalledWith("frente",4);});
+
+it('usa apenas correlações aprovadas da mesma frente como referências, sem copiar valores',async()=>{
+ preparar([]);
+ const resumo=[{tabela:'bens',linhaCabecalho:1,colunas:['VALOR'],amostra:[{VALOR:123}],formulas:[]}];
+ query.limit.mockResolvedValueOnce({data:[],error:null}).mockResolvedValueOnce({data:[],error:null}).mockResolvedValueOnce({data:[{id:'ref',nome:'Referência aprovada',versao:1,template_ids:['t'],mapeamento:[],juncao:{base:'template:t › bens',ligacoes:[]}}],error:null}).mockResolvedValueOnce({data:[{id:'t',lado:'DE',arquivo_nome:'modelo.xlsx',resumo}],error:null});
+ query.in.mockReturnValue(query);
+ const texto=await contextoMapeamentos('AIS','layout','Empresa',2);
+ expect(from).toHaveBeenCalledWith('correlacoes_templates');expect(from).toHaveBeenCalledWith('templates_de_para');expect(query.eq).toHaveBeenCalledWith('frente',2);expect(texto).toContain('HUMANAMENTE APROVADAS');expect(texto).toContain('NÃO copiar valores dos exemplos');expect(texto).toContain('modelo.xlsx');
+});

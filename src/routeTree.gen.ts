@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnaliseRouteImport } from './routes/analise'
 import { Route as AssistenteRouteImport } from './routes/assistente'
+import { Route as ConfiguracaoAdministrativaRouteImport } from './routes/configuracao-administrativa'
 import { Route as ConfiguracaoDeParaRouteImport } from './routes/configuracao-de-para'
 import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as DocumentosRouteImport } from './routes/documentos'
@@ -37,6 +38,12 @@ const AssistenteRoute = AssistenteRouteImport.update({
   path: '/assistente',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConfiguracaoAdministrativaRoute =
+  ConfiguracaoAdministrativaRouteImport.update({
+    id: '/configuracao-administrativa',
+    path: '/configuracao-administrativa',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ConfiguracaoDeParaRoute = ConfiguracaoDeParaRouteImport.update({
   id: '/configuracao-de-para',
   path: '/configuracao-de-para',
@@ -87,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/configuracao-administrativa': typeof ConfiguracaoAdministrativaRoute
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
@@ -101,6 +109,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/configuracao-administrativa': typeof ConfiguracaoAdministrativaRoute
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
@@ -116,6 +125,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/analise': typeof AnaliseRoute
   '/assistente': typeof AssistenteRoute
+  '/configuracao-administrativa': typeof ConfiguracaoAdministrativaRoute
   '/configuracao-de-para': typeof ConfiguracaoDeParaRoute
   '/distribuidoras': typeof DistribuidorasRoute
   '/documentos': typeof DocumentosRoute
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analise'
     | '/assistente'
+    | '/configuracao-administrativa'
     | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
@@ -146,6 +157,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analise'
     | '/assistente'
+    | '/configuracao-administrativa'
     | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
@@ -160,6 +172,7 @@ export interface FileRouteTypes {
     | '/'
     | '/analise'
     | '/assistente'
+    | '/configuracao-administrativa'
     | '/configuracao-de-para'
     | '/distribuidoras'
     | '/documentos'
@@ -175,6 +188,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnaliseRoute: typeof AnaliseRoute
   AssistenteRoute: typeof AssistenteRoute
+  ConfiguracaoAdministrativaRoute: typeof ConfiguracaoAdministrativaRoute
   ConfiguracaoDeParaRoute: typeof ConfiguracaoDeParaRoute
   DistribuidorasRoute: typeof DistribuidorasRoute
   DocumentosRoute: typeof DocumentosRoute
@@ -207,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/assistente'
       fullPath: '/assistente'
       preLoaderRoute: typeof AssistenteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configuracao-administrativa': {
+      id: '/configuracao-administrativa'
+      path: '/configuracao-administrativa'
+      fullPath: '/configuracao-administrativa'
+      preLoaderRoute: typeof ConfiguracaoAdministrativaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/configuracao-de-para': {
@@ -279,6 +300,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnaliseRoute: AnaliseRoute,
   AssistenteRoute: AssistenteRoute,
+  ConfiguracaoAdministrativaRoute: ConfiguracaoAdministrativaRoute,
   ConfiguracaoDeParaRoute: ConfiguracaoDeParaRoute,
   DistribuidorasRoute: DistribuidorasRoute,
   DocumentosRoute: DocumentosRoute,

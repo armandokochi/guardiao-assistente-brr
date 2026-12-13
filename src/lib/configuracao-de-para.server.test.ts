@@ -2,6 +2,7 @@ import {describe,it,expect,vi,afterEach} from 'vitest';
 const {user,from,lerFrentes,query}=vi.hoisted(()=>{const query={select:vi.fn(),eq:vi.fn(),order:vi.fn(),limit:vi.fn(),single:vi.fn(),maybeSingle:vi.fn(),insert:vi.fn(),upsert:vi.fn()};return {user:vi.fn(),from:vi.fn(()=>query),lerFrentes:vi.fn(),query}});
 vi.mock('./auth.server',()=>({getSessionUser:user}));
 vi.mock('@/integrations/supabase/client.server',()=>({supabaseAdmin:{from}}));
+vi.mock('./configuracao-administrativa.server',()=>({exigirAbaHabilitada:vi.fn(async()=>({}))}));
 vi.mock('./formatacao.server',()=>({lerFrentesModelo:lerFrentes}));
 import {salvarConfiguracao,registrarCampos,pesquisarReferencia} from './configuracao-de-para.server';
 const data={layoutId:'00000000-0000-4000-8000-000000000001',distribuidora:'Empresa',aba:'AIS',frente:0,nome:'Principal',juncao:{base:'arquivo › bens',ligacoes:[]},mapa:[{codigo:'C',origem:{fonte:'ausente',coluna:'VALOR'}}],referencias:[],versaoAnterior:0};

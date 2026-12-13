@@ -1,0 +1,9 @@
+ALTER TABLE public.layouts_aneel ADD COLUMN IF NOT EXISTS abas_habilitadas text[], ADD COLUMN IF NOT EXISTS versao_configuracao integer NOT NULL DEFAULT 0;
+CREATE TABLE public.templates_de_para (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), layout_id uuid NOT NULL REFERENCES public.layouts_aneel(id), aba text NOT NULL, frente integer NOT NULL DEFAULT 0, lado text NOT NULL CHECK (lado IN ('DE','PARA')), nome text NOT NULL, versao integer NOT NULL, arquivo_nome text NOT NULL, arquivo_path text NOT NULL, resumo jsonb NOT NULL, criado_por text NOT NULL, criado_user_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(layout_id,aba,frente,lado,nome,versao));
+CREATE INDEX templates_de_para_destino_idx ON public.templates_de_para(layout_id,aba,frente,created_at DESC);
+GRANT ALL ON public.templates_de_para TO service_role;
+ALTER TABLE public.templates_de_para ENABLE ROW LEVEL SECURITY;
+CREATE TABLE public.correlacoes_templates (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), layout_id uuid NOT NULL REFERENCES public.layouts_aneel(id), aba text NOT NULL, frente integer NOT NULL DEFAULT 0, nome text NOT NULL, versao integer NOT NULL, template_ids uuid[] NOT NULL, juncao jsonb NOT NULL, mapeamento jsonb NOT NULL, observacoes text NOT NULL DEFAULT '', aprovado_por text NOT NULL, aprovado_user_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(layout_id,aba,frente,nome,versao));
+CREATE INDEX correlacoes_templates_destino_idx ON public.correlacoes_templates(layout_id,aba,frente,created_at DESC);
+GRANT ALL ON public.correlacoes_templates TO service_role;
+ALTER TABLE public.correlacoes_templates ENABLE ROW LEVEL SECURITY;

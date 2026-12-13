@@ -25,10 +25,11 @@ export const criarEntrega = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("id,estrutura").eq("atual", true).maybeSingle();
+    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("id,estrutura,abas_habilitadas").eq("atual", true).maybeSingle();
     if (!l) throw new Error("Carregue o layout Aneel antes de abrir uma entrega.");
-    // A entrega final exige todas as abas do layout atual.
-    const abas = (l.estrutura as unknown as AbaLayout[]).map((a) => a.aba);
+    const { abasPermitidas } = await import("./configuracao-administrativa");
+    const abas = abasPermitidas(estruturaSchema.parse(l.estrutura), l.abas_habilitadas).map(a => a.aba);
+    if (!abas.length) throw new Error("Habilite pelo menos uma aba no painel administrativo antes de abrir a entrega.");
     const { data: e, error } = await supabaseAdmin.from("entregas_aneel").insert({ ...data, layout_id: l.id, abas, criado_por: user.displayName ?? user.userId }).select("id").single();
     if (error || !e) throw new Error("Falha ao abrir a entrega.");
     return { id: e.id };

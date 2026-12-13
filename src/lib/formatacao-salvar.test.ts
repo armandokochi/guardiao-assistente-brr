@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { user, from, guardar, antigo, inserts, filters } = vi.hoisted(() => ({ user: vi.fn(), from: vi.fn(), guardar: vi.fn(), antigo: { linhas: [] as Record<string, unknown>[] }, inserts: [] as Record<string, unknown>[], filters: [] as unknown[][] }));
+vi.mock("./configuracao-administrativa.server",()=>({exigirAbaHabilitada:vi.fn(async()=>({}))}));
 vi.mock("./auth.server", () => ({ getSessionUser: user }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from } }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
@@ -47,4 +48,9 @@ describe("salvar preenchimento com frentes e linhas fixas", () => {
  it("recusa acesso não autenticado antes de ler o modelo ou guardar dados", async () => {
   user.mockResolvedValue(null); await expect(salvarProcessamento({ data: input() })).rejects.toThrow("Acesso restrito"); expect(from).not.toHaveBeenCalled(); expect(guardar).not.toHaveBeenCalled();
  });
+});
+it('não aceita inferência sem layout que permita conferir a habilitação',async()=>{
+ const {sugerirMapeamentoIA}=await import('./formatacao.functions');
+ await expect(sugerirMapeamentoIA({data:{destino:{aba:'AIS',titulo:'AIS',colunas:[]},fontes:[{id:'f',colunas:[],amostra:[]}],documentos:[]}})).rejects.toThrow();
+ expect(from).not.toHaveBeenCalled();
 });

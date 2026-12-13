@@ -3,7 +3,7 @@ import { campoCatalogoSchema, configSchema, referenciaExternaSchema } from './co
 import { estruturaSchema } from './layout-aneel';
 export async function exigirEquipe(){const {getSessionUser}=await import('./auth.server');const u=await getSessionUser();if(!u)throw new Error('Acesso restrito à equipe interna.');return u;}
 export async function salvarConfiguracao(data:z.infer<typeof configSchema>){
- const u=await exigirEquipe();const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+ const u=await exigirEquipe();const {exigirAbaHabilitada}=await import('./configuracao-administrativa.server');await exigirAbaHabilitada(data.layoutId,data.aba,data.entregaId);const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
  const {data:l,error:el}=await db.from('layouts_aneel').select('estrutura,arquivo_path').eq('id',data.layoutId).single();const estrutura=estruturaSchema.safeParse(l?.estrutura);
  if(el||!estrutura.success||!estrutura.data.some(a=>a.aba===data.aba))throw new Error('Destino não existe neste layout.');
  if(!l?.arquivo_path)throw new Error('Arquivo do modelo indisponível.');

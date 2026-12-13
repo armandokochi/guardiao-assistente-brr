@@ -211,6 +211,63 @@ export type Database = {
           },
         ]
       }
+      correlacoes_templates: {
+        Row: {
+          aba: string
+          aprovado_por: string
+          aprovado_user_id: string
+          created_at: string
+          frente: number
+          id: string
+          juncao: NonNullable<Json>
+          layout_id: string
+          mapeamento: NonNullable<Json>
+          nome: string
+          observacoes: string
+          template_ids: string[]
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          aprovado_por: string
+          aprovado_user_id: string
+          created_at?: string
+          frente?: number
+          id?: string
+          juncao: NonNullable<Json>
+          layout_id: string
+          mapeamento: NonNullable<Json>
+          nome: string
+          observacoes?: string
+          template_ids: string[]
+          versao: number
+        }
+        Update: {
+          aba?: string
+          aprovado_por?: string
+          aprovado_user_id?: string
+          created_at?: string
+          frente?: number
+          id?: string
+          juncao?: NonNullable<Json>
+          layout_id?: string
+          mapeamento?: NonNullable<Json>
+          nome?: string
+          observacoes?: string
+          template_ids?: string[]
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "correlacoes_templates_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "layouts_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documento_buscas: {
         Row: {
           candidato: Json | null
@@ -478,6 +535,7 @@ export type Database = {
       }
       layouts_aneel: {
         Row: {
+          abas_habilitadas: string[] | null
           arquivo_nome: string | null
           arquivo_path: string | null
           atual: boolean
@@ -487,9 +545,11 @@ export type Database = {
           id: string
           nome: string
           quadros_fixos: string[]
+          versao_configuracao: number
         }
         ComputedFields: never
         Insert: {
+          abas_habilitadas?: string[] | null
           arquivo_nome?: string | null
           arquivo_path?: string | null
           atual?: boolean
@@ -499,8 +559,10 @@ export type Database = {
           id?: string
           nome: string
           quadros_fixos?: string[]
+          versao_configuracao?: number
         }
         Update: {
+          abas_habilitadas?: string[] | null
           arquivo_nome?: string | null
           arquivo_path?: string | null
           atual?: boolean
@@ -510,6 +572,7 @@ export type Database = {
           id?: string
           nome?: string
           quadros_fixos?: string[]
+          versao_configuracao?: number
         }
         Relationships: []
       }
@@ -592,6 +655,63 @@ export type Database = {
             columns: ["processamento_anterior_id"]
             isOneToOne: false
             referencedRelation: "processamentos_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      templates_de_para: {
+        Row: {
+          aba: string
+          arquivo_nome: string
+          arquivo_path: string
+          created_at: string
+          criado_por: string
+          criado_user_id: string
+          frente: number
+          id: string
+          lado: string
+          layout_id: string
+          nome: string
+          resumo: NonNullable<Json>
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          arquivo_nome: string
+          arquivo_path: string
+          created_at?: string
+          criado_por: string
+          criado_user_id: string
+          frente?: number
+          id?: string
+          lado: string
+          layout_id: string
+          nome: string
+          resumo: NonNullable<Json>
+          versao: number
+        }
+        Update: {
+          aba?: string
+          arquivo_nome?: string
+          arquivo_path?: string
+          created_at?: string
+          criado_por?: string
+          criado_user_id?: string
+          frente?: number
+          id?: string
+          lado?: string
+          layout_id?: string
+          nome?: string
+          resumo?: NonNullable<Json>
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "templates_de_para_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "layouts_aneel"
             referencedColumns: ["id"]
           },
         ]

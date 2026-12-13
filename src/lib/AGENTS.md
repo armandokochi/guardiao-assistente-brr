@@ -3,3 +3,9 @@
 - Cloud stores source-field metadata and immutable configurations by layout/distributor/tab/front; verified Lovable handlers validate targets and expected versions — preserves history and rejects concurrent overwrites.
 - Historical source references stay configurable but missing/ambiguous values remain blank; structured composition and arithmetic never evaluate free code — prevents fabricated output.
 - Optional official research uses server-read layout metadata through the linked Firecrawl connection; excerpts remain untrusted evidence — keeps extraction data out of public searches.
+
+# Administrative templates
+- `/configuracao-administrativa` is shared by verified Lovable team members; all template and enablement handlers check identity before privileged access — prevents public access to team files.
+- Enabled tabs are nullable layout metadata (null means all); new deliveries snapshot enabled tabs in a validation trigger, old scopes win in every consumer — avoids retroactive completion changes.
+- DE/PARA templates are private immutable files plus bounded previews; only human-approved correlations scoped by layout/tab/front enter inference context — examples never become delivery values.
+- Explicit template reuse matches exact filename and sheet only and resets review; missing or ambiguous sources keep references without output — avoids binding examples to real extraction data.
