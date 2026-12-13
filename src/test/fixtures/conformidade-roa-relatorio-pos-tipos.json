@@ -1,0 +1,3451 @@
+{
+  "data": "2026-12-13T22:48:29.614Z",
+  "versao": "7a898f419ddc0314deb0e1e4035e64ffb0b59cf4 + alterações locais aprovadas (identificadas pelos SHA-256)",
+  "comando": "bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=1",
+  "fontes": {
+    "src/lib/formatacao.ts": "f7f2000b9e9f82e63ab658128f1877cd87c58cbea2f2aee4ccd5e9d4b3c247ef",
+    "src/lib/calculos-formatacao.ts": "f2881fede1dd3bd99e38e334756ee770fa69e79acf06a64556eb9da8a425c076",
+    "src/lib/preencher-layout.ts": "a6e068dc8a7554f06f2ecb7fc392b08c784cd869f3fe17e894d8ad7dd0d286fc",
+    "src/lib/perfil-roa-padrao.ts": "58e1bc58a222e04d375b3b3b1348cd70a3ef988d7660d7ab7cd4b732930ae036",
+    "src/lib/regras-campo.ts": "8f09b9a4f418ad7ccd0c1889c0bbf781c1d0b9c2f5eafe3c1e0f2833dc52786b",
+    "src/lib/propostas-ia.ts": "1df68dd7f5b84cc632f8bf6fa4bd509d0626eb012bee0722f8ccfa6fd7e1cb3e",
+    "src/lib/propostas-ia.test.ts": "0995e7e0008a6cf5e33f22ea5ab015388da138d61d33ce48637fb30b6893a45f",
+    "src/lib/tipos-saida.ts": "a90e7906043f5a21206046eb46d50d43f24214ba08b5f05b120b86c8a11cda86",
+    "src/lib/processamento-compacto.ts": "298eb04cdc975d333a6742c7e232b3580f9ddd5f94eb6da09ad03cd72d24cd2f",
+    "src/lib/validacao-proposta-ia.ts": "0752c4d87cbc7854927d07b21f78c42f9c3946bbbbd5fe48b32f4a170ab864cc",
+    "src/lib/sugestao-mapeamento.server.ts": "41c7647d7270d41c1d305fd1530adf2edbffaa65aa1a6ac41074444ce5ebbff6",
+    "src/components/EditorRegra.tsx": "b3cb96b4c5e48bdfe6ae01e1aedd032239034ab1ced3996a8b86b2ee762583d9",
+    "src/components/EditorDePara.tsx": "d7bb5b99dfe0547543d30db5ee81341e61165a11cb68aade6a5d4f9ce9585d7c",
+    "src/components/SeletorOrigem.tsx": "1e51f00bd1fe15b6ad63afb49908194d40b26579db16d7252d40844ee5e8aff1",
+    "src/components/ResumoConfiguracao.tsx": "7f05a5b0a88a44711193dd7cbd55abb1a4046350e0a07224dcb62809c9c5c806",
+    "src/lib/formatacao.functions.ts": "dc315a50c2df203147234ac7a296c539a3b176636ba5086345f9e52f7bd3e4f0",
+    "src/lib/mapeamento-contexto.server.ts": "56bd7b10dfd31c50fd49e188a81654a5a7f62450860a0ce473732c63951243e5",
+    "src/lib/dominios.ts": "70298c609d84d68bb54574018acecf7c571d5af9e18d0a0388180475318a0f36",
+    "src/lib/conformidade-roa.ts": "8844dfe72de48672f6168151acd925e4721abb21094d9f1cb76ed82fad8c5b00",
+    "src/test/conformidade-roa.test.ts": "ea4bdcc528422cc51da424f1fcb44fe00ca8fcbd5cc8f56d786c0d0ccd79cb8f",
+    "src/test/fixtures/conformidade-roa-relatorio.json": "d621dd16744aa008c03efd47089d5199c6e54f16b93a505a2ce4bb18c3dae094",
+    "src/test/fixtures/conformidade-roa-tipos.json": "a1006884e27a256f310fb24756d9fe797fe69130df18caf02fe3039225b7d8f2",
+    "src/test/fixtures/natureza.csv": "f6624d815b6e152979f85047535c0034ff7bac1fc370952b1722536efb80448e",
+    "src/test/fixtures/unidade-medida.xlsb": "645114294f911c03018ae56802bbbe448aaa7a88d9fe008c7538ba076afad76a",
+    "src/test/fixtures/conformidade-roa-casos.json": "e46d219dfa66edb089f1570b523fa72a42ab76099d3b0b9bd4b0d2ad2929b7f1",
+    "src/test/fixtures/pacote/PARA/PARA_ROA_GABARITO.xlsx": "2fe5f7aee2286090a6d334362ab29f7226c956b6e4e0f1fd04970338b10e71f6"
+  },
+  "metodologia": [
+    "Entradas e esperados C1–C12 aprovados por Luis. Complementos de C1 (a4=67, a5=2, a6=0) e C10 (indicador D, valor 1199,93 e demais campos) fornecidos explicitamente em 13/12/2026. O restante dos casos foi preservado. C13/C14 são contraprovas suplementares de sinal, executadas separadamente, sem alterar a sequência original. Nenhum esperado é derivado da saída; avisos exigidos são conferidos separadamente.",
+    "Primeira correção aprovada: somente tipoSaida de COD_ITEM/NR_TUC (texto) e CD_NG/CD_CA (inteiro), sem alterar passos, motor, schemas ou registros no Lovable Cloud.",
+    "C1 e C10 foram complementados por Luis; C13/C14 são novos casos de borda, não regressões do motor. O retrato original P12.1 permanece preservado.",
+    "Domínios lidos das cópias oficiais de natureza.csv e unidade-medida.xlsb; não consulta nem modifica a versão atual no Lovable Cloud.",
+    "Textos exatos (incluindo zeros à esquerda); vazio é nulo/branco, nunca zero. Valores monetários: tolerância 0,01; datas obrigatoriamente seriais Excel.",
+    "Inventário estático com evidências de código + contratos simulados. Sim indica capacidade, não sucesso de uma proposta real nem validação normativa.",
+    "Comparador oficial existente usa tolerância 0,01 e ignora IDE_RO_ANALITICO. A comparação estrita dos casos é independente."
+  ],
+  "tipos": [
+    {
+      "id": "T1",
+      "nome": "Direto (coluna DE)",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Sim",
+      "evidencias": {
+        "schema": "src/lib/formatacao.ts: itemMapaSchema/origemSchema; src/lib/regras-campo.ts: passoSchema valor",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (valor)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (valor); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (valor); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (valor); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (valor); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T2",
+      "nome": "Constante / vazio",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (constante)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (constante)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (constante); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (constante); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (constante); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (constante); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T3",
+      "nome": "Sequência 1..n",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (sequencia)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (sequencia)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (sequencia); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (sequencia); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (sequencia); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (sequencia); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T4",
+      "nome": "Concatenação",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/calculos-formatacao.ts: calculoSchema composicao; src/lib/formatacao.ts: colunaDerivadaSchema",
+        "editor": "src/components/EditorDePara.tsx: EditorCalculo / ColunasDerivadas",
+        "execucao": "src/lib/calculos-formatacao.ts: executarCalculo; src/lib/formatacao.ts: montarDerivada/consolidar",
+        "descricao": "src/lib/calculos-formatacao.ts: descreverCalculo",
+        "ia": "src/lib/sugestao-mapeamento.server.ts: promptDoLote composicao; src/lib/validacao-proposta-ia.ts: validarProposta",
+        "perfil": "src/lib/perfil-roa-padrao.ts: juncao.derivadas subodi_perfil; CD_SUBODI valor"
+      },
+      "limite": "Representado por cálculo composicao ou coluna derivada da junção; não é um passo concatenacao combinável na lista de regras.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T5",
+      "nome": "Data (ano, mês, dia)",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (data)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (data)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (data); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (data); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (data); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (data); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T6",
+      "nome": "Sinal D/C",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (sinal)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (sinal)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (sinal); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (sinal); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (sinal); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (sinal); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T7",
+      "nome": "Condicional",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (condicional)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (condicional)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (condicional); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (condicional); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (condicional); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (condicional); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T8",
+      "nome": "Coalesce",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Parcial"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (coalesce)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (coalesce)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (coalesce); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (coalesce); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (coalesce); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: COD_ITEM valor + regex seVazio, não coalesce nativo"
+      },
+      "limite": "COD_ITEM no perfil usa valor + regex seVazio (equivalente ao fallback neste caso), não o passo coalesce.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T9",
+      "nome": "Regex com grupo",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (regex)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (regex)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (regex); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (regex); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (regex); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (regex); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T10",
+      "nome": "Tabela de domínio",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Parcial",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (dominio)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (dominio)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (dominio); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (dominio); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (dominio); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (dominio); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Prompt e contrato conhecem domínio com chaves simples/compostas, mas o guia não explica o curinga * nem a prioridade da linha exata. A busca determinística conhece ambos; status premissa não é rastro específico de célula.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T11",
+      "nome": "Limpeza",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (limpeza)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (limpeza)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (limpeza); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (limpeza); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (limpeza); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (limpeza); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T12",
+      "nome": "Existência por chave composta",
+      "camadas": {
+        "schema": "Parcial",
+        "editor": "Parcial",
+        "execucao": "Sim",
+        "descricao": "Parcial",
+        "ia": "Parcial",
+        "perfil": "Parcial"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (existencia)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (existencia)",
+        "execucao": "src/lib/formatacao.ts: aplicarDerivadas + consolidar existe; src/lib/regras-campo.ts: executarRegra existencia (1/0)",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (existencia); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (existencia); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: campos (existencia); src/lib/perfis.ts: aplicarPerfil"
+      },
+      "limite": "O passo existência aceita uma única chave. A composta deve ser materializada antes em juncao.derivadas; o perfil faz isso.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T13",
+      "nome": "Condição de aplicação",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Sim",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Não",
+      "evidencias": {
+        "schema": "src/lib/regras-campo.ts: passoSchema/regraSchema (aplicarSe)",
+        "editor": "src/components/EditorRegra.tsx: CamposPasso/EditorCondicoes (aplicarSe)",
+        "execucao": "src/lib/regras-campo.ts: executarRegra (aplicarSe); src/lib/formatacao.ts: consolidar",
+        "descricao": "src/lib/regras-campo.ts: descreverRegra (aplicarSe); src/components/EditorRegra.tsx: prévia",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA (aplicarSe); src/lib/validacao-proposta-ia.ts: validarProposta/SAIDA_MAPEAMENTO",
+        "perfil": "src/lib/perfil-roa-padrao.ts: COD_ITEM/NR_A1..A6/Cod_UAR aplicarSe; UNIDADE e NR_TUC sem aplicação por NG"
+      },
+      "limite": "Suporte estrutural não equivale a acerto de negócio nem proposta real de IA.",
+      "contratoTestado": true
+    },
+    {
+      "id": "T14",
+      "nome": "Filtro de linhas",
+      "camadas": {
+        "schema": "Sim",
+        "editor": "Sim",
+        "execucao": "Sim",
+        "descricao": "Parcial",
+        "ia": "Sim",
+        "perfil": "Sim"
+      },
+      "vinculo": "Parcial",
+      "evidencias": {
+        "schema": "src/lib/formatacao.ts: filtroBaseSchema/juncaoSchema",
+        "editor": "src/components/EditorDePara.tsx: FiltrosBase",
+        "execucao": "src/lib/formatacao.ts: atendeFiltro/filtrarBaseComContagem/consolidar",
+        "descricao": "src/components/EditorDePara.tsx: FiltrosBase (controles, sem descritor dedicado)",
+        "ia": "src/lib/propostas-ia.ts: GUIA_REGRAS_IA juncao.filtros; src/lib/validacao-proposta-ia.ts: validarProposta",
+        "perfil": "src/lib/perfil-roa-padrao.ts: juncao.filtros exclui natureza 9"
+      },
+      "limite": "Editor configura condições e ações; sem descritor dedicado em linguagem natural equivalente a descreverRegra.",
+      "contratoTestado": true
+    }
+  ],
+  "campos": [
+    {
+      "numero": 1,
+      "campo": "IDE_RO_ANALITICO",
+      "tipos": [
+        "T3"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "PARCIAL",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 2,
+          "esperado": 2,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": 3,
+          "esperado": 3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 4,
+          "esperado": 4,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C5",
+          "obtido": 5,
+          "esperado": 5,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C6",
+          "obtido": 6,
+          "esperado": 6,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": 7,
+          "esperado": 7,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": 8,
+          "esperado": 8,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": 9,
+          "esperado": 9,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": 10,
+          "esperado": 10,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": 11,
+          "esperado": 11,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "Sequência após filtro",
+          "obtido": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "esperado": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "status": "OK",
+          "nota": "Começo em 1, incremento 1, sem repetição/lacuna; não exige igualdade com IDs históricos do gabarito."
+        },
+        {
+          "caso": "Sequência após reordenar entradas",
+          "obtido": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "esperado": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "status": "OK",
+          "nota": "Reexecutar o motor com outra ordem recalcula a sequência, sem coluna DE e sem IA."
+        },
+        {
+          "caso": "Reinício por parte · premissa",
+          "obtido": [
+            1,
+            400001
+          ],
+          "esperado": [
+            1,
+            1
+          ],
+          "status": "PARCIAL",
+          "nota": "Premissa a confirmar com a Contabilidade. Divisão real de 400.001 linhas pelo helper existente; nenhuma renumeração implementada."
+        }
+      ],
+      "descricao": "sequência a partir de 1",
+      "causa": "Sequência atual 1..n prevalece, sem igualdade exigida com o gabarito; reinício por parte é premissa pendente, não corrigida.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 2,
+      "campo": "CD_ODI",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 56,
+          "esperado": 56,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › codcps",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 3,
+      "campo": "CD_SUBODI",
+      "tipos": [
+        "T4"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "1126-18",
+          "esperado": "1126-18",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › subodi_perfil",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 4,
+      "campo": "CD_CLS_CUSTO",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 190601032,
+          "esperado": 190601032,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › codarea_lct",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 5,
+      "campo": "COD_ITEM",
+      "tipos": [
+        "T8",
+        "T9",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Parcial",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "90283",
+          "esperado": "90283",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "619109",
+          "esperado": "619109",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": "90549",
+          "esperado": "90549",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": "90560",
+          "esperado": "90560",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "90442",
+          "esperado": "90442",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12 · aviso",
+          "obtido": null,
+          "esperado": "Aviso específico no campo",
+          "status": "FALHA",
+          "nota": "Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha."
+        },
+        {
+          "caso": "C13",
+          "obtido": "90560",
+          "esperado": "90560",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14",
+          "obtido": "90560",
+          "esperado": "90560",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › cod_material → se vazio: extrair /^2/(\\d+)/ grupo 1 de movimento-obra-odi.xlsx › movimento-obra-odi › dsccpm_his_lct; senão vazio",
+      "causa": "Tipo de saída texto corrigido por aprovação; aviso de material sem código permanece pendente.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 6,
+      "campo": "CD_NG",
+      "tipos": [
+        "T10",
+        "T7"
+      ],
+      "editor": "Sim",
+      "ia": "Parcial",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 3,
+          "esperado": 3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C5",
+          "obtido": 3,
+          "esperado": 3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C6",
+          "obtido": 3,
+          "esperado": 3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": 4,
+          "esperado": 4,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": 4,
+          "esperado": 4,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": 2,
+          "esperado": 2,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": 2,
+          "esperado": 2,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C13",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        }
+      ],
+      "descricao": "quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct <> 11: tabela \"Natureza x NG/CA\" por movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct → CD_NG → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 11: se movimento-obra-odi.xlsx › movimento-obra-odi › local_quantidade = UC então 1; se movimento-obra-odi.xlsx › movimento-obra-odi › local_quantidade = COM então 2; senão vazio",
+      "causa": "Tipo de saída inteiro declarado no perfil; regras e tabelas preservadas.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 7,
+      "campo": "CD_CA",
+      "tipos": [
+        "T10",
+        "T9",
+        "T7"
+      ],
+      "editor": "Sim",
+      "ia": "Parcial",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 3,
+          "esperado": 3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C5",
+          "obtido": 4,
+          "esperado": 4,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C6",
+          "obtido": 5,
+          "esperado": 5,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": 6,
+          "esperado": 6,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C6 · aviso",
+          "obtido": null,
+          "esperado": "Aviso específico no campo",
+          "status": "FALHA",
+          "nota": "Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha."
+        }
+      ],
+      "descricao": "quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62: extrair /(NAT\\.18\\d)/ grupo 1 de movimento-obra-odi.xlsx › movimento-obra-odi › dsccpm_his_lct → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62: Maiúsculas → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62 e valor atual não vazio: tabela \"Natureza x NG/CA\" por valor atual → CD_CA → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct = 62: se vazio: constante 5 → quando movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct <> 62: tabela \"Natureza x NG/CA\" por movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct → CD_CA",
+      "causa": "Tipo de saída inteiro corrigido por aprovação; aviso de fallback de C6 permanece pendente.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 8,
+      "campo": "FLG_PLPT",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 9,
+      "campo": "QTD",
+      "tipos": [
+        "T6",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 50,
+          "esperado": 50,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": -3,
+          "esperado": -3,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": 46.75,
+          "esperado": 46.75,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C13",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C13 · aviso D/C",
+          "obtido": "QTD: Indicador \"\" sem sinal definido.; VL_TOT: Indicador \"\" sem sinal definido.",
+          "esperado": "indicador D/C ausente ou inválido na linha 1",
+          "status": "FALHA",
+          "nota": "O aviso deve identificar o indicador ausente/inválido e a linha. Não aceitar um aviso genérico como equivalente."
+        },
+        {
+          "caso": "C14",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14 · aviso D/C",
+          "obtido": "QTD: Indicador \"X\" sem sinal definido.; VL_TOT: Indicador \"X\" sem sinal definido.",
+          "esperado": "indicador D/C ausente ou inválido na linha 1",
+          "status": "FALHA",
+          "nota": "O aviso deve identificar o indicador ausente/inválido e a linha. Não aceitar um aviso genérico como equivalente."
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › qtdund_fsc_lct → sinal por movimento-obra-odi.xlsx › movimento-obra-odi › inddeb_crd_lct (+: D; −: C) → quando campo › CD_NG <> 1;2: constante 0",
+      "causa": "C10 completo tem indicador D; C13/C14 mantêm a linha e valores nulos, mas o aviso deve ser conferido literalmente com a linha, sem corrigir o motor nesta etapa.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 10,
+      "campo": "UNIDADE",
+      "tipos": [
+        "T10",
+        "T7",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Parcial",
+      "perfil": "Parcial",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "UN",
+          "esperado": "UN",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": "UN",
+          "esperado": "UN",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "UN",
+          "esperado": "UN",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12 · aviso",
+          "obtido": null,
+          "esperado": "Aviso específico no campo",
+          "status": "FALHA",
+          "nota": "Verificação de aviso de fallback/material sem código/premissa exigido no pedido; avisos globais não provam associação por linha."
+        },
+        {
+          "caso": "C4 · borda com atributos residuais",
+          "obtido": "M",
+          "esperado": null,
+          "status": "FALHA",
+          "nota": "Contraprova suplementar de T13; entrada original C4 e seus esperados não foram alterados."
+        },
+        {
+          "caso": "C13",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14",
+          "obtido": "M",
+          "esperado": "M",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        }
+      ],
+      "descricao": "quando movimento-obra-odi.xlsx › movimento-obra-odi › tuc não vazio: tabela \"Unidade de Medida\" por movimento-obra-odi.xlsx › movimento-obra-odi › tuc + movimento-obra-odi.xlsx › movimento-obra-odi › tb + movimento-obra-odi.xlsx › movimento-obra-odi › a2 → UNIDADE",
+      "causa": "Tabela retorna a unidade/premissa, mas o perfil não limita por NG e o motor não expõe aviso de premissa por célula.",
+      "ajustar": "src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida"
+    },
+    {
+      "numero": 11,
+      "campo": "VL_TOT",
+      "tipos": [
+        "T6"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 320.2,
+          "esperado": 320.2,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 3026.26,
+          "esperado": 3026.26,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": -3196.48,
+          "esperado": -3196.48,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": 12527.5,
+          "esperado": 12527.5,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": 1199.93,
+          "esperado": 1199.93,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C13",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C13 · aviso D/C",
+          "obtido": "QTD: Indicador \"\" sem sinal definido.; VL_TOT: Indicador \"\" sem sinal definido.",
+          "esperado": "indicador D/C ausente ou inválido na linha 1",
+          "status": "FALHA",
+          "nota": "O aviso deve identificar o indicador ausente/inválido e a linha. Não aceitar um aviso genérico como equivalente."
+        },
+        {
+          "caso": "C14",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14 · aviso D/C",
+          "obtido": "QTD: Indicador \"X\" sem sinal definido.; VL_TOT: Indicador \"X\" sem sinal definido.",
+          "esperado": "indicador D/C ausente ou inválido na linha 1",
+          "status": "FALHA",
+          "nota": "O aviso deve identificar o indicador ausente/inválido e a linha. Não aceitar um aviso genérico como equivalente."
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › vallct_lct → sinal por movimento-obra-odi.xlsx › movimento-obra-odi › inddeb_crd_lct (+: D; −: C)",
+      "causa": "C10 completo tem indicador D; C13/C14 mantêm a linha e valores nulos, mas o aviso deve ser conferido literalmente com a linha, sem corrigir o motor nesta etapa.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 12,
+      "campo": "DT_LCMTO",
+      "tipos": [
+        "T5"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 46204,
+          "esperado": "2026-07-01",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "data(movimento-obra-odi.xlsx › movimento-obra-odi › anoctz_lct, movimento-obra-odi.xlsx › movimento-obra-odi › mesctz_lct, movimento-obra-odi.xlsx › movimento-obra-odi › diactz_lct)",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 13,
+      "campo": "CD_PEDIDO",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 14,
+      "campo": "TXT_DOC",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "C1",
+          "esperado": "C1",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › chave_primaria",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 15,
+      "campo": "NR_TI",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 93,
+          "esperado": 93,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › numtip_ist",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 16,
+      "campo": "NR_TUC",
+      "tipos": [
+        "T1",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Parcial",
+      "vinculo": "Parcial",
+      "status": "FALHA",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "190",
+          "esperado": "190",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "230",
+          "esperado": "230",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": "190",
+          "esperado": "190",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4 · borda com atributos residuais",
+          "obtido": "190",
+          "esperado": null,
+          "status": "FALHA",
+          "nota": "Contraprova suplementar de T13; entrada original C4 e seus esperados não foram alterados."
+        },
+        {
+          "caso": "C13",
+          "obtido": "190",
+          "esperado": "190",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14",
+          "obtido": "190",
+          "esperado": "190",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › tuc",
+      "causa": "Tipo de saída texto corrigido por aprovação; condição por NG não alterada e contraprova de natureza 62 permanece divergente.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 17,
+      "campo": "NR_A1",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "10",
+          "esperado": "10",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": "04",
+          "esperado": "04",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C12",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C13",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C4 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C5 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C6 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C7 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C8 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › tb → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 18,
+      "campo": "NR_A2",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C3",
+          "obtido": "15",
+          "esperado": "15",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": "03",
+          "esperado": "03",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C13",
+          "obtido": "03",
+          "esperado": "03",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14",
+          "obtido": "03",
+          "esperado": "03",
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C4 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C5 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C6 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C7 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C8 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a2 → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 19,
+      "campo": "NR_A3",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "04",
+          "esperado": "04",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C5 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C6 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C7 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C8 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a3 → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 20,
+      "campo": "NR_A4",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "67",
+          "esperado": "67",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C5 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C6 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C7 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C8 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a4 → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 21,
+      "campo": "NR_A5",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "02",
+          "esperado": "02",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C5 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C6 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C7 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C8 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a5 → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 22,
+      "campo": "NR_A6",
+      "tipos": [
+        "T1",
+        "T11",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C5 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C6 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C7 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C8 · não-material",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": "Critério complementar aprovado: NG 3/4/5/6 deixa atributos vazios, nunca \"00\"."
+        },
+        {
+          "caso": "C1 · zero textual",
+          "obtido": "00",
+          "esperado": "00",
+          "status": "OK",
+          "nota": "a6=0 deve ser texto \"00\", diferente de nulo e do número 0."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1;2: movimento-obra-odi.xlsx › movimento-obra-odi › a6 → Zeros à esquerda 2; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 23,
+      "campo": "TXT_NOM_FORN",
+      "tipos": [
+        "T1",
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "TRANSPORTADORA CATAGUASES LTDA",
+          "esperado": "TRANSPORTADORA CATAGUASES LTDA",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › nomecdr → Truncar posições 40",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 24,
+      "campo": "TXT_NF",
+      "tipos": [
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "9344",
+          "esperado": "9344",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "342",
+          "esperado": "342",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › numdoc_obr → Remover caracteres +",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 25,
+      "campo": "TXT_ITEMNF",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 26,
+      "campo": "NR_SERIENF",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "1",
+          "esperado": "1",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "J0X",
+          "esperado": "J0X",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › serie_nf",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 27,
+      "campo": "CNPJ_FORN",
+      "tipos": [
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C7",
+          "obtido": "71424881000116",
+          "esperado": "71424881000116",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "19765635000108",
+          "esperado": "19765635000108",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › doccdr → Só dígitos",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 28,
+      "campo": "FLG_DOA_OE",
+      "tipos": [
+        "T2"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "constante 0",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 29,
+      "campo": "FLG_INCOR_OE",
+      "tipos": [
+        "T12"
+      ],
+      "editor": "Parcial",
+      "ia": "Parcial",
+      "perfil": "Parcial",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 0,
+          "esperado": 0,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "existe movimento-obra-odi.xlsx › movimento-obra-odi › chave_primaria em origem-86.xlsx › origem-86 › chave_perfil_86 (1/0)",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 30,
+      "campo": "DESCRICAO",
+      "tipos": [
+        "T1",
+        "T11"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": "CABO ALUM MULTIPLEX 0,6/1",
+          "esperado": "CABO ALUM MULTIPLEX 0,6/1",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": "Alocacao Cto Superv/Engen",
+          "esperado": "Alocacao Cto Superv/Engen",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C7",
+          "obtido": "TRANSPORTADORA CATAGUASES",
+          "esperado": "TRANSPORTADORA CATAGUASES",
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C8",
+          "obtido": "Plantão de Apoio à Manute",
+          "esperado": "Plantão de Apoio à Manute",
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › dschis_lct → Truncar posições 25",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 31,
+      "campo": "Cod_UAR",
+      "tipos": [
+        "T1",
+        "T13"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Parcial",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C2",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C4",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C10",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C11",
+          "obtido": null,
+          "esperado": null,
+          "status": "OK",
+          "nota": ""
+        },
+        {
+          "caso": "C13",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        },
+        {
+          "caso": "C14",
+          "obtido": 1,
+          "esperado": 1,
+          "status": "OK",
+          "nota": "Caso suplementar aprovado por Luis, sem alteração da regra de sinal."
+        }
+      ],
+      "descricao": "Somente se campo › CD_NG = 1: movimento-obra-odi.xlsx › movimento-obra-odi › uar; senão vazio",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    },
+    {
+      "numero": 32,
+      "campo": "Codigo da Natureza dos Gasto",
+      "tipos": [
+        "T1"
+      ],
+      "editor": "Sim",
+      "ia": "Sim",
+      "perfil": "Sim",
+      "vinculo": "Não",
+      "status": "OK",
+      "comparacoes": [
+        {
+          "caso": "C1",
+          "obtido": 11,
+          "esperado": 11,
+          "status": "OK",
+          "nota": ""
+        }
+      ],
+      "descricao": "movimento-obra-odi.xlsx › movimento-obra-odi › codntz_lct_lct",
+      "causa": "Nenhuma divergência nos casos especificados.",
+      "ajustar": "—"
+    }
+  ],
+  "filtro": {
+    "caso": "C9",
+    "obtido": "linha ausente",
+    "esperado": "linha ausente",
+    "status": "OK",
+    "nota": "Filtro natureza 9; 12 entradas → 11 saídas; C13/C14 executados separadamente."
+  },
+  "bordas": [
+    {
+      "nome": "Coluna ausente (vallct_lct)",
+      "status": "OK",
+      "evidencia": "Campo nulo; falta a coluna vallct_lct no arquivo movimento-obra-odi.xlsx; VL_TOT: falta a coluna vallct_lct no arquivo movimento-obra-odi.xlsx. Aviso na aplicação do perfil, não no motor."
+    },
+    {
+      "nome": "Cabeçalhos duplicados",
+      "status": "OK",
+      "evidencia": "Movimento: 85 colunas; codreg_ano__2 e dschis_lct__2 preservados. Teste lê os dois valores."
+    },
+    {
+      "nome": "Nota com +",
+      "status": "OK",
+      "evidencia": "Execução suplementar do perfil com numdoc_obr = +9344 resulta em TXT_NF = \"9344\"."
+    },
+    {
+      "nome": "Série alfanumérica e complemento numérico",
+      "status": "OK",
+      "evidencia": "C8: série J0X; C11: dsccpm_his_lct numérico 90442 e existência composta = 1."
+    },
+    {
+      "nome": "Natureza fora da tabela",
+      "status": "OK",
+      "evidencia": "{\"linhas\":1,\"semMapeamento\":[{\"tabela\":\"Natureza x NG/CA\",\"chaves\":[\"999999\"],\"linhas\":1,\"valor\":320.2}]}"
+    },
+    {
+      "nome": "Arquivo ou coluna obrigatória ausente",
+      "status": "OK",
+      "evidencia": "falta a coluna vallct_lct no arquivo movimento-obra-odi.xlsx; falta o arquivo origem-86 (existência)"
+    },
+    {
+      "nome": "Ligação real origem-86 → movimento",
+      "status": "OK",
+      "evidencia": "[{\"fonte\":\"origem-86.xlsx › origem-86\",\"chaveBase\":\"chave_primaria\",\"chaveFonte\":\"chave_auto_vinculo\",\"cobertura\":1,\"casadas\":67,\"naoCasadas\":0,\"casadasBase\":67,\"naoCasadasBase\":2748,\"unica\":true,\"criada\":true,\"motivo\":\"Chave única e cobertura suficiente\"}]"
+    },
+    {
+      "nome": "40.000 linhas no motor",
+      "status": "PARCIAL",
+      "evidencia": "Executado no teste de volume; não comprova fluidez da tela com esse volume. Tempo medido é anexado na saída bruta."
+    }
+  ],
+  "lacunas": [
+    {
+      "id": "VOLUME",
+      "titulo": "Fluidez da tela com 40 mil linhas não aferida nesta auditoria",
+      "campos": [
+        "IDE_RO_ANALITICO",
+        "CD_ODI",
+        "CD_SUBODI",
+        "CD_CLS_CUSTO",
+        "COD_ITEM",
+        "CD_NG",
+        "CD_CA",
+        "FLG_PLPT",
+        "QTD",
+        "UNIDADE",
+        "VL_TOT",
+        "DT_LCMTO",
+        "CD_PEDIDO",
+        "TXT_DOC",
+        "NR_TI",
+        "NR_TUC",
+        "NR_A1",
+        "NR_A2",
+        "NR_A3",
+        "NR_A4",
+        "NR_A5",
+        "NR_A6",
+        "TXT_NOM_FORN",
+        "TXT_NF",
+        "TXT_ITEMNF",
+        "NR_SERIENF",
+        "CNPJ_FORN",
+        "FLG_DOA_OE",
+        "FLG_INCOR_OE",
+        "DESCRICAO",
+        "Cod_UAR",
+        "Codigo da Natureza dos Gasto"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Teste de motor não é teste de bloqueio da interface. Gabarito contém 2.786 linhas.",
+      "sugestao": "Separar ensaio de interface e medição de bloqueios no pacote integral.",
+      "situacao": "Limitação da evidência, não falha do motor."
+    },
+    {
+      "id": "AUTO",
+      "titulo": "Vínculo sem perfil não sintetiza regras de transformação",
+      "campos": [
+        "IDE_RO_ANALITICO",
+        "CD_SUBODI",
+        "COD_ITEM",
+        "CD_NG",
+        "CD_CA",
+        "FLG_PLPT",
+        "QTD",
+        "UNIDADE",
+        "VL_TOT",
+        "DT_LCMTO",
+        "CD_PEDIDO",
+        "NR_A1",
+        "TXT_NF",
+        "TXT_ITEMNF",
+        "FLG_DOA_OE",
+        "FLG_INCOR_OE",
+        "Codigo da Natureza dos Gasto"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "P11 aplica 32 campos pelo perfil; o vínculo isolado liga origens por confiança, sem síntese das demais regras. Não confundir campo ligado com saída correta.",
+      "sugestao": "Avaliar propostas determinísticas adicionais apenas após aprovação; não alterar o perfil nesta auditoria.",
+      "situacao": "Aberta; caminho com perfil preserva o gabarito."
+    },
+    {
+      "id": "TIPOS",
+      "titulo": "Tipos de saída explícitos nos quatro campos",
+      "campos": [
+        "COD_ITEM",
+        "CD_NG",
+        "CD_CA",
+        "NR_TUC"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "COD_ITEM e NR_TUC como texto; CD_NG e CD_CA como inteiros. Casos C1/C11, validação e reaproveitamento testados; gabarito preservado.",
+      "sugestao": "Manter o contrato opcional; não alterar os outros passos nem configurações antigas.",
+      "situacao": "Resolvida nesta primeira correção aprovada; demais lacunas dos campos continuam abertas."
+    },
+    {
+      "id": "AVISOS",
+      "titulo": "Fallback, código ausente e premissa sem aviso específico",
+      "campos": [
+        "CD_CA",
+        "COD_ITEM",
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C6 e C12 exigem avisos que não aparecem em r.avisos; status premissa está no domínio, não na célula.",
+      "sugestao": "Propor avisos rastreáveis por campo/linha sem mudar valores, apenas após aprovação.",
+      "situacao": "Aberta; divergência de explicabilidade."
+    },
+    {
+      "id": "COBERTURA",
+      "titulo": "C1 complementado pela área: A4–A6 e zero textual",
+      "campos": [
+        "NR_A4",
+        "NR_A5",
+        "NR_A6"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Luis forneceu a4=67, a5=2 e a6=0; esperados \"67\", \"02\" e \"00\". Comparação estrita e NG não-material verificados sem corrigir regras.",
+      "sugestao": "Conservar o complemento aprovado, o retrato anterior e o teste próprio de a6=0.",
+      "situacao": "Dados complementados por Luis; não é correção do motor."
+    },
+    {
+      "id": "T10-IA-CURINGA",
+      "titulo": "Guia da IA não explica curinga nem prioridade exata",
+      "campos": [
+        "CD_NG",
+        "CD_CA",
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "GUIA_REGRAS_IA descreve dominio e chaves, mas não explica * e prioridade da linha exata. buscarLinha executa ambos; IA real não foi chamada.",
+      "sugestao": "Revisar a documentação do prompt somente após aprovação separada; preservar as tabelas e valores.",
+      "situacao": "Parcial na camada prompt/contrato, sem alterar prompt nesta etapa."
+    },
+    {
+      "id": "APLICACAO",
+      "titulo": "Condição por NG não aplicada em NR_TUC e UNIDADE",
+      "campos": [
+        "NR_TUC",
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Natureza 62 com atributos residuais: {\"NR_TUC\":\"190\",\"UNIDADE\":\"M\"}; a matriz exige ambos vazios.",
+      "sugestao": "Avaliar aplicarSe por NG no perfil somente depois da aprovação individual.",
+      "situacao": "Aberta; contraprova suplementar, sem alterar C4."
+    },
+    {
+      "id": "CAMPO-10",
+      "titulo": "UNIDADE: divergências dos casos",
+      "campos": [
+        "UNIDADE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C12 · aviso: null × \"Aviso específico no campo\"; C4 · borda com atributos residuais: \"M\" × null",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-11",
+      "titulo": "VL_TOT: divergências dos casos",
+      "campos": [
+        "VL_TOT"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C13 · aviso D/C: \"QTD: Indicador \\\"\\\" sem sinal definido.; VL_TOT: Indicador \\\"\\\" sem sinal definido.\" × \"indicador D/C ausente ou inválido na linha 1\"; C14 · aviso D/C: \"QTD: Indicador \\\"X\\\" sem sinal definido.; VL_TOT: Indicador \\\"X\\\" sem sinal definido.\" × \"indicador D/C ausente ou inválido na linha 1\"",
+      "sugestao": "Revisar separadamente —; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-16",
+      "titulo": "NR_TUC: divergências dos casos",
+      "campos": [
+        "NR_TUC"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C4 · borda com atributos residuais: \"190\" × null",
+      "sugestao": "Revisar separadamente —; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-5",
+      "titulo": "COD_ITEM: divergências dos casos",
+      "campos": [
+        "COD_ITEM"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C12 · aviso: null × \"Aviso específico no campo\"",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-7",
+      "titulo": "CD_CA: divergências dos casos",
+      "campos": [
+        "CD_CA"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C6 · aviso: null × \"Aviso específico no campo\"",
+      "sugestao": "Revisar separadamente src/lib/perfil-roa-padrao.ts: campos; src/lib/regras-campo.ts: executarRegra; src/lib/tipos-saida.ts: converterSaida; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "CAMPO-9",
+      "titulo": "QTD: divergências dos casos",
+      "campos": [
+        "QTD"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "C13 · aviso D/C: \"QTD: Indicador \\\"\\\" sem sinal definido.; VL_TOT: Indicador \\\"\\\" sem sinal definido.\" × \"indicador D/C ausente ou inválido na linha 1\"; C14 · aviso D/C: \"QTD: Indicador \\\"X\\\" sem sinal definido.; VL_TOT: Indicador \\\"X\\\" sem sinal definido.\" × \"indicador D/C ausente ou inválido na linha 1\"",
+      "sugestao": "Revisar separadamente —; confirmar a semântica e manter os esperados originais.",
+      "situacao": "Aberta; aguardando aprovação individual (P12.2 não executado)."
+    },
+    {
+      "id": "IDE-PARTES",
+      "titulo": "Reinício da sequência por parte — premissa",
+      "campos": [
+        "IDE_RO_ANALITICO"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Primeiros identificadores de duas partes: [1,400001]; premissa esperada [1,1]. IDs históricos não são critério de igualdade do campo, por decisão de Luis.",
+      "sugestao": "Confirmar a premissa com a Contabilidade antes de aprovar renumeração por parte.",
+      "situacao": "PARCIAL: numeração continua entre partes; nenhuma correção aplicada."
+    },
+    {
+      "id": "SEQUENCIA-HISTORICO",
+      "titulo": "Sequência automática: motor existente, opção antes ausente no seletor",
+      "campos": [
+        "IDE_RO_ANALITICO"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "Antes: src/lib/regras-campo.ts já executava sequencia; o seletor do passo 3 oferecia só fontes. Depois (28589cb): SeletorOrigem onSequencia + ResumoConfiguracao.escolherSequencia expõem Gerado pelo sistema; C1–C12 testam 1..11 após excluir C9. Comparação existente ignora IDE_RO_ANALITICO.",
+      "sugestao": "Nenhuma correção nesta auditoria; conservar a escolha explícita e os testes de regressão.",
+      "situacao": "Resolvida anteriormente; registrada como achado histórico."
+    },
+    {
+      "id": "T12-COMPOSTA",
+      "titulo": "Existência composta exige coluna derivada prévia",
+      "campos": [
+        "FLG_INCOR_OE"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "O passo existência aceita uma chave escalar; chave_perfil_86 materializa a composta. C11 retorna 1.",
+      "sugestao": "Avaliar necessidade de um assistente para configurar a derivada; não mudar o motor agora.",
+      "situacao": "Limite de representação; perfil atual executa corretamente."
+    },
+    {
+      "id": "T4-COMPOSICAO",
+      "titulo": "Concatenação não é um passo combinável da regra",
+      "campos": [
+        "CD_SUBODI"
+      ],
+      "impacto": "não afeta",
+      "evidencia": "T4 funciona por cálculo ou coluna derivada; o perfil produz 1126-18. Não há passo concat na lista tipada.",
+      "sugestao": "Decidir se a composição na junção/editor já atende ou se é necessário um passo futuro.",
+      "situacao": "Limite de representação; resultado atual correto."
+    },
+    {
+      "id": "T14-DESCRICAO",
+      "titulo": "Filtro da base sem descritor dedicado",
+      "campos": [],
+      "impacto": "não afeta",
+      "evidencia": "FiltrosBase mostra controles; C9 é excluído, mas não há descrição textual dedicada equivalente a descreverRegra.",
+      "sugestao": "Avaliar uma descrição de apresentação do filtro em etapa separada.",
+      "situacao": "Parcial na camada descrição; zero campos, afeta o filtro."
+    }
+  ],
+  "p11": {
+    "reconhecido": true,
+    "configurados": 32,
+    "base": "movimento-obra-odi.xlsx",
+    "camposAutomaticos": [
+      "CD_ODI",
+      "CD_CLS_CUSTO",
+      "TXT_DOC",
+      "NR_TI",
+      "NR_TUC",
+      "NR_A2",
+      "NR_A3",
+      "NR_A4",
+      "NR_A5",
+      "NR_A6",
+      "TXT_NOM_FORN",
+      "NR_SERIENF",
+      "CNPJ_FORN",
+      "DESCRICAO",
+      "Cod_UAR"
+    ],
+    "faltas": []
+  },
+  "gabarito": {
+    "percentual": 100,
+    "linhas": 2786,
+    "soma": 3774821.95,
+    "negativos": 87,
+    "flags": 67,
+    "ignorados": [
+      "IDE_RO_ANALITICO"
+    ]
+  },
+  "ia": {
+    "rotulo": "Verificação de suporte no prompt/contrato",
+    "suportados": 32,
+    "total": 32,
+    "realExecutado": false,
+    "contexto": "Código inclui referências de processamentos, configurações humanas e templates aprovados; contexto limitado a 5.000 caracteres. Guia inclui tipos opcionais e exemplos aprovados C1/C11; não houve treinamento de modelo, consulta de registros reais ou chamada de IA."
+  },
+  "bruto": "{\n  \"linhas\": [\n    {\n      \"IDE_RO_ANALITICO\": 1,\n      \"CD_ODI\": 56,\n      \"CD_SUBODI\": \"1126-18\",\n      \"CD_CLS_CUSTO\": 190601032,\n      \"CD_NG\": 1,\n      \"COD_ITEM\": \"90283\",\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 50,\n      \"UNIDADE\": \"M\",\n      \"VL_TOT\": 320.2,\n      \"DT_LCMTO\": 46204,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C1\",\n      \"NR_TI\": 93,\n      \"NR_TUC\": \"190\",\n      \"NR_A1\": \"02\",\n      \"NR_A2\": \"02\",\n      \"NR_A3\": \"04\",\n      \"NR_A4\": \"67\",\n      \"NR_A5\": \"02\",\n      \"NR_A6\": \"00\",\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"CABO ALUM MULTIPLEX 0,6/1\",\n      \"Cod_UAR\": 1,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 2,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 1,\n      \"COD_ITEM\": \"619109\",\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 1,\n      \"UNIDADE\": \"UN\",\n      \"VL_TOT\": 3026.26,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C2\",\n      \"NR_TI\": null,\n      \"NR_TUC\": \"230\",\n      \"NR_A1\": \"10\",\n      \"NR_A2\": \"00\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": 1,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 3,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 1,\n      \"COD_ITEM\": \"90549\",\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": -3,\n      \"UNIDADE\": \"UN\",\n      \"VL_TOT\": -3196.48,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C3\",\n      \"NR_TI\": null,\n      \"NR_TUC\": \"160\",\n      \"NR_A1\": \"04\",\n      \"NR_A2\": \"15\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": 1,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 4,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 3,\n      \"COD_ITEM\": null,\n      \"CD_CA\": 3,\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 12527.5,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C4\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"Alocacao Cto Superv/Engen\",\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 62\n    },\n    {\n      \"IDE_RO_ANALITICO\": 5,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 3,\n      \"COD_ITEM\": null,\n      \"CD_CA\": 4,\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 0.53,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C5\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 62\n    },\n    {\n      \"IDE_RO_ANALITICO\": 6,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 3,\n      \"COD_ITEM\": null,\n      \"CD_CA\": 5,\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 851.25,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C6\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 62\n    },\n    {\n      \"IDE_RO_ANALITICO\": 7,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 4,\n      \"COD_ITEM\": null,\n      \"CD_CA\": 1,\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 69.05,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C7\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": \"TRANSPORTADORA CATAGUASES LTDA\",\n      \"TXT_NF\": \"9344\",\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": \"1\",\n      \"CNPJ_FORN\": \"71424881000116\",\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"TRANSPORTADORA CATAGUASES\",\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 20\n    },\n    {\n      \"IDE_RO_ANALITICO\": 8,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 4,\n      \"COD_ITEM\": null,\n      \"CD_CA\": 6,\n      \"FLG_PLPT\": null,\n      \"QTD\": 0,\n      \"UNIDADE\": null,\n      \"VL_TOT\": 5643.2,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C8\",\n      \"NR_TI\": null,\n      \"NR_TUC\": null,\n      \"NR_A1\": null,\n      \"NR_A2\": null,\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": \"ELETRICA LEOPOLDINENSE LTDA.\",\n      \"TXT_NF\": \"342\",\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": \"J0X\",\n      \"CNPJ_FORN\": \"19765635000108\",\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": \"Plantão de Apoio à Manute\",\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 2185\n    },\n    {\n      \"IDE_RO_ANALITICO\": 9,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 1,\n      \"COD_ITEM\": \"90560\",\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 46.75,\n      \"UNIDADE\": \"M\",\n      \"VL_TOT\": 1199.93,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C10\",\n      \"NR_TI\": null,\n      \"NR_TUC\": \"190\",\n      \"NR_A1\": \"02\",\n      \"NR_A2\": \"03\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": 1,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 10,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 2,\n      \"COD_ITEM\": \"90442\",\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 1,\n      \"UNIDADE\": \"UN\",\n      \"VL_TOT\": 93.79,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"02026-00007-00086-0000000123-00001-00011\",\n      \"NR_TI\": null,\n      \"NR_TUC\": \"255\",\n      \"NR_A1\": \"00\",\n      \"NR_A2\": \"00\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 1,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 11\n    },\n    {\n      \"IDE_RO_ANALITICO\": 11,\n      \"CD_ODI\": null,\n      \"CD_SUBODI\": null,\n      \"CD_CLS_CUSTO\": null,\n      \"CD_NG\": 2,\n      \"COD_ITEM\": null,\n      \"CD_CA\": null,\n      \"FLG_PLPT\": null,\n      \"QTD\": 2,\n      \"UNIDADE\": \"M\",\n      \"VL_TOT\": 1065.85,\n      \"DT_LCMTO\": null,\n      \"CD_PEDIDO\": null,\n      \"TXT_DOC\": \"C12\",\n      \"NR_TI\": null,\n      \"NR_TUC\": \"190\",\n      \"NR_A1\": \"00\",\n      \"NR_A2\": \"00\",\n      \"NR_A3\": null,\n      \"NR_A4\": null,\n      \"NR_A5\": null,\n      \"NR_A6\": null,\n      \"TXT_NOM_FORN\": null,\n      \"TXT_NF\": null,\n      \"TXT_ITEMNF\": null,\n      \"NR_SERIENF\": null,\n      \"CNPJ_FORN\": null,\n      \"FLG_DOA_OE\": 0,\n      \"FLG_INCOR_OE\": 0,\n      \"DESCRICAO\": null,\n      \"Cod_UAR\": null,\n      \"CodigodaNaturezadosGasto\": 11\n    }\n  ],\n  \"avisos\": [],\n  \"semMapeamento\": [],\n  \"rastros\": [\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 1,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": 56,\n        \"valor\": 56,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": \"1126-18\",\n        \"valor\": \"1126-18\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": 190601032,\n        \"valor\": 190601032,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": 1,\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90283,\n        \"valor\": \"90283\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 50,\n        \"valor\": 50,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 190,\n        \"valor\": \"M\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 320.2,\n        \"valor\": 320.2,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": 2026,\n        \"valor\": 46204,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C1\",\n        \"valor\": \"C1\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": 93,\n        \"valor\": 93,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 190,\n        \"valor\": \"190\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 2,\n        \"valor\": \"02\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 2,\n        \"valor\": \"02\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": 4,\n        \"valor\": \"04\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": 67,\n        \"valor\": \"67\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": 2,\n        \"valor\": \"02\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C1\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"CABO ALUM MULTIPLEX 0,6/1\",\n        \"valor\": \"CABO ALUM MULTIPLEX 0,6/1\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 2,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": 1,\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": \"619109\",\n        \"regra\": \"Valor de coluna → Extração por expressão\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 230,\n        \"valor\": \"UN\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 3026.26,\n        \"valor\": 3026.26,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C2\",\n        \"valor\": \"C2\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 230,\n        \"valor\": \"230\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 10,\n        \"valor\": \"10\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C2\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 3,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": 1,\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90549,\n        \"valor\": \"90549\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 3,\n        \"valor\": -3,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 160,\n        \"valor\": \"UN\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 3196.48,\n        \"valor\": -3196.48,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C3\",\n        \"valor\": \"C3\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 160,\n        \"valor\": \"160\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 4,\n        \"valor\": \"04\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 15,\n        \"valor\": \"15\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C3\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 4,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 62,\n        \"valor\": 3,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 62,\n        \"valor\": 3,\n        \"regra\": \"Extração por expressão → Limpeza → Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 12527.5,\n        \"valor\": 12527.5,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C4\",\n        \"valor\": \"C4\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C4\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"Alocacao Cto Superv/Engen\",\n        \"valor\": \"Alocacao Cto Superv/Engen\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 62,\n        \"valor\": 62,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 5,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 62,\n        \"valor\": 3,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 62,\n        \"valor\": 4,\n        \"regra\": \"Extração por expressão → Limpeza → Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 0.53,\n        \"valor\": 0.53,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C5\",\n        \"valor\": \"C5\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C5\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 62,\n        \"valor\": 62,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 6,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 62,\n        \"valor\": 3,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 62,\n        \"valor\": 5,\n        \"regra\": \"Extração por expressão → Limpeza → Constante\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 851.25,\n        \"valor\": 851.25,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C6\",\n        \"valor\": \"C6\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C6\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 62,\n        \"valor\": 62,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 7,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 20,\n        \"valor\": 4,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 20,\n        \"valor\": 1,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 69.05,\n        \"valor\": 69.05,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C7\",\n        \"valor\": \"C7\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": \"TRANSPORTADORA CATAGUASES LTDA\",\n        \"valor\": \"TRANSPORTADORA CATAGUASES LTDA\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": 9344,\n        \"valor\": \"9344\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": 1,\n        \"valor\": \"1\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": \"71.424.881/0001-16\",\n        \"valor\": \"71424881000116\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C7\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"TRANSPORTADORA CATAGUASES LTDA\",\n        \"valor\": \"TRANSPORTADORA CATAGUASES\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 20,\n        \"valor\": 20,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 8,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 2185,\n        \"valor\": 4,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CD_CA\": {\n        \"origem\": 2185,\n        \"valor\": 6,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Valor de coluna → Sinal por indicador → Constante\"\n      },\n      \"UNIDADE\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 5643.2,\n        \"valor\": 5643.2,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C8\",\n        \"valor\": \"C8\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A2\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": \"ELETRICA LEOPOLDINENSE LTDA.\",\n        \"valor\": \"ELETRICA LEOPOLDINENSE LTDA.\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": 342,\n        \"valor\": \"342\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": \"J0X\",\n        \"valor\": \"J0X\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": \"19.765.635/0001-08\",\n        \"valor\": \"19765635000108\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C8\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": \"Plantão de Apoio à Manutenção\",\n        \"valor\": \"Plantão de Apoio à Manute\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 2185,\n        \"valor\": 2185,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 9,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": 1,\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90560,\n        \"valor\": \"90560\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 46.75,\n        \"valor\": 46.75,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 190,\n        \"valor\": \"M\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 1199.93,\n        \"valor\": 1199.93,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C10\",\n        \"valor\": \"C10\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 190,\n        \"valor\": \"190\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 2,\n        \"valor\": \"02\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 3,\n        \"valor\": \"03\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C10\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 10,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": 2,\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": 90442,\n        \"valor\": \"90442\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 1,\n        \"valor\": 1,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 255,\n        \"valor\": \"UN\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 93.79,\n        \"valor\": 93.79,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": 2026,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"02026-00007-00086-0000000123-00001-00011\",\n        \"valor\": \"02026-00007-00086-0000000123-00001-00011\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 255,\n        \"valor\": \"255\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"02026-00007-00086-0000000123-00001-00011\",\n        \"valor\": 1,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    },\n    {\n      \"IDE_RO_ANALITICO\": {\n        \"origem\": null,\n        \"valor\": 11,\n        \"regra\": \"Sequência 1..n\"\n      },\n      \"CD_ODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_SUBODI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_CLS_CUSTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CD_NG\": {\n        \"origem\": 11,\n        \"valor\": 2,\n        \"regra\": \"Condicional\"\n      },\n      \"COD_ITEM\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Extração por expressão\"\n      },\n      \"CD_CA\": {\n        \"origem\": 11,\n        \"valor\": null,\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"FLG_PLPT\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"QTD\": {\n        \"origem\": 2,\n        \"valor\": 2,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"UNIDADE\": {\n        \"origem\": 190,\n        \"valor\": \"M\",\n        \"regra\": \"Tabela de domínio\"\n      },\n      \"VL_TOT\": {\n        \"origem\": 1065.85,\n        \"valor\": 1065.85,\n        \"regra\": \"Valor de coluna → Sinal por indicador\"\n      },\n      \"DT_LCMTO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Data (ano, mês, dia)\"\n      },\n      \"CD_PEDIDO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"TXT_DOC\": {\n        \"origem\": \"C12\",\n        \"valor\": \"C12\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TI\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_TUC\": {\n        \"origem\": 190,\n        \"valor\": \"190\",\n        \"regra\": \"Valor de coluna\"\n      },\n      \"NR_A1\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A2\": {\n        \"origem\": 0,\n        \"valor\": \"00\",\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A3\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A4\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A5\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"NR_A6\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NOM_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_NF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"TXT_ITEMNF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Constante\"\n      },\n      \"NR_SERIENF\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna\"\n      },\n      \"CNPJ_FORN\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"FLG_DOA_OE\": {\n        \"origem\": null,\n        \"valor\": 0,\n        \"regra\": \"Constante\"\n      },\n      \"FLG_INCOR_OE\": {\n        \"origem\": \"C12\",\n        \"valor\": 0,\n        \"regra\": \"Existência em outra fonte\"\n      },\n      \"DESCRICAO\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Valor de coluna → Limpeza\"\n      },\n      \"Cod_UAR\": {\n        \"origem\": null,\n        \"valor\": null,\n        \"regra\": \"Condição de aplicação não atendida\"\n      },\n      \"CodigodaNaturezadosGasto\": {\n        \"origem\": 11,\n        \"valor\": 11,\n        \"regra\": \"Valor de coluna\"\n      }\n    }\n  ],\n  \"excluidasPorFiltro\": [\n    1\n  ],\n  \"validacaoIA\": []\n}",
+  "suite": " Test Files  62 passed (62)\n      Tests  459 passed (459)\n   Start at  22:48:24\n   Duration  191.16s (transform 6.81s, setup 9.56s, import 32.27s, tests 95.47s, environment 36.11s)\n\n",
+  "evolucao": {
+    "dataAntes": "2026-12-13T22:37:01.055Z",
+    "versaoAntes": "abe840d8feee9c9a2921c01676e007f8b544760d",
+    "escopo": [
+      "COD_ITEM",
+      "NR_TUC",
+      "CD_NG",
+      "CD_CA"
+    ],
+    "resumoAntes": {
+      "ok": 23,
+      "parcial": 3,
+      "falha": 6
+    },
+    "resumoDepois": {
+      "ok": 25,
+      "parcial": 1,
+      "falha": 6
+    },
+    "comparacoes": [
+      {
+        "campo": "IDE_RO_ANALITICO",
+        "caso": "Sequência após filtro",
+        "antes": null,
+        "depois": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "esperado": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "IDE_RO_ANALITICO",
+        "caso": "Sequência após reordenar entradas",
+        "antes": null,
+        "depois": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "esperado": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "IDE_RO_ANALITICO",
+        "caso": "Reinício por parte · premissa",
+        "antes": null,
+        "depois": [
+          1,
+          400001
+        ],
+        "esperado": [
+          1,
+          1
+        ],
+        "statusAntes": "Não auditado",
+        "statusDepois": "PARCIAL",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "COD_ITEM",
+        "caso": "C1",
+        "antes": 90283,
+        "depois": "90283",
+        "esperado": "90283",
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "COD_ITEM",
+        "caso": "C3",
+        "antes": 90549,
+        "depois": "90549",
+        "esperado": "90549",
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "COD_ITEM",
+        "caso": "C10",
+        "antes": 90560,
+        "depois": "90560",
+        "esperado": "90560",
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "COD_ITEM",
+        "caso": "C11",
+        "antes": 90442,
+        "depois": "90442",
+        "esperado": "90442",
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "COD_ITEM",
+        "caso": "C13",
+        "antes": null,
+        "depois": "90560",
+        "esperado": "90560",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "COD_ITEM",
+        "caso": "C14",
+        "antes": null,
+        "depois": "90560",
+        "esperado": "90560",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C1",
+        "antes": "1",
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C2",
+        "antes": "1",
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C4",
+        "antes": "3",
+        "depois": 3,
+        "esperado": 3,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C5",
+        "antes": "3",
+        "depois": 3,
+        "esperado": 3,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C6",
+        "antes": "3",
+        "depois": 3,
+        "esperado": 3,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C7",
+        "antes": "4",
+        "depois": 4,
+        "esperado": 4,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C8",
+        "antes": "4",
+        "depois": 4,
+        "esperado": 4,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C10",
+        "antes": null,
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C11",
+        "antes": "2",
+        "depois": 2,
+        "esperado": 2,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C12",
+        "antes": "2",
+        "depois": 2,
+        "esperado": 2,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C13",
+        "antes": null,
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "CD_NG",
+        "caso": "C14",
+        "antes": null,
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "CD_CA",
+        "caso": "C4",
+        "antes": "3",
+        "depois": 3,
+        "esperado": 3,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_CA",
+        "caso": "C5",
+        "antes": "4",
+        "depois": 4,
+        "esperado": 4,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_CA",
+        "caso": "C6",
+        "antes": "5",
+        "depois": 5,
+        "esperado": 5,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_CA",
+        "caso": "C7",
+        "antes": "1",
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "CD_CA",
+        "caso": "C8",
+        "antes": "6",
+        "depois": 6,
+        "esperado": 6,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "QTD",
+        "caso": "C10",
+        "antes": null,
+        "depois": 46.75,
+        "esperado": 46.75,
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Entrada complementada pela área; regra preservada."
+      },
+      {
+        "campo": "QTD",
+        "caso": "C13",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "QTD",
+        "caso": "C13 · aviso D/C",
+        "antes": null,
+        "depois": "QTD: Indicador \"\" sem sinal definido.; VL_TOT: Indicador \"\" sem sinal definido.",
+        "esperado": "indicador D/C ausente ou inválido na linha 1",
+        "statusAntes": "Não auditado",
+        "statusDepois": "FALHA",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "QTD",
+        "caso": "C14",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "QTD",
+        "caso": "C14 · aviso D/C",
+        "antes": null,
+        "depois": "QTD: Indicador \"X\" sem sinal definido.; VL_TOT: Indicador \"X\" sem sinal definido.",
+        "esperado": "indicador D/C ausente ou inválido na linha 1",
+        "statusAntes": "Não auditado",
+        "statusDepois": "FALHA",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "UNIDADE",
+        "caso": "C13",
+        "antes": null,
+        "depois": "M",
+        "esperado": "M",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "UNIDADE",
+        "caso": "C14",
+        "antes": null,
+        "depois": "M",
+        "esperado": "M",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "VL_TOT",
+        "caso": "C10",
+        "antes": null,
+        "depois": 1199.93,
+        "esperado": 1199.93,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "VL_TOT",
+        "caso": "C13",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "VL_TOT",
+        "caso": "C13 · aviso D/C",
+        "antes": null,
+        "depois": "QTD: Indicador \"\" sem sinal definido.; VL_TOT: Indicador \"\" sem sinal definido.",
+        "esperado": "indicador D/C ausente ou inválido na linha 1",
+        "statusAntes": "Não auditado",
+        "statusDepois": "FALHA",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "VL_TOT",
+        "caso": "C14",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "VL_TOT",
+        "caso": "C14 · aviso D/C",
+        "antes": null,
+        "depois": "QTD: Indicador \"X\" sem sinal definido.; VL_TOT: Indicador \"X\" sem sinal definido.",
+        "esperado": "indicador D/C ausente ou inválido na linha 1",
+        "statusAntes": "Não auditado",
+        "statusDepois": "FALHA",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_TUC",
+        "caso": "C1",
+        "antes": 190,
+        "depois": "190",
+        "esperado": "190",
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "NR_TUC",
+        "caso": "C2",
+        "antes": 230,
+        "depois": "230",
+        "esperado": "230",
+        "statusAntes": "FALHA",
+        "statusDepois": "OK",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "NR_TUC",
+        "caso": "C10",
+        "antes": null,
+        "depois": "190",
+        "esperado": "190",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_TUC",
+        "caso": "C4 · borda com atributos residuais",
+        "antes": 190,
+        "depois": "190",
+        "esperado": null,
+        "statusAntes": "FALHA",
+        "statusDepois": "FALHA",
+        "motivo": "Ajuste aprovado do tipo de saída."
+      },
+      {
+        "campo": "NR_TUC",
+        "caso": "C13",
+        "antes": null,
+        "depois": "190",
+        "esperado": "190",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_TUC",
+        "caso": "C14",
+        "antes": null,
+        "depois": "190",
+        "esperado": "190",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C10",
+        "antes": null,
+        "depois": "02",
+        "esperado": "02",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C13",
+        "antes": null,
+        "depois": "02",
+        "esperado": "02",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C14",
+        "antes": null,
+        "depois": "02",
+        "esperado": "02",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C4 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C5 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C6 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C7 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A1",
+        "caso": "C8 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C10",
+        "antes": null,
+        "depois": "03",
+        "esperado": "03",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C13",
+        "antes": null,
+        "depois": "03",
+        "esperado": "03",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C14",
+        "antes": null,
+        "depois": "03",
+        "esperado": "03",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C4 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C5 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C6 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C7 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A2",
+        "caso": "C8 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A3",
+        "caso": "C4 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A3",
+        "caso": "C5 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A3",
+        "caso": "C6 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A3",
+        "caso": "C7 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A3",
+        "caso": "C8 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A4",
+        "caso": "C1",
+        "antes": null,
+        "depois": "67",
+        "esperado": "67",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A4",
+        "caso": "C4 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A4",
+        "caso": "C5 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A4",
+        "caso": "C6 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A4",
+        "caso": "C7 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A4",
+        "caso": "C8 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A5",
+        "caso": "C1",
+        "antes": null,
+        "depois": "02",
+        "esperado": "02",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A5",
+        "caso": "C4 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A5",
+        "caso": "C5 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A5",
+        "caso": "C6 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A5",
+        "caso": "C7 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A5",
+        "caso": "C8 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A6",
+        "caso": "C1",
+        "antes": null,
+        "depois": "00",
+        "esperado": "00",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A6",
+        "caso": "C4 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A6",
+        "caso": "C5 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A6",
+        "caso": "C6 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A6",
+        "caso": "C7 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A6",
+        "caso": "C8 · não-material",
+        "antes": null,
+        "depois": null,
+        "esperado": null,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "NR_A6",
+        "caso": "C1 · zero textual",
+        "antes": null,
+        "depois": "00",
+        "esperado": "00",
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "Cod_UAR",
+        "caso": "C10",
+        "antes": null,
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "Cod_UAR",
+        "caso": "C13",
+        "antes": null,
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      },
+      {
+        "campo": "Cod_UAR",
+        "caso": "C14",
+        "antes": null,
+        "depois": 1,
+        "esperado": 1,
+        "statusAntes": "Não auditado",
+        "statusDepois": "OK",
+        "motivo": "Complemento/caso aprovado por Luis; não é correção do motor."
+      }
+    ]
+  }
+}
