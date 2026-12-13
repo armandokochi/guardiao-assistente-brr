@@ -3,8 +3,8 @@
   "data": "2026-12-13T23:50:59.558Z",
   "origemHash": "0b693ff77acaf5e53f0f7a973f51b6d98ae649705938d0239eefe3cbbc0f0611",
   "destinoHash": "4a8a6f21174eaba00a603308ba5fc4b1fbe49bf4fea7972502ce37084f499bb2",
-  "suite": "32 testes T13 verdes; suíte completa em execução. Nenhuma ativação.",
-  "suiteVerde": false,
+  "suite": "514 testes passaram em 65 arquivos; zero falhas e zero pulados. Suíte completa bun run test -- --maxWorkers=1. Testes T13 adicionais finais: 32 verdes. V2/v3: gabarito 100%, inclusive exportação/releitura, 2786 linhas. Motor e outros tipos intactos. Tela verificada com respostas controladas e gravações bloqueadas; nenhuma ativação.",
+  "suiteVerde": true,
   "gabaritos": [
     {
       "perfil": "v2 T10 vigente",
@@ -1110,7 +1110,11 @@
     "v2 T10 vigente: CD_NG 2786/2786 células preenchidas como TEXTO após exportação/releitura.",
     "v2 T10 vigente: CD_CA 581/581 células preenchidas como TEXTO após exportação/releitura.",
     "v3 T13 não ativa: CD_NG 2786/2786 células preenchidas como TEXTO após exportação/releitura.",
-    "v3 T13 não ativa: CD_CA 581/581 células preenchidas como TEXTO após exportação/releitura."
+    "v3 T13 não ativa: CD_CA 581/581 células preenchidas como TEXTO após exportação/releitura.",
+    "Cloud: v3 rascunho_t13 criada com origem 2, não ativa; MD5 definição 9bff38a7ef022491d0fdf0d16734f834 coincide com a definição exata executada nos testes.",
+    "Cloud v1 MD5 17d350bcb4532c9cb6f70b7462bec3f6; v2 MD5 a5e42368549049acf649a4264aba3423; validação v2 MD5 9754b6a0ab151ae16a217ab89abe0e11 preservados. V2 permanece ativa.",
+    "Antes/depois: 3 processamentos hash 74adc987dada7af02ceae9a47f7b61a6; 0 configurações d41d8cd98f00b204e9800998ecf8427e; 2 tabelas ceb2174e54c86859233b6d81dd809257; 2 versões ba0968f7ab8124bf9b5fcba5377a27e4 — leitura final confirmou todos intactos.",
+    "Validação Cloud v3 registra resumo, placar e referências; comparação completa de casos e tipos reais estão nesta fixture e nos relatórios anexos. Não declarar comparação por caso no Cloud que não foi armazenada."
   ],
   "remocoes": [],
   "celulas": [

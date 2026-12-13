@@ -1,9 +1,10 @@
 # T13 isolado — v3 não ativa
 - [x] COD_ITEM antes/depois de CD_NG e layout real invertido passam com motor intacto.
 - [x] Derivação somente de T13; editor com escolha explícita Vazio/Número e seis configurações antigas sem alteração.
-- [ ] C1–C14, NG vazio/5/6, residuais, exportação/releitura, conformidade e suíte completa.
-- [ ] Criar somente v3 histórica não ativa da v2 vigente; conferir hashes v1/v2 e registros anteriores intactos.
-- [ ] Relatório T13 antes/depois e verificação da tela; parar sem ativar ou iniciar outra correção.
+- [x] C1–C14, NG vazio/inexistente/5/6, residuais, exportação/releitura e 514 testes verdes; 32 testes T13 adicionais finais verdes. Falhas antigas de tipo COD_ITEM/NR_TUC preservadas no relatório.
+- [x] V3 rascunho_t13 criada com origem v2; hash da definição testada e gravada coincide. V1/v2 intactas e v2 vigente.
+- [x] Relatório T13 antes/depois; tela verificada com respostas controladas, gravações bloqueadas. Sem ativação.
+- [ ] Próxima correção/ativação aguardam confirmação explícita de Luis; nenhuma iniciada.
 
 # Ativação T10 — confirmação explícita de Luis
 - [x] Confirmar no diálogo a troca v1 → v2 somente para próximas gerações.
