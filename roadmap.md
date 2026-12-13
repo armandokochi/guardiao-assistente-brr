@@ -147,3 +147,4 @@
 
 - [x] Formatação Aneel em 7 passos, confirmação de IA e Painel "Sua entrega em andamento".
 - [ ] Percorrer os 7 passos com o pacote de teste (aguarda o pacote no projeto).
+- [x] Editor DE × PARA em blocos, filtros, prévia inline, lote, comparação e atalhos.

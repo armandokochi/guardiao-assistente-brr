@@ -51,3 +51,4 @@
 # Navigation and Formatação wizard
 - Menu/breadcrumb: `navegacao.ts`; work context (`contexto-trabalho.ts`, incl. Formatação step) is browser-only and only pre-fills empty selections.
 - Formatação is a 7-step wizard; step states come from `passos-formatacao.ts`, all panels stay mounted (hidden) to keep state; every AI call passes `useConfirmarIA`.
+- DE × PARA editor view (blocks, filters, rule chips, per-field diff, rule copy) lives in `editor-de-para-vista.ts`; origin picker `SeletorOrigem` writes the same `{fonte, coluna}` — presentation only, data model unchanged.
