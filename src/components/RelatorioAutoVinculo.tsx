@@ -1,0 +1,18 @@
+import type { RelatorioVinculo } from '@/lib/auto-vinculo';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+export function RelatorioAutoVinculo({relatorio,onTrocar,onAceitar}:{relatorio:RelatorioVinculo;onTrocar:(id:string)=>void;onAceitar?:(codigo:string,fonte:string,coluna:string)=>void}) {
+  const n=(estado:string)=>relatorio.campos.filter(c=>c.situacao===estado).length;
+  return <Card className="my-3 space-y-3 p-4" role="region" aria-label="Vínculo automático">
+    <h3 className="text-sm font-semibold">Vínculo automático · sem IA</h3>
+    <p role="status" className="text-xs">{n('Ligado')} campos ligados · {n('Atenção')} em atenção · {n('Pendente')} pendentes · {n('Preservado')} preservados. Nenhum campo foi marcado como Revisado automaticamente.</p>
+    <p className="break-words text-xs">Base escolhida: <strong>{relatorio.base||'Pendente'}</strong></p>
+    <p className="text-xs text-muted-foreground">{relatorio.bases.find(b=>b.fonte===relatorio.base)?.motivo??'Base existente preservada; reenvie a extração se ela estiver ausente.'}</p>
+    {relatorio.base!==relatorio.baseSugerida&&<p className="text-xs">Base sugerida: {relatorio.baseSugerida}. Sua configuração foi preservada.</p>}
+    <label className="block text-xs">Trocar base do vínculo automático<select aria-label="Trocar base do vínculo automático" value={relatorio.base} onChange={e=>onTrocar(e.target.value)} className="mt-1 min-h-9 w-full rounded-md border border-input bg-background px-2">{relatorio.bases.map(b=><option key={b.fonte} value={b.fonte}>{b.fonte} · {b.pontos} pontos</option>)}</select></label>
+    <details><summary className="cursor-pointer text-xs text-primary">Pontuação das bases</summary><ul className="mt-2 space-y-1 text-xs">{relatorio.bases.map(b=><li key={b.fonte}>{b.fonte} · {b.pontos} pontos · {b.motivo}</li>)}</ul></details>
+    <details><summary className="cursor-pointer text-xs text-primary">Campos, confiança e evidências</summary><ul className="mt-2 space-y-2 text-xs">{relatorio.campos.map(c=><li key={c.codigo} className="rounded-md border border-border p-2"><p className="font-medium">{c.codigo} · {c.situacao} · confiança {c.confianca==='media'?'média':c.confianca}</p><p className="break-words">{c.fonte&&`${c.fonte} › ${c.coluna}`}</p><p>{c.evidencia}</p>{!!c.exemplos.length&&<p className="break-words text-muted-foreground">Exemplos: {c.exemplos.join(' · ')}</p>}{c.situacao==='Atenção'&&c.fonte&&c.coluna&&onAceitar&&<Button type="button" variant="outline" size="sm" className="mt-1" onClick={()=>onAceitar(c.codigo,c.fonte,c.coluna)}>Usar vínculo de {c.codigo}</Button>}</li>)}</ul></details>
+    <details open><summary className="cursor-pointer text-xs text-primary">Ligações e cobertura</summary>{!relatorio.ligacoes.length&&<p className="mt-2 text-xs text-muted-foreground">Nenhuma ligação candidata encontrada. Você pode configurar buscas manualmente.</p>}<ul className="mt-2 space-y-2 text-xs">{relatorio.ligacoes.map(l=><li key={l.fonte} className="rounded-md border border-border p-2"><p className="break-words font-medium">{l.fonte} · {l.criada?'Ligação disponível':'Não criada'}</p><p>{l.chaveBase} → {l.chaveFonte}</p><p>Fonte de busca: {l.casadas.toLocaleString('pt-BR')} casadas · {l.naoCasadas.toLocaleString('pt-BR')} não casadas · {(l.cobertura*100).toFixed(1)}% de cobertura.</p><p>Base: {l.casadasBase.toLocaleString('pt-BR')} casadas · {l.naoCasadasBase.toLocaleString('pt-BR')} não casadas.</p><p>{l.motivo}.</p></li>)}</ul></details>
+    {!!relatorio.naoUsadas.length&&<p className="break-words text-xs text-muted-foreground">Não usado nesta aba: {relatorio.naoUsadas.join(' · ')}. Isso não impede a geração.</p>}
+  </Card>;
+}

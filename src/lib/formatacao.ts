@@ -4,6 +4,7 @@ import { normalizarData, normalizarNumero, type Linha } from "./planilha";
 import { calculoSchema, executarCalculo, somarRegistros, chaveCalculo, type Calculo } from "./calculos-formatacao";
 import type { AbaLayout } from "./layout-aneel";
 import { converterSaida, ehMonetario, arredondar2, tipoSaidaSchema, tipoSugerido } from "./tipos-saida";
+import { nomesCabecalho } from "./sinonimos-vinculo";
 import { CAMPO_ANEEL, executarRegra, referenciasRegra, regraSchema, remapearRegra } from "./regras-campo";
 import type { TabelaDominioEntrada } from "./dominios";
 
@@ -153,7 +154,15 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
     ? XLSX.read(texto, { type: "string", raw: true })
     : XLSX.read(buf, { cellDates: true });
   const fontes = wb.SheetNames.map((aba) => {
-    const linhas = XLSX.utils.sheet_to_json<Linha>(wb.Sheets[aba]!, { defval: null });
+    const ws = wb.Sheets[aba]!;
+    const regiao = XLSX.utils.decode_range(ws["!ref"] ?? "A1");
+    const cabecalho: unknown[] = Array.from({ length: regiao.e.c - regiao.s.c + 1 }, (_, i) => ws[XLSX.utils.encode_cell({ r: regiao.s.r, c: regiao.s.c + i })]?.v);
+    const nomesOriginais = (cabecalho ?? []).filter(v => v != null && String(v).trim());
+    const duplicado = new Set(nomesOriginais.map(String)).size < nomesOriginais.length;
+    // Somente cabeçalhos realmente duplicados recebem nomes explícitos; valores e tipos não mudam.
+    const linhas = duplicado
+      ? XLSX.utils.sheet_to_json<Linha>(ws, { defval: null, header: nomesCabecalho(cabecalho ?? []), range: XLSX.utils.decode_range(ws['!ref'] ?? 'A1').s.r + 1 })
+      : XLSX.utils.sheet_to_json<Linha>(ws, { defval: null });
     const nomes = new Set<string>();
     for (const linha of linhas) for (const nome of Object.keys(linha)) nomes.add(nome);
     const colunas = [...nomes];

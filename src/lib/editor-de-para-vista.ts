@@ -27,11 +27,12 @@ export function agruparCampos<T extends { codigo: string }>(colunas: T[]): { blo
   return ordem.map((bloco) => ({ bloco, colunas: colunas.filter((c) => blocoDoCampo(c.codigo, roa) === bloco) })).filter((g) => g.colunas.length);
 }
 
-export type StatusCampo = "Pendente" | "Proposta IA" | "Revisado" | "Configurado" | "Fonte ausente";
+export type StatusCampo = "Pendente" | "Proposta IA" | "Revisado" | "Configurado" | "Fonte ausente" | "Atenção";
 export const FILTROS = ["Todos", "Pendentes", "Revisados", "Premissas", "Com alerta"] as const;
 export type FiltroCampo = (typeof FILTROS)[number];
 
 export function statusCampo(m: ItemMapa | undefined, ausentes: number): StatusCampo {
+  if (m?.confianca === "media" && !temPreenchimento(m) && !m.propostaIA && !m.revisado && m.justificativa?.startsWith("Vínculo automático:")) return "Atenção";
   if (!m || !temPreenchimento(m)) return "Pendente";
   if (ausentes) return "Fonte ausente";
   if (m.propostaIA && !m.revisado) return "Proposta IA";
@@ -46,10 +47,10 @@ export function usaPremissa(m: ItemMapa | undefined, dominios: DominioCarregado[
 
 export function passaFiltro(f: FiltroCampo, m: ItemMapa | undefined, ausentes: number, dominios: DominioCarregado[]): boolean {
   const s = statusCampo(m, ausentes);
-  if (f === "Pendentes") return s === "Pendente";
+  if (f === "Pendentes") return !m || !temPreenchimento(m);
   if (f === "Revisados") return !!m?.revisado;
   if (f === "Premissas") return usaPremissa(m, dominios);
-  if (f === "Com alerta") return s === "Fonte ausente" || s === "Proposta IA";
+  if (f === "Com alerta") return s === "Fonte ausente" || s === "Proposta IA" || s === "Atenção";
   return true;
 }
 

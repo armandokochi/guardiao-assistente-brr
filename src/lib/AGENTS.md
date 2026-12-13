@@ -57,3 +57,8 @@
 # Feedback and states
 - Errors go through `avisarErro` (`erros-ui.ts`): persistent dismissible alerts in the root with cause + action and a "state kept" note; toasts only for success/info. Lists use `Estados.tsx` (loading/empty/error); glossary terms live in `Glossario.tsx`; every AI call uses `useConfirmarIA` — consistent, accessible feedback.
 - Result-screen view helpers (severity summary, critique code filters, repeated-pattern grouping, diff filtering, processing timeline) live in `resultados-vista.ts`; bulk decisions call the same per-finding decision once per finding — keeps one audit record per finding.
+
+# Automatic linking
+- `auto-vinculo.ts` is a pure browser-side proposal engine; score bases independently of upload order, use `sinonimos-vinculo.ts` for explicit per-tab aliases, and apply high-confidence origins only to unconfigured fields — keeps human review and existing rules intact.
+- Automatic joins require full lookup-key uniqueness and coverage of lookup rows, not base rows; launch-key parts must never become independent joins, and derived keys reuse the existing fixed-part contract — prevents plausible but incorrect partial matches.
+- Duplicate extraction headers are read with unique `__N` suffixes only when actual duplicates exist; inspect header cells without converting the whole sheet twice — preserves official nonduplicate names and large-file memory.

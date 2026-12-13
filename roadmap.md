@@ -1,3 +1,8 @@
+# Vínculo automático sem IA — aprovado
+- [x] Motor determinístico, sinônimos ROA, base por pontuação, ligações únicas com cobertura e cabeçalhos duplicados.
+- [x] Integrar após leitura e botão manual, relatório com evidências, preservar configurações e revisão.
+- [x] 395 testes passaram, 1 gabarito pulado; build OK. Navegador com layout/listas controlados e cinco extrações reais confirmou base movimento (42.135), nove campos solicitados, leitura/reexecução sem IA, teclado, navegação e troca explícita de base. Recorte real da origem-86 reduzida: 67/0 e existência em 67 linhas. Materiais: 207/251 chaves (82,47%), ligação automática recusada pelo limite de 90%. Nenhum dado compartilhado alterado.
+
 # Robustez das sugestões de IA — aprovado
 - [x] Recuperação JSON e validação por campo; resposta parcial com motivos; preservar configuração existente.
 - [x] Lotes de 8 e duas chamadas simultâneas; até duas correções apenas após resposta concluída inválida; parar fila em falha incerta/permanente.
@@ -133,7 +138,7 @@
 
 # Ligações compostas e coluna chave derivada — aprovado
 - [x] Ligação por várias colunas, coluna derivada com zeros à esquerda, contagem casadas/não casadas.
-- [ ] Conferir critério de aceite (origem-86 → movimento: 67/0; FLG_INCOR_OE = 1 em 67) — planilhas origem-86.xlsx e movimento-obra-odi.xlsx ainda não chegaram ao projeto.
+- [ ] Conferir geração completa de FLG_INCOR_OE no pacote — vínculos 67/0 e regra de existência em 67 linhas conferidos com recorte real nesta etapa; configuração completa ROA ainda depende do documento/gabarito.
 
 # Comparar com gabarito — aprovado
 - [x] Comparador por chave (tolerância 0,01, texto sem caixa/espaços, datas pelo dia), tela e exportação das diferenças.

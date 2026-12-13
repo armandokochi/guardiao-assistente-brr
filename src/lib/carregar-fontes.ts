@@ -42,7 +42,7 @@ export async function carregarFontes(
           situacao: resultado.length ? "Lido" : "Ignorado",
           detalhe: resultado.length
             ? `${resultado.length} aba(s) · ${resultado.reduce((total, f) => total + f.linhas.length, 0).toLocaleString("pt-BR")} registros`
-            : "Sem registros de dados (vazio ou só com cabeçalho).",
+            : "Sem registros de dados (vazio ou só com cabeçalho) · não usado no ROA.",
         });
       } catch (erro) {
         if (!signal.aborted) atualizar(indice, { situacao: "Erro", detalhe: erro instanceof Error ? erro.message : "Falha de leitura." });

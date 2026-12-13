@@ -32,13 +32,18 @@ function abrir() {
  clientAtual=client; telaAtual=render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
 }
 function enviar() { fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "novo.txt")] } }); }
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+async function solicitarIA() {
+ await waitFor(() => expect(screen.getByText(`Tabela de linhas: ${fonte.id}`,{exact:false})).toBeInTheDocument());
+ expect(screen.getByRole("button", {name:"Sugerir com IA"})).toBeEnabled();
+ fireEvent.click(screen.getByRole("button", {name:"Sugerir com IA"}));
+}
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); });
 describe("DE × PARA inicial com IA", () => {
  it("exige aba antes da importação, inclusive no manipulador", () => {
   abrir(); expect(screen.getByLabelText("Extrações (várias)")).toBeDisabled(); enviar(); expect(carregarFontes).not.toHaveBeenCalled();
  });
- it("propõe automaticamente para cada aba sem documentos por padrão e com resumo, deixando pendências", async () => {
-  abrir(); fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); fireEvent.click(screen.getByRole("button", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" })); enviar();
+ it("propõe por ação explícita para cada aba sem documentos por padrão e com resumo, deixando pendências", async () => {
+  abrir(); fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); fireEvent.click(screen.getByRole("button", { name: "ROD — Razão Analítico de ODD (Ordem de Desativação)" })); enviar(); await solicitarIA();
   await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
   expect(sugerirMapeamentoIA).toHaveBeenNthCalledWith(1, { data: expect.objectContaining({ destino, documentos: [], fontes: [expect.objectContaining({ registros: 1, amostra: fonte.linhas })] }) });
@@ -47,20 +52,30 @@ describe("DE × PARA inicial com IA", () => {
   expect(screen.queryByRole("combobox", {name:"Origem de COD"})).not.toBeInTheDocument();
   expect(salvarProcessamento).not.toHaveBeenCalled();
  });
+ it("vincula após leitura e pelo botão sem chamada de IA, deixando revisão humana", async () => {
+  abrir(); window.sessionStorage.removeItem("guardiao-ia-confirmada");
+  fireEvent.click(screen.getByRole("button", {name:"AIS — Ativo Imobilizado em Serviço"})); enviar();
+  await waitFor(() => expect(screen.getByText(`Tabela de linhas: ${fonte.id}`,{exact:false})).toBeInTheDocument());
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.mapa.find(m=>m.codigo==="COD")).toMatchObject({origem:{fonte:fonte.id,coluna:"ODI"},revisado:false});
+  fireEvent.click(screen.getByRole("button", {name:"Vincular automaticamente"}));
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+ });
  it("preserva campo revisado ao adicionar extração e alimenta campo pendente", async () => {
-  abrir(); vi.mocked(sugerirMapeamentoIA).mockResolvedValue({...proposta,mapa:[{codigo:"COD",origem:{fonte:fonte.id,coluna:"VALOR"},revisado:true}]}); fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar();
+  abrir(); vi.mocked(sugerirMapeamentoIA).mockResolvedValue({...proposta,mapa:[{codigo:"COD",origem:{fonte:fonte.id,coluna:"VALOR"},revisado:true}]}); fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar(); await solicitarIA();
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
+  await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledOnce());
   // Manual revisions are exercised in the dedicated editor; here preserve an existing revision.
   const espaco=clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"]); espaco!.mapa=espaco!.mapa.map(m=>({...m,revisado:m.codigo==="COD"})); telaAtual!.unmount(); render(<QueryClientProvider client={clientAtual!}><Formatacao /></QueryClientProvider>);
   vi.mocked(sugerirMapeamentoIA).mockResolvedValue({ ...proposta, mapa: [...proposta.mapa.filter((m) => m.codigo !== "FALTA"), { codigo: "FALTA", origem: { fonte: fonte.id, coluna: "VALOR" }, justificativa: "Nova origem" }] });
-  enviar(); await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledTimes(2));
+  enviar(); await solicitarIA(); await waitFor(() => expect(sugerirMapeamentoIA).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
   expect(screen.getAllByRole("cell",{name:new RegExp(`^${fonte.id.replaceAll(".", "\\.")} · VALOR(?: |$)`)}).length).toBeGreaterThan(0);
   expect(screen.getAllByRole("cell",{name:new RegExp(`^${fonte.id.replaceAll(".", "\\.")} · VALOR(?: |$)`)})).toHaveLength(2);
  });
  it("falha de IA mantém fontes e não repete inferência automaticamente", async () => {
   abrir(); vi.mocked(sugerirMapeamentoIA).mockRejectedValue(new Error("Falha de IA"));
-  fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar();
+  fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar(); await solicitarIA();
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
   expect(screen.getByText(`Tabela de linhas: ${fonte.id}`,{exact:false})).toBeInTheDocument();
   expect(sugerirMapeamentoIA).toHaveBeenCalledOnce();
@@ -68,7 +83,7 @@ describe("DE × PARA inicial com IA", () => {
  it("aplica cálculo proposto, permite revisão e calcula na prévia", async () => {
   abrir();
   vi.mocked(sugerirMapeamentoIA).mockResolvedValue({ ...proposta, mapa: [{ codigo: "TOTAL", origem: null, calculo: { operacao: "multiplicacao", operandos: [{ fonte: fonte.id, coluna: "VALOR", agregacao: "soma", escopo: "ligacao", filtros: [] }, { constante: 2 }] }, justificativa: "Cálculo fundamentado" }] });
-  fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar();
+  fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" })); enviar(); await solicitarIA();
   await waitFor(() => expect(screen.getByRole("button", { name: "Sugerir com IA" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
   expect(screen.getByRole("cell", { name: "20" })).toBeInTheDocument();
@@ -77,4 +92,4 @@ describe("DE × PARA inicial com IA", () => {
 });
 
 // A confirmação de IA é testada em passos-formatacao.test.tsx; aqui ela já foi aceita nesta sessão.
-beforeEach(() => { window.sessionStorage.setItem("guardiao-ia-confirmada", "1"); });
+beforeEach(() => { vi.spyOn(window,"confirm").mockReturnValue(true); window.sessionStorage.setItem("guardiao-ia-confirmada", "1"); });

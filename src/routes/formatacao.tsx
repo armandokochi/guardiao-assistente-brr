@@ -1,3 +1,6 @@
+import { autoVincular, type RelatorioVinculo } from "@/lib/auto-vinculo";
+import { RelatorioAutoVinculo } from "@/components/RelatorioAutoVinculo";
+import { statusCampo } from "@/lib/editor-de-para-vista";
 import { avisarErro } from "@/lib/erros-ui";
 import { mesclarProposta, resumoCustoIA } from "@/lib/validacao-proposta-ia";
 import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
@@ -118,6 +121,9 @@ function Formatacao() {
   const documentos = selecaoDocumentos ?? [];
   const [juncao, setJuncao] = useState<Juncao>(inicial?.juncao ?? { base: "", ligacoes: [] });
   const [mapa, setMapa] = useState<ItemMapa[]>(inicial?.mapa ?? []);
+  const basesEscolhidas = useRef<Record<string, string>>({});
+  const [relatoriosVinculo, setRelatoriosVinculo] = useState<Record<string, RelatorioVinculo>>(() => qc.getQueryData(["relatorios-vinculo"]) ?? {});
+  useEffect(() => { qc.setQueryData(["relatorios-vinculo"], relatoriosVinculo); }, [qc, relatoriosVinculo]);
   const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? "");
   const [progressoIA, setProgressoIA] = useState("");
   const montado = useRef(true);
@@ -201,10 +207,8 @@ function Formatacao() {
       const todas = [...fontes.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
       setFontes(todas);
       registro.mutate(novas);
-      setJuncao((j) => ({ ...j, base: j.base || todas[0]?.id || "" }));
-      if (destino) setMapa((m) => validarMapa(m, todas, destino, juncao.derivadas).map(v=>m.find(a=>a.codigo===v.codigo&&a.revisado)??v));
       setSaida(null);
-      await proporAbas(todas, true);
+      vincularAbas(todas);
     } catch (e) {
       if (controle.signal.aborted) return;
       setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Aguardando" || item.situacao === "Lendo"
@@ -258,6 +262,23 @@ function Formatacao() {
       setObservacoes(`Configurações reaproveitadas de "${antigo.nome}". Revise todas as origens e ligações antes de aprovar.`);
       toast.success("Configurações reaproveitadas. Revise o mapeamento e gere uma nova prévia.");
     } catch (erro) { avisarErro(erro instanceof Error ? erro.message : "Falha ao reaproveitar configurações."); }
+  }
+
+  function vincularAbas(lista: Fonte[]) {
+    const guardados = abaNome ? { ...estados, [abaNome]: { juncao, mapa, observacoes, saida } } : { ...estados };
+    const porFrente = { ...estadosFrentes }, relatorios = { ...relatoriosVinculo };
+    for (const nome of selecionadas) {
+      const dBase = abas.find(a => a.aba === nome); if (!dBase) continue;
+      const indice = frentePorAba[nome] ?? 0, chave = `${nome}/${indice}`;
+      const d = { ...dBase, colunas: frentes.data?.[nome]?.[indice]?.colunas ?? dBase.colunas };
+      const anterior = nome === abaNome ? { juncao, mapa } : porFrente[chave] ?? guardados[nome];
+      const r = autoVincular(lista, d, anterior, 0.9, basesEscolhidas.current[chave]);
+      const e = { ...r, observacoes: "Vínculo automático concluído sem IA. Revise evidências e pendências antes de aprovar.", saida: null };
+      guardados[nome] = e; porFrente[chave] = e; relatorios[chave] = r.relatorio;
+      if (nome === abaNome) { setJuncao(r.juncao); setMapa(r.mapa); setObservacoes(e.observacoes); setSaida(null); }
+    }
+    setEstados(guardados); setEstadosFrentes(porFrente); setRelatoriosVinculo(relatorios); setCopiaPronta(null);
+    setProgressoIA("Leitura concluída. Vínculos determinísticos prontos; nenhuma chamada de IA foi realizada.");
   }
 
   async function proporAbas(lista: Fonte[], automatico: boolean) {
@@ -475,7 +496,7 @@ function Formatacao() {
         </div>
       <Card className="mt-6 p-4">
         <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
-        <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. A IA propõe o preenchimento de cada aba selecionada. Cada aba tem seu DE × PARA e sua aprovação. A entrega acumula o preenchimento numa cópia do layout original, sem alterar o modelo.</p>
+        <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. O vínculo automático preenche as origens de confiança alta em cada aba selecionada, sem IA. Use Sugerir com IA se quiser uma proposta adicional. Cada aba tem seu DE × PARA e sua aprovação. A entrega acumula o preenchimento numa cópia do layout original, sem alterar o modelo.</p>
         {fontes.length > 0 && (
           <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
             <p className="text-xs font-medium">Sugestão pelas colunas das planilhas carregadas</p>
@@ -538,6 +559,7 @@ function Formatacao() {
           </div>
           <p className="mb-3 text-xs text-muted-foreground">Tabela de linhas: {juncao.base || "Pendente"} · {juncao.ligacoes.length} buscas por chave. Edite origens, composições, cálculos e referências na tela de configuração.</p>
           <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" onClick={() => vincularAbas(fontes)} disabled={!destino || !fontes.length || lendo || !!ocupado}>Vincular automaticamente</Button>
             <Button variant="outline" onClick={usarUltimo} disabled={!destino || !fontes.length || lendo || !!ocupado}><History className="h-4 w-4" /> Usar último aprovado</Button>
             <Button asChild disabled={lendo || !!ocupado}><Link to="/configuracao-de-para" onClick={() => mudarContexto({ passo: 2 })}>Configurar DE × PARA</Link></Button>
             <Button aria-label="Sugerir com IA" variant="outline" onClick={sugerirIA} disabled={!destino || !fontes.length || lendo || !!ocupado || documentosDisponiveis.isPending || documentosDisponiveis.isError}>
@@ -545,9 +567,10 @@ function Formatacao() {
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{resumoCustoIA(destino.colunas.length,documentos.length)}</p>
+          {relatoriosVinculo[`${abaNome}/${frentePorAba[abaNome] ?? 0}`] && <RelatorioAutoVinculo relatorio={{ ...relatoriosVinculo[`${abaNome}/${frentePorAba[abaNome] ?? 0}`]!, base: juncao.base }} onTrocar={id => { basesEscolhidas.current[`${abaNome}/${frentePorAba[abaNome] ?? 0}`] = id; setJuncao({ ...juncao, base: id, ligacoes: [] }); setSaida(null); setCopiaPronta(null); }} onAceitar={(codigo, fonte, coluna) => { setMapa(m => m.map(c => c.codigo === codigo ? { ...c, origem: { fonte, coluna }, revisado: false } : c)); setRelatoriosVinculo(rs => { const chave = `${abaNome}/${frentePorAba[abaNome] ?? 0}`, r = rs[chave]; return r ? { ...rs, [chave]: { ...r, campos: r.campos.map(c => c.codigo === codigo ? { ...c, situacao: "Ligado" } : c) } } : rs; }); setSaida(null); }} />}
           {observacoes && <p className="my-3 text-xs text-muted-foreground">{observacoes}</p>}
           <div className="mt-3 overflow-x-auto">
-          <Table><TableHeader><TableRow><TableHead>Campo Aneel</TableHead><TableHead>Preenchimento configurado</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{destino.colunas.map(c=>{const m=mapa.find(x=>x.codigo===c.codigo);return <TableRow key={c.codigo}><TableCell>{c.codigo} · {c.nome}</TableCell><TableCell>{m?.calculo?descreverCalculo(m.calculo):m?.origem?`${m.origem.fonte} · ${m.origem.coluna}`:"Pendente"}{m?.justificativa&&<p className="mt-1 text-xs text-muted-foreground">{m.justificativa}</p>}</TableCell><TableCell>{m&&fontesAusentes(m,fontes).length?"Fonte ausente":m?.revisado?"Revisado":temPreenchimento(m??{codigo:c.codigo,origem:null})?"Proposta IA":"Pendente"}</TableCell></TableRow>})}</TableBody></Table>
+          <Table><TableHeader><TableRow><TableHead>Campo Aneel</TableHead><TableHead>Preenchimento configurado</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{destino.colunas.map(c=>{const m=mapa.find(x=>x.codigo===c.codigo);return <TableRow key={c.codigo}><TableCell>{c.codigo} · {c.nome}</TableCell><TableCell>{m?.calculo?descreverCalculo(m.calculo):m?.origem?`${m.origem.fonte} · ${m.origem.coluna}`:"Pendente"}{m?.justificativa&&<p className="mt-1 text-xs text-muted-foreground">{m.justificativa}</p>}</TableCell><TableCell>{statusCampo(m,m ? fontesAusentes(m,fontes).length : 0)}</TableCell></TableRow>})}</TableBody></Table>
           </div>
         </>}
       </div>

@@ -1,3 +1,5 @@
+import {autoVincular,type RelatorioVinculo} from "@/lib/auto-vinculo";
+import {RelatorioAutoVinculo} from "@/components/RelatorioAutoVinculo";
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ChevronDown} from 'lucide-react';
 import {Badge} from '@/components/ui/badge';
@@ -15,11 +17,16 @@ import type {AbaLayout} from '@/lib/layout-aneel';
 import {ROTULOS_TIPO_SAIDA,TIPOS_SAIDA,tipoSaidaSchema,tipoSugerido} from '@/lib/tipos-saida';
 const sel='min-h-9 w-full rounded-md border border-input bg-background px-2 text-xs';
 export function EditorDePara({destino,fontes,atuais,mapa,juncao,onMapa,onJuncao,dominios=[],onSalvar}:{destino:AbaLayout;fontes:Fonte[];atuais:Fonte[];mapa:ItemMapa[];juncao:Juncao;onMapa:(m:ItemMapa[])=>void;onJuncao:(j:Juncao)=>void;dominios?:DominioCarregado[];onSalvar?:()=>void}){
+ const baseEscolhida=useRef<string|undefined>(undefined);
+ const [relatorio,setRelatorio]=useState<RelatorioVinculo|null>(null);
+ const vincular=()=>{const r=autoVincular(atuais,destino,{juncao,mapa},0.9,baseEscolhida.current);onJuncao(r.juncao);onMapa(r.mapa);setRelatorio(r.relatorio);};
  const fontesD=useMemo(()=>aplicarDerivadas(fontes,juncao.derivadas),[fontes,juncao.derivadas]);const base=fontesD.find(f=>f.id===juncao.base);
  const previa=useMemo(()=>{const b=atuais.find(f=>f.id===juncao.base);if(!b)return null;try{return consolidar(atuais.map(f=>f.id===b.id?{...f,linhas:f.linhas.slice(0,500)}:f),juncao,mapa,destino,{dominios,rastrear:5});}catch(e){return {erro:e instanceof Error?e.message:'Prévia indisponível.'};}},[atuais,juncao,mapa,destino,dominios]);
  const mudar=(m:ItemMapa)=>{const ant=mapa.find(x=>x.codigo===m.codigo);onMapa([...mapa.filter(x=>x.codigo!==m.codigo),'tipoSaida' in m||!ant?.tipoSaida?m:{...m,tipoSaida:ant.tipoSaida}])};
  return <div className="space-y-5">
  <div className="rounded-md border border-border p-4"><h2 className="text-sm font-semibold">DE · grupo de tabelas e buscas por chave</h2><p className="my-2 text-xs text-muted-foreground">Escolha a tabela que define as linhas de saída e relacione as demais por chave. Fontes históricas podem ser configuradas antes de reenviar os arquivos.</p>
+ <Button type="button" variant="outline" size="sm" disabled={!atuais.some(f=>f.linhas.length)} onClick={vincular}>Vincular automaticamente</Button>
+ {relatorio&&<RelatorioAutoVinculo relatorio={{...relatorio,base:juncao.base}} onTrocar={base=>{baseEscolhida.current=base;onJuncao({...juncao,base,ligacoes:[]});}} onAceitar={(codigo,fonte,coluna)=>{mudar({...mapa.find(m=>m.codigo===codigo),codigo,origem:{fonte,coluna},revisado:false});setRelatorio(r=>r?{...r,campos:r.campos.map(c=>c.codigo===codigo?{...c,situacao:"Ligado"}:c)}:r);}}/>}
  <label className="text-xs">Tabela que define as linhas<select aria-label="Tabela que define as linhas" className={sel} value={juncao.base} onChange={e=>onJuncao({base:e.target.value,ligacoes:[],...(juncao.derivadas?{derivadas:juncao.derivadas}:{})})}><option value="">Selecione uma tabela fundamentada</option>{fontes.map(f=><option key={f.id} value={f.id}>{f.id}{atuais.some(a=>a.id===f.id)?'':' · Fonte ausente'}</option>)}</select></label>
  {base&&<label className="mt-3 block text-xs">Agrupar por colunas<select aria-label="Agrupar por colunas" multiple className={sel} value={juncao.agrupamento??[]} onChange={e=>onJuncao({...juncao,agrupamento:[...e.target.selectedOptions].map(x=>x.value)})}>{base.colunas.map(c=><option key={c}>{c}</option>)}</select></label>}
  {base&&<FiltrosBase base={base} juncao={juncao} onJuncao={onJuncao} {...(previa&&'excluidasPorFiltro' in previa?{excluidas:previa.excluidasPorFiltro}:{})}/>}{previa&&'erro' in previa&&<p className="mt-2 text-xs text-destructive">Prévia: {previa.erro}</p>}{previa&&'semMapeamento' in previa&&previa.semMapeamento.length>0&&<p className="mt-2 text-xs text-destructive">Prévia (até 500 linhas): {previa.semMapeamento.reduce((t,x)=>t+x.linhas,0)} linha(s) com valores sem mapeamento em tabelas de domínio. A lista completa aparece na Formatação.</p>}
@@ -30,7 +37,7 @@ export function EditorDePara({destino,fontes,atuais,mapa,juncao,onMapa,onJuncao,
 }
 
 type Previa=ReturnType<typeof consolidar>|{erro:string}|null;
-const COR_STATUS:Record<StatusCampo,string>={'Pendente':'bg-muted text-muted-foreground','Proposta IA':'bg-primary/10 text-primary','Revisado':'bg-success/10 text-success','Configurado':'bg-secondary text-secondary-foreground','Fonte ausente':'bg-destructive/10 text-destructive'};
+const COR_STATUS:Record<StatusCampo,string>={'Pendente':'bg-muted text-muted-foreground','Proposta IA':'bg-primary/10 text-primary','Revisado':'bg-success/10 text-success','Configurado':'bg-secondary text-secondary-foreground','Fonte ausente':'bg-destructive/10 text-destructive','Atenção':'bg-warning/10 text-foreground'};
 const ATALHOS=[['N','Próximo campo pendente'],['P','Campo pendente anterior'],['/','Buscar campo'],['R','Marcar o campo atual como revisado'],['Ctrl+S','Salvar versão da configuração']] as const;
 
 function CamposPara({destino,fontesD,atuais,mapa,onMapa,mudar,dominios,previa,onSalvar}:{destino:AbaLayout;fontesD:Fonte[];atuais:Fonte[];mapa:ItemMapa[];onMapa:(m:ItemMapa[])=>void;mudar:(m:ItemMapa)=>void;dominios:DominioCarregado[];previa:Previa;onSalvar?:()=>void}){
