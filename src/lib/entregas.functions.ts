@@ -17,7 +17,10 @@ export const listarEntregas = createServerFn({ method: "GET" }).handler(async ()
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,referencia,tipo_laudo,abas,created_at").order("created_at", { ascending: false }).limit(200);
   if (error) throw new Error("Não foi possível listar as entregas.");
-  return data ?? [];
+  const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+  const scopes = new Map<string | null, string[]>();
+  for (const e of data ?? []) if (!scopes.has(e.layout_id)) scopes.set(e.layout_id, (await lerAbasAtivas(e.layout_id)).map(a => a.aba));
+  return (data ?? []).map(e => ({ ...e, abas: scopes.get(e.layout_id) ?? [] }));
 });
 
 export const criarEntrega = createServerFn({ method: "POST" })
@@ -42,13 +45,16 @@ export const detalharEntrega = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: e, error } = await supabaseAdmin.from("entregas_aneel").select("*").eq("id", data.id).single();
     if (error || !e) throw new Error("Entrega não encontrada.");
+    const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+    const ativas = await lerAbasAtivas(e.layout_id);
+    const nomesAtivos = ativas.map(a => a.aba);
     const { data: ps, error: erroPs } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,nome,linhas,created_at,cobertura,dados_path").eq("entrega_id", e.id);
     if (erroPs) throw new Error("Não foi possível ler os preenchimentos da entrega.");
     const { data: justificativas, error: erroJs } = await supabaseAdmin.from("entrega_justificativas").select("aba,coluna,justificativa,aprovado_por,aprovado_em").eq("entrega_id", e.id);
     if (erroJs) throw new Error("Não foi possível ler as justificativas da entrega.");
-    const ids = (ps ?? []).map((p) => p.id);
+    const ids = (ps ?? []).filter(p => nomesAtivos.includes(p.aba)).map((p) => p.id);
     const { data: ach } = ids.length ? await supabaseAdmin.from("analise_achados").select("processamento_id,status").in("processamento_id", ids).limit(50000) : { data: [] };
-    const procs = (ps ?? []).map((p) => {
+    const procs = (ps ?? []).filter(p => nomesAtivos.includes(p.aba)).map((p) => {
       const a = (ach ?? []).filter((x) => x.processamento_id === p.id);
       return { ...p, cobertura: p.cobertura as unknown as Cobertura | null, achados: a.length, pendentes: a.filter((x) => x.status === "pendente").length } satisfies ProcEntrega & { nome: string; linhas: number; cobertura: Cobertura | null };
     });
@@ -56,7 +62,7 @@ export const detalharEntrega = createServerFn({ method: "POST" })
     let modeloPath: string | null = null;
     if (e.layout_id) {
       const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path").eq("id", e.layout_id).maybeSingle();
-      layout = estruturaSchema.parse(l?.estrutura ?? []);
+      layout = ativas;
       modeloPath = l?.arquivo_path ?? null;
     }
     // Older processings have no cached coverage. Measure only the chosen ones, one file at a time.
@@ -78,7 +84,7 @@ export const detalharEntrega = createServerFn({ method: "POST" })
         if (erroCobertura || !gravada) throw new Error("O preenchimento mudou durante a leitura da cobertura. Reabra a entrega.");
       }
     }
-    return { entrega: { id: e.id, layout_id: e.layout_id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, abas: e.abas, escolhas: (e.escolhas ?? {}) as Record<string, string> }, procs: procs.map(({ dados_path, ...p }) => p), layout, justificativas: justificativas ?? [] };
+    return { entrega: { id: e.id, layout_id: e.layout_id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, abas: nomesAtivos, escolhas: (e.escolhas ?? {}) as Record<string, string> }, procs: procs.map(({ dados_path, ...p }) => p), layout, justificativas: (justificativas ?? []).filter(j => nomesAtivos.includes(j.aba)) };
   });
 
 export const escolherProcessamento = createServerFn({ method: "POST" })
@@ -86,9 +92,11 @@ export const escolherProcessamento = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: e } = await supabaseAdmin.from("entregas_aneel").select("escolhas").eq("id", data.id).single();
+    const { data: e } = await supabaseAdmin.from("entregas_aneel").select("escolhas,layout_id").eq("id", data.id).single();
     const { data: p } = await supabaseAdmin.from("processamentos_aneel").select("id").eq("id", data.processamento).eq("entrega_id", data.id).eq("aba", data.aba).maybeSingle();
     if (!e || !p) throw new Error("Este processamento não pertence à aba desta entrega.");
+    const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+    if (!(await lerAbasAtivas(e.layout_id)).some(a => a.aba === data.aba)) throw new Error("Aba desabilitada no painel administrativo.");
     const escolhas = { ...((e?.escolhas ?? {}) as Record<string, string>), [data.aba]: data.processamento };
     const { data: atualizada, error } = await supabaseAdmin.from("entregas_aneel").update({ escolhas }).eq("id", data.id).eq("escolhas", JSON.stringify(e.escolhas ?? {})).select("id").maybeSingle();
     if (error || !atualizada) throw new Error("A entrega mudou. Reabra antes de salvar a escolha.");
@@ -102,9 +110,10 @@ export const dadosProcessamentos = createServerFn({ method: "POST" })
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { ler } = await import("./formatacao.server");
-    const { data: ps } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,dados_path").in("id", data.ids);
+    const { data: ps } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,layout_id,dados_path").in("id", data.ids);
     const out: Record<string, Record<string, string | number | boolean | null>[]> = {};
-    for (const p of ps ?? []) if (p.dados_path) out[p.aba] = JSON.parse(await ler(p.dados_path));
+    const { filtrarRegistrosAtivos } = await import("./configuracao-administrativa.server");
+    for (const p of await filtrarRegistrosAtivos(ps ?? [])) if (p.dados_path) out[p.aba] = JSON.parse(await ler(p.dados_path));
     return out;
   });
 
@@ -113,15 +122,19 @@ export const resumirEntregas = createServerFn({ method: "GET" }).handler(async (
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { progressoEntrega } = await import("./entregas");
-  const { data: es } = await supabaseAdmin.from("entregas_aneel").select("id,distribuidora,referencia,tipo_laudo,abas,escolhas,created_at").order("created_at", { ascending: false }).limit(200);
+  const { data: es } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,referencia,tipo_laudo,abas,escolhas,created_at").order("created_at", { ascending: false }).limit(200);
   const ids = (es ?? []).map((e) => e.id);
   const { data: ps, error: erroPs } = ids.length ? await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,entrega_id,cobertura").in("entrega_id", ids) : { data: [], error: null };
   const { data: js, error: erroJs } = ids.length ? await supabaseAdmin.from("entrega_justificativas").select("entrega_id,aba,coluna,justificativa,aprovado_por,aprovado_em").in("entrega_id", ids) : { data: [], error: null };
   if (erroPs || erroJs) throw new Error("Não foi possível calcular o progresso das entregas.");
+  const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+  const scopes = new Map<string | null, string[]>();
+  for (const e of es ?? []) if (!scopes.has(e.layout_id)) scopes.set(e.layout_id, (await lerAbasAtivas(e.layout_id)).map(a => a.aba));
   return (es ?? []).map((e) => {
+    const abas = scopes.get(e.layout_id) ?? [];
     const procs = (ps ?? []).filter((p) => p.entrega_id === e.id).map((p) => ({ id: p.id, aba: p.aba, created_at: p.created_at, cobertura: p.cobertura as unknown as Cobertura | null, achados: 0, pendentes: 0 }));
-    const r = progressoEntrega(e.abas, procs, (e.escolhas ?? {}) as Record<string, string>, (js ?? []).filter((j) => j.entrega_id === e.id));
-    return { id: e.id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, total: e.abas.length, feitas: r.feitas, faltam: r.faltam, completa: r.completa, percentual: r.percentual };
+    const r = progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, (js ?? []).filter((j) => j.entrega_id === e.id));
+    return { id: e.id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, total: abas.length, feitas: r.feitas, faltam: r.faltam, completa: r.completa, percentual: r.percentual };
   });
 });
 
@@ -131,7 +144,9 @@ export const aprovarNaoAplicavel = createServerFn({ method: "POST" })
     const user = await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: e } = await supabaseAdmin.from("entregas_aneel").select("layout_id,abas").eq("id", data.id).single();
-    if (!e || !e.abas.includes(data.aba)) throw new Error("Aba não pertence a esta entrega.");
+    if (!e) throw new Error("Entrega não encontrada.");
+    const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+    if (!(await lerAbasAtivas(e.layout_id)).some(a => a.aba === data.aba)) throw new Error("Aba desabilitada no painel administrativo.");
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path").eq("id", e.layout_id ?? "").maybeSingle();
     const aba = estruturaSchema.parse(l?.estrutura ?? []).find((a) => a.aba === data.aba);
     if (!aba) throw new Error("Coluna não pertence ao layout desta entrega.");
@@ -162,13 +177,16 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     if (!e) throw new Error("Entrega não encontrada.");
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path,quadros_fixos").eq("id", e.layout_id ?? "").single();
     if (!l?.arquivo_path) throw new Error("O arquivo de layout original não está disponível.");
-    const original = estruturaSchema.parse(l.estrutura);
+    const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+    const original = await lerAbasAtivas(e.layout_id);
+    const abas = original.map(a => a.aba);
+    if (!abas.length) throw new Error("Habilite pelo menos uma aba para preparar ou concluir a entrega.");
     const fs = await lerFrentesModelo(l.arquivo_path, original);
     const layout = original.map((a) => ({ ...a, colunas: fs[a.aba]?.[0]?.colunas ?? a.colunas }));
     const { data: ps, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,dados_path,layout_id,cobertura").eq("entrega_id", data.id);
     if (error) throw new Error("Não foi possível ler os preenchimentos.");
     const { escolherPorAba } = await import("./entregas");
-    const selecionados = escolherPorAba((ps ?? []).map((p) => ({ ...p, achados: 0, pendentes: 0 })), (e.escolhas ?? {}) as Record<string, string>);
+    const selecionados = escolherPorAba((ps ?? []).filter(p => abas.includes(p.aba)).map((p) => ({ ...p, achados: 0, pendentes: 0 })), (e.escolhas ?? {}) as Record<string, string>);
     const fontes: { aba: string; url: string }[] = [];
     const procs: (ProcEntrega & { cobertura: Cobertura | null })[] = [];
     for (const p of selecionados.values()) {
@@ -185,6 +203,6 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     }
     const { data: js, error: erroJs } = await supabaseAdmin.from("entrega_justificativas").select("aba,coluna,justificativa,aprovado_por,aprovado_em").eq("entrega_id", data.id);
     if (erroJs) throw new Error("Não foi possível verificar as justificativas.");
-    if (data.final && !progressoEntrega(e.abas, procs, (e.escolhas ?? {}) as Record<string, string>, js ?? []).completa) throw new Error("A entrega ainda possui campos ou abas pendentes.");
+    if (data.final && !progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, js ?? []).completa) throw new Error("A entrega ainda possui campos ou abas pendentes.");
     return { layout, fontes, url: await link(l.arquivo_path), quadrosFixos: l.quadros_fixos };
   });

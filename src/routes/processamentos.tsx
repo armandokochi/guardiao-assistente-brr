@@ -43,9 +43,9 @@ function Processamentos() {
   const detalhar = useServerFn(detalharProcessamento);
   const lista = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listar(), retry: false });
   const [id, setId] = useState("");
-  useEffect(() => { if (!id && lista.data?.[0]) setId(lista.data[0].id); }, [lista.data]);
+  useEffect(() => { if (lista.data && !lista.data.some(p => p.id === id)) setId(lista.data[0]?.id ?? ""); }, [lista.data]);
   const det = useQuery({ queryKey: ["processamento-detalhe", id], queryFn: () => detalhar({ data: { id } }), enabled: !!id, retry: false });
-  const d = det.data;
+  const d = lista.data?.some(p => p.id === id) ? det.data : undefined;
   const achados = d?.achados ?? [];
   const porStatus = (s: string) => achados.filter((a) => a.status === s).length;
   const porRegra = Object.entries(achados.reduce<Record<string, { t: number; a: number; r: number }>>((m, a) => {
@@ -76,7 +76,7 @@ function Processamentos() {
             <Badge variant="outline">Por {mostrar(d.proc.criado_por)} em {data(d.proc.created_at)}</Badge>
           </div>
           <Passo n={1} titulo="Layout usado">
-            {d.layout ? <p className="text-sm">{d.layout.nome} ({mostrar(d.layout.arquivo_nome)}), carregado em {data(d.layout.created_at)} {d.layout.atual ? <Badge>Atual</Badge> : <Badge variant="outline">Versão anterior</Badge>}</p> : <p className="text-sm text-muted-foreground">Layout não registrado.</p>}
+            {d.layout ? <div className="text-sm">{d.layout.nome} ({mostrar(d.layout.arquivo_nome)}), carregado em {data(d.layout.created_at)} {d.layout.atual ? <Badge>Atual</Badge> : <Badge variant="outline">Versão anterior</Badge>}</div> : <p className="text-sm text-muted-foreground">Layout não registrado.</p>}
           </Passo>
           <Passo n={2} titulo="Fontes e junção">
             <p className="text-sm">Arquivos: {d.proc.arquivos.join(", ") || "—"}</p>

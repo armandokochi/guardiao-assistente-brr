@@ -99,6 +99,13 @@
       "when": 1797169330827,
       "tag": "0013_restringir_acesso_direto_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797170571244,
+      "tag": "0014_abas_ativas_regra_global",
+      "breakpoints": true
     }
   ]
 }

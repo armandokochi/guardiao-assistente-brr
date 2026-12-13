@@ -18,6 +18,8 @@ async function carregar(id: string) {
   const { ler } = await import("./formatacao.server");
   const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento,cobertura").eq("id", id).single();
   if (error || !p?.dados_path) throw new Error("Processamento não encontrado.");
+  const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+  if (!(await lerAbasAtivas(p.layout_id)).some(a => a.aba === p.aba)) throw new Error("Aba desabilitada no painel administrativo.");
   const linhas = JSON.parse(await ler(p.dados_path)) as Linha[];
   let colunas: { nome: string; codigo: string }[] = Object.keys(linhas[0] ?? {}).map((c) => ({ nome: c, codigo: c }));
   if (p.layout_id) {
@@ -105,6 +107,7 @@ export const listarAchados = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Achado[]> => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { exigirProcessamentoAtivo } = await import("./configuracao-administrativa.server"); await exigirProcessamentoAtivo(data.id);
     const { data: rows, error } = await supabaseAdmin.from("analise_achados").select("*").eq("processamento_id", data.id).order("created_at", { ascending: false }).order("linha").limit(20000);
     if (error) throw new Error("Não foi possível listar os achados.");
     return (rows ?? []) as unknown as Achado[];
@@ -118,6 +121,7 @@ export const decidirAchado = createServerFn({ method: "POST" })
     const { guardar } = await import("./formatacao.server");
     const { data: a } = await supabaseAdmin.from("analise_achados").select("*").eq("id", data.id).single();
     if (!a) throw new Error("Achado não encontrado.");
+    const { exigirProcessamentoAtivo } = await import("./configuracao-administrativa.server"); await exigirProcessamentoAtivo(a.processamento_id);
     if (a.status !== "pendente") throw new Error("Este achado já foi decidido.");
     let final = a.valor_original;
     let pathAnterior = "", pathNovo = "";
@@ -146,6 +150,7 @@ export const registrarComparacao = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { exigirProcessamentoAtivo } = await import("./configuracao-administrativa.server"); await exigirProcessamentoAtivo(data.id);
     const agora = new Date().toISOString();
     for (let i = 0; i < data.itens.length; i += 200) {
       await Promise.all(data.itens.slice(i, i + 200).map(async (it) => {

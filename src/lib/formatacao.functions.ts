@@ -21,6 +21,7 @@ export const carregarProcessamentoAntigo = createServerFn({ method: "POST" })
     const { ler } = await import("./formatacao.server");
     const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,arquivos,juncao,mapeamento,dados_path,layout_id,created_at").eq("id", data.id).single();
     if (error || !p?.dados_path || !p.layout_id) throw new Error("Não foi possível recuperar o processamento e seu layout original.");
+    const { exigirAbaHabilitada } = await import("./configuracao-administrativa.server"); await exigirAbaHabilitada(p.layout_id, p.aba);
     const { data: l, error: erroLayout } = await supabaseAdmin.from("layouts_aneel").select("nome,estrutura").eq("id", p.layout_id).single();
     const estrutura = estruturaSchema.safeParse(l?.estrutura);
     const destino = estrutura.success ? estrutura.data.find((a) => a.aba === p.aba) : null;
@@ -39,6 +40,7 @@ export const carregarConfiguracoesProcessamento = createServerFn({ method: "POST
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,juncao,mapeamento").eq("id", data.id).single();
     if (error || !p) throw new Error("Não foi possível recuperar as configurações deste processamento.");
+    const { exigirProcessamentoAtivo } = await import("./configuracao-administrativa.server"); await exigirProcessamentoAtivo(p.id);
     const juncao = juncaoSchema.safeParse(p.juncao);
     const mapa = z.array(itemMapaSchema).safeParse(p.mapeamento);
     if (!juncao.success || !mapa.success) throw new Error("Este processamento não possui configurações válidas para reaproveitar.");
@@ -73,7 +75,8 @@ export const listarFrentesLayout = createServerFn({ method: "POST" })
     const { lerFrentesModelo } = await import("./formatacao.server");
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path").eq("id", data.id).single();
     if (!l?.arquivo_path) throw new Error("Modelo original indisponível.");
-    const frentes = await lerFrentesModelo(l.arquivo_path, estruturaSchema.parse(l.estrutura));
+    const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+    const frentes = await lerFrentesModelo(l.arquivo_path, await lerAbasAtivas(data.id));
     return Object.fromEntries(Object.entries(frentes).map(([aba, fs]) => [aba, fs.map((f) => ({ nome: f.nome, colunas: f.colunas }))]));
   });
 
@@ -184,12 +187,16 @@ Responda SOMENTE JSON:
   });
 
 export const ultimoMapeamento = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ aba: z.string().max(120) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ aba: z.string().max(120), layoutId: z.string().uuid().optional() }).parse(d))
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: p } = await supabaseAdmin.from("processamentos_aneel").select("juncao,mapeamento,nome,created_at").eq("aba", data.aba).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!p) return null;
+    const { lerAbasAtivas, filtrarRegistrosAtivos } = await import("./configuracao-administrativa.server");
+    if (!(await lerAbasAtivas(data.layoutId ?? null)).some(a => a.aba === data.aba)) throw new Error("Aba desabilitada no painel administrativo.");
+    let q = supabaseAdmin.from("processamentos_aneel").select("aba,layout_id,juncao,mapeamento,nome,created_at").eq("aba", data.aba);
+    if (data.layoutId) q = q.eq("layout_id", data.layoutId);
+    const { data: p } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!p || !(await filtrarRegistrosAtivos([p])).length) return null;
     return { juncao: p.juncao as unknown as Juncao, mapa: p.mapeamento as unknown as ItemMapa[], nome: p.nome, created_at: p.created_at };
   });
 
@@ -245,7 +252,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     let mapa = data.mapa;
     let arquivos = data.arquivos;
     const { data: entrega } = data.entregaId ? await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,abas,escolhas").eq("id", data.entregaId).single() : { data: null };
-    if (data.entregaId && (!entrega || entrega.layout_id !== data.layoutId || entrega.distribuidora !== data.distribuidora || !entrega.abas.includes(data.aba))) throw new Error("A entrega precisa usar a mesma distribuidora, aba e versão de layout.");
+    if (data.entregaId && (!entrega || entrega.layout_id !== data.layoutId || entrega.distribuidora !== data.distribuidora)) throw new Error("A entrega precisa usar a mesma distribuidora, aba e versão de layout.");
     if (entrega) {
       const escolhas = (entrega.escolhas ?? {}) as Record<string, string>;
       let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_complementacao,chaves_por_frente,arquivos,mapeamento").eq("entrega_id", entrega.id).eq("aba", data.aba);
@@ -297,7 +304,8 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
 export const listarProcessamentos = createServerFn({ method: "GET" }).handler(async () => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,distribuidora,nome,arquivos,linhas,criado_por,created_at,entrega_id").order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,layout_id,distribuidora,nome,arquivos,linhas,criado_por,created_at,entrega_id").order("created_at", { ascending: false }).limit(100);
   if (error) throw new Error("Não foi possível listar os processamentos.");
-  return data ?? [];
+  const { filtrarRegistrosAtivos } = await import("./configuracao-administrativa.server");
+  return filtrarRegistrosAtivos(data ?? []);
 });

@@ -41,10 +41,10 @@ function Relatorios() {
   const gerar = useServerFn(relatorioRiscoIA);
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
-  useEffect(() => { if (!procId && processamentos.data?.[0]) setProcId(processamentos.data[0].id); }, [processamentos.data]);
+  useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) { setProcId(processamentos.data[0]?.id ?? ""); setTexto(""); setComp(null); } }, [processamentos.data]);
   const proc = processamentos.data?.find((p) => p.id === procId);
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
-  const itens = achados.data ?? [];
+  const itens = proc ? achados.data ?? [] : [];
   const [texto, setTexto] = useState("");
   const [carregando, setCarregando] = useState(false);
   const qc = useQueryClient();

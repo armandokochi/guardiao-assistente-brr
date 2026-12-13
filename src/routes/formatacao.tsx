@@ -72,12 +72,12 @@ function Formatacao() {
   const frentes = useQuery({ queryKey: ["frentes-layout", layout?.id], queryFn: () => obterFrentes({ data: { id: layout!.id } }), enabled: !!layout, retry: false });
   const [frentePorAba, setFrentePorAba] = useState<Record<string, number>>(inicial?.frentePorAba ?? {});
   const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
-  const abas = layout ? abasPermitidas(layout.estrutura, layout.abas_habilitadas, entregaSelecionada?.abas).filter(a => a.colunas.length) : [];
+  const abas = layout ? abasPermitidas(layout.estrutura, layout.abas_habilitadas).filter(a => a.colunas.length) : [];
   const [abaNome, setAbaNome] = useState(inicial?.abaNome ?? "");
   const destinoBase = abas.find((a) => a.aba === abaNome);
   const frenteAtual = frentes.data?.[abaNome]?.[frentePorAba[abaNome] ?? 0];
   const destino = destinoBase && frenteAtual ? { ...destinoBase, colunas: frenteAtual.colunas } : destinoBase;
-  const estruturaModelo = layout?.estrutura.map((a) => ({ ...a, colunas: frentes.data?.[a.aba]?.[0]?.colunas ?? a.colunas })) ?? [];
+  const estruturaModelo = abas.map((a) => ({ ...a, colunas: frentes.data?.[a.aba]?.[0]?.colunas ?? a.colunas }));
   const [selecionadas, setSelecionadas] = useState<string[]>(inicial?.selecionadas ?? []);
 
   const [distribuidoras] = useDistribuidoras();
@@ -114,6 +114,12 @@ function Formatacao() {
     const proxima = destinoBase ? { ...destinoBase, colunas: frentes.data?.[abaNome]?.[indice]?.colunas ?? destinoBase.colunas } : null;
     setMapa(proxima ? proxima.colunas.map(c=>e?.mapa.find(m=>m.codigo===c.codigo)??{codigo:c.codigo,origem:null}) : []); setSaida(e?.saida ?? null); setObservacoes(e?.observacoes ?? "Frente diferente: use Sugerir com IA para propor seu DE × PARA com os documentos."); setCopiaPronta(null); setChavesPorAba({ ...chavesPorAba, [abaNome]: [] });
   }
+  useEffect(() => {
+    if (!layout) return;
+    setSelecionadas(s => s.filter(nome => abas.some(a => a.aba === nome)));
+    if (abaNome && !abas.some(a => a.aba === abaNome)) { setAbaNome(""); setSaida(null); setCopiaPronta(null); }
+    if (antigo && !abas.some(a => a.aba === antigo.destino.aba)) setAntigo(null);
+  }, [layout?.id, layout?.versao_configuracao]);
   const sugestoes = useMemo(() => sugerirAbas(fontes, abas), [fontes, layout?.id, layout?.versao_configuracao, entregaSelecionada?.id]);
 
   /** Guarda o trabalho da guia atual e abre outra aba de destino. */
@@ -280,7 +286,7 @@ function Formatacao() {
   async function usarUltimo() {
     if (!destino) return;
     try {
-      const r = await ultimo({ data: { aba: destino.aba } });
+      const r = await ultimo({ data: { aba: destino.aba, ...(layout ? { layoutId: layout.id } : {}) } });
       if (!r) { toast.info("Ainda não há mapeamento aprovado para esta aba."); return; }
       setMapa(reaproveitarMapa(r.mapa, fontes, destino).map((m) => ({ ...m, revisado: true })));
       setJuncao(ajustarJuncao(r.juncao, fontes));
@@ -346,7 +352,7 @@ function Formatacao() {
       {layouts.isError && <p className="text-sm text-destructive">Não foi possível carregar o layout Aneel.</p>}
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
 
-      {layout && <p className="mt-4 text-xs text-muted-foreground">{entregaSelecionada ? "Abas do escopo original desta entrega; alterações administrativas posteriores não mudam sua conclusão." : `${abas.length} abas habilitadas para novos preenchimentos.`} <Link to="/configuracao-administrativa" className="text-primary underline">Configuração administrativa</Link></p>}
+      {layout && <p className="mt-4 text-xs text-muted-foreground">{entregaSelecionada ? `${abas.length} abas ativas nesta entrega; a seleção administrativa também atualiza suas pendências e conclusão.` : `${abas.length} abas habilitadas para novos preenchimentos.`} <Link to="/configuracao-administrativa" className="text-primary underline">Configuração administrativa</Link></p>}
       {layout && !abas.length && <p role="alert" className="mt-2 text-sm text-destructive">Nenhuma aba habilitada. Habilite uma aba no painel administrativo.</p>}
       <Card className="mt-6 p-4">
         <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
@@ -396,7 +402,7 @@ function Formatacao() {
       </section>
       {progressoIA && <p role="status" className="mt-3 text-sm text-primary">{ocupado === "ia" && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}{progressoIA}</p>}
       {frentes.isError && <p className="mt-3 text-sm text-destructive">Não foi possível conferir as frentes do modelo original. Reabra a Formatação em uma sessão autenticada antes de enviar extrações.</p>}
-      {layout && <details className="mt-4 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Linhas fixas do modelo · configuração</summary><p className="my-3 text-xs text-muted-foreground">Inicialmente apenas 5A preserva contas e atividades. Quadros desmarcados têm seus registros de exemplo removidos da cópia, sem alterar cabeçalhos, fórmulas ou o original. A mudança vale para as próximas cópias deste layout.</p><div className="flex flex-wrap gap-4">{layout.estrutura.map((a) => <label key={a.aba} className="flex items-center gap-2 text-xs"><input type="checkbox" aria-label={`Preservar linhas fixas de ${a.aba}`} checked={(layout.quadros_fixos ?? ["5A"]).includes(a.aba)} disabled={fixos.isPending || !!ocupado} onChange={(e) => { const atuais = layout.quadros_fixos ?? ["5A"]; fixos.mutate(e.target.checked ? [...atuais, a.aba] : atuais.filter((q) => q !== a.aba)); }} />{nomeAba(a.aba)}</label>)}</div></details>}
+      {layout && <details className="mt-4 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Linhas fixas do modelo · configuração</summary><p className="my-3 text-xs text-muted-foreground">Inicialmente apenas 5A preserva contas e atividades. Quadros desmarcados têm seus registros de exemplo removidos da cópia, sem alterar cabeçalhos, fórmulas ou o original. A mudança vale para as próximas cópias deste layout.</p><div className="flex flex-wrap gap-4">{abas.map((a) => <label key={a.aba} className="flex items-center gap-2 text-xs"><input type="checkbox" aria-label={`Preservar linhas fixas de ${a.aba}`} checked={(layout.quadros_fixos ?? ["5A"]).includes(a.aba)} disabled={fixos.isPending || !!ocupado} onChange={(e) => { const atuais = layout.quadros_fixos ?? ["5A"]; fixos.mutate(e.target.checked ? [...atuais, a.aba] : atuais.filter((q) => q !== a.aba)); }} />{nomeAba(a.aba)}</label>)}</div></details>}
 
       {arquivosLeitura.length > 0 && (
         <Card role="region" className="mt-6 p-4" aria-label="Arquivos selecionados" aria-busy={lendo}>

@@ -17,13 +17,43 @@ export async function exigirAbaHabilitada(layoutId: string, aba: string, entrega
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const { data: l, error } = await db.from('layouts_aneel').select('estrutura,abas_habilitadas').eq('id', layoutId).single();
   if (error || !l) throw new Error('Layout indisponível.');
-  let escopo: string[] | null = null;
   if (entregaId) {
     const { data: e, error: erro } = await db.from('entregas_aneel').select('layout_id,abas').eq('id', entregaId).single();
     if (erro || !e || e.layout_id !== layoutId) throw new Error('Entrega incompatível com o layout.');
-    escopo = e.abas;
   }
-  const destino = abasPermitidas(estruturaSchema.parse(l.estrutura), l.abas_habilitadas, escopo).find(a => a.aba === aba);
+  const destino = abasPermitidas(estruturaSchema.parse(l.estrutura), l.abas_habilitadas).find(a => a.aba === aba);
   if (!destino) throw new Error('Aba desabilitada ou fora do escopo desta entrega.');
   return destino;
+}
+
+/** Resolve the layout's live scope without modifying stored delivery snapshots. */
+export async function lerAbasAtivas(layoutId: string | null) {
+  await exigirEquipe();
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+  let q = db.from('layouts_aneel').select('id,estrutura,abas_habilitadas');
+  q = layoutId ? q.eq('id', layoutId) : q.eq('atual', true);
+  const { data: l, error } = await q.maybeSingle();
+  if (error || !l) throw new Error('Layout indisponível.');
+  return abasPermitidas(estruturaSchema.parse(l.estrutura), l.abas_habilitadas);
+}
+
+/** Batch filter historical rows by their own layout; legacy rows use the current layout. */
+export async function filtrarRegistrosAtivos<T extends { aba: string; layout_id?: string | null }>(rows: T[]): Promise<T[]> {
+  await exigirEquipe();
+  if (!rows.length) return [];
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+  const { data: layouts, error } = await db.from('layouts_aneel').select('id,atual,estrutura,abas_habilitadas');
+  if (error) throw new Error('Não foi possível conferir as abas habilitadas.');
+  const scopes = new Map((layouts ?? []).map(l => [l.id, new Set(abasPermitidas(estruturaSchema.parse(l.estrutura), l.abas_habilitadas).map(a => a.aba))]));
+  const atual = layouts?.find(l => l.atual)?.id;
+  return rows.filter(row => scopes.get(row.layout_id ?? atual ?? '')?.has(row.aba));
+}
+
+/** Direct RPC calls also recheck enablement before reading or changing a processing. */
+export async function exigirProcessamentoAtivo(id: string) {
+  await exigirEquipe();
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+  const { data: p, error } = await db.from('processamentos_aneel').select('id,aba,layout_id').eq('id', id).single();
+  if (error || !p) throw new Error('Processamento não encontrado.');
+  if (!(await lerAbasAtivas(p.layout_id)).some(a => a.aba === p.aba)) throw new Error('Aba desabilitada no painel administrativo.');
 }

@@ -13,7 +13,7 @@ beforeEach(() => {
  vi.clearAllMocks(); usuario.mockResolvedValue({ userId: id, displayName: "Equipe" }); rpc.mockResolvedValue({ data: true, error: null }); guardar.mockResolvedValue("novo");
  from.mockImplementation((t: string) => {
   const data = t === "analise_achados" ? { id, processamento_id: id, status: "pendente", linha: 0, coluna: "VALOR", valor_original: 5, valor_sugerido: 10 } : t === "processamentos_aneel" ? { id, dados_path: "processamentos/antigo.json", layout_id: id, aba: "AIS" } : { estrutura: [{ aba: "AIS", titulo: "AIS", colunas: [{ codigo: "ID", nome: "ID" }, { codigo: "VALOR", nome: "Valor" }] }] };
-  const q: Record<string, unknown> = {}; for (const m of ["select", "eq"]) q[m] = vi.fn(() => q); q["single"] = async () => ({ data, error: null }); return q;
+  const q: Record<string, unknown> = {}; for (const m of ["select", "eq"]) q[m] = vi.fn(() => q); q["single"] = q["maybeSingle"] = async () => ({ data, error: null }); return q;
  });
 });
 describe("correção com arquivo imutável e decisão atômica", () => {

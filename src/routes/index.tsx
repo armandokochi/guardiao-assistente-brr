@@ -1,10 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileSearch, Wand2, ListChecks, MessagesSquare, ShieldAlert, ArrowRight, FileSpreadsheet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listarProcessamentos } from "@/lib/formatacao.functions";
+import { nomeAba } from "@/lib/siglas-aneel";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Route as RootRoute } from "./__root";
 import { FluxoOperacao } from "@/components/FluxoOperacao";
-import { useAnalises, useDistribuidoras, useRegras } from "@/lib/store";
+import { useDistribuidoras, useRegras } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,7 +33,9 @@ const ROTINAS = [
 ] as const;
 
 function Painel() {
-  const [analises] = useAnalises();
+  const listar = useServerFn(listarProcessamentos);
+  const historico = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listar(), retry: false });
+  const analises = historico.data ?? [];
   const [regras] = useRegras();
   const [distribuidoras] = useDistribuidoras();
   const user = RootRoute.useLoaderData();
@@ -42,7 +48,7 @@ function Painel() {
       <h2 className="mb-3 text-sm font-medium">Indicadores do piloto</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="metric"><p className="text-xs text-muted-foreground">Distribuidoras</p><p className="mt-2 text-2xl text-primary">{distribuidoras.length}</p><p className="mt-1 text-xs text-muted-foreground">Cadastradas</p></div>
-        <div className="metric"><p className="text-xs text-muted-foreground">Análises realizadas</p><p className="mt-2 text-2xl text-primary">{analises.length}</p><p className="mt-1 text-xs text-muted-foreground">No histórico deste navegador</p></div>
+        <div className="metric"><p className="text-xs text-muted-foreground">Processamentos disponíveis</p><p className="mt-2 text-2xl text-primary">{analises.length}</p><p className="mt-1 text-xs text-muted-foreground">Somente de abas ativas</p></div>
         <div className="metric"><p className="text-xs text-muted-foreground">Regras cadastradas</p><p className="mt-2 text-2xl text-success">{regras.length}</p><p className="mt-1 text-xs text-muted-foreground">Disponíveis para validação</p></div>
         <div className="metric"><p className="text-xs text-muted-foreground">Regras provisórias</p><p className="mt-2 text-2xl text-warning">{regras.filter((r) => r.provisoria).length}</p><p className="mt-1 text-xs text-muted-foreground">Aguardando regras oficiais</p></div>
       </div>
@@ -59,14 +65,15 @@ function Painel() {
         </div>
       </section>
       <section className="mt-8">
-        <h2 className="mb-3 text-sm font-medium">Últimas análises</h2>
+        <h2 className="mb-3 text-sm font-medium">Últimos processamentos de abas ativas</h2>
         <div className="overflow-hidden rounded-md border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-5 py-4"><span className="text-xs text-muted-foreground">Histórico de arquivos</span><Button asChild variant="ghost" size="sm"><Link to="/analise">Análise de planilhas <ArrowRight /></Link></Button></div>
+          <div className="flex items-center justify-between border-b border-border px-5 py-4"><span className="text-xs text-muted-foreground">Histórico preservado no Lovable Cloud</span><Button asChild variant="ghost" size="sm"><Link to="/analise">Análise de planilhas <ArrowRight /></Link></Button></div>
+          {historico.isError && <p role="alert" className="p-4 text-sm">Não foi possível consultar os processamentos de abas ativas.</p>}
           <Table>
-            <TableHeader><TableRow><TableHead className="pl-5">Arquivo</TableHead><TableHead>Tipo de extração</TableHead><TableHead>Distribuidora</TableHead><TableHead className="text-right">Linhas</TableHead><TableHead>Data da análise</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead className="pl-5">Arquivo</TableHead><TableHead>Aba Aneel</TableHead><TableHead>Distribuidora</TableHead><TableHead className="text-right">Linhas</TableHead><TableHead>Data do processamento</TableHead></TableRow></TableHeader>
             <TableBody>
-              {analises.length === 0 && <TableRow><TableCell colSpan={5} className="h-40 text-center"><FileSpreadsheet className="mx-auto mb-3 h-7 w-7 text-muted-foreground/50" /><span className="text-xs text-muted-foreground">Nenhuma análise realizada.</span></TableCell></TableRow>}
-              {analises.slice(0, 8).map((a) => <TableRow key={a.id}><TableCell className="max-w-64 truncate pl-5 font-medium" title={a.arquivo}>{a.arquivo}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{a.tipo}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{a.distribuidora}</TableCell><TableCell className="text-right">{a.linhas}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{new Date(a.data).toLocaleString("pt-BR")}</TableCell></TableRow>)}
+              {analises.length === 0 && <TableRow><TableCell colSpan={5} className="h-40 text-center"><FileSpreadsheet className="mx-auto mb-3 h-7 w-7 text-muted-foreground/50" /><span className="text-xs text-muted-foreground">Nenhum processamento de abas ativas.</span></TableCell></TableRow>}
+              {analises.slice(0, 8).map((a) => <TableRow key={a.id}><TableCell className="max-w-64 truncate pl-5 font-medium" title={a.nome}>{a.nome}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{nomeAba(a.aba)}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{a.distribuidora}</TableCell><TableCell className="text-right">{a.linhas}</TableCell><TableCell className="whitespace-nowrap text-muted-foreground">{new Date(a.created_at).toLocaleString("pt-BR")}</TableCell></TableRow>)}
             </TableBody>
           </Table>
         </div>

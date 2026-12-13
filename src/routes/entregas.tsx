@@ -73,7 +73,7 @@ function Entregas() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["entrega", id] }); qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setArquivoPronto(null); setTextoJust(""); toast.success("Decisão registrada. Campos permanecem vazios e o progresso será recalculado."); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível registrar a decisão."),
   });
-  useEffect(() => { setArquivoPronto(null); setAbaJust(""); setColunaJust(""); setTextoJust(""); }, [id]);
+  useEffect(() => { setArquivoPronto(null); setAbaJust(""); setColunaJust(""); setTextoJust(""); }, [id, det.data?.entrega.abas.join("|")]);
 
   const d = det.data;
   const r = d ? progressoEntrega(d.entrega.abas, d.procs, d.entrega.escolhas, d.justificativas) : null;
@@ -158,15 +158,16 @@ function Entregas() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold">{r.percentual}% de avanço · {r.feitas} de {d.entrega.abas.length} abas completas</p>
-                <p className="mt-1 text-xs text-muted-foreground">Média da cobertura das abas, com igual peso por aba. Linhas e células consideram os registros conhecidos; abas ainda sem dados permanecem pendentes.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Somente abas atualmente ativas do layout. A seleção administrativa também vale para entregas existentes. Média da cobertura das abas, com igual peso por aba. Linhas e células consideram os registros conhecidos; abas ainda sem dados permanecem pendentes.</p>
                 <div className="mt-2 h-2 w-64 max-w-full overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${r.percentual}%` }} /></div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => baixar(false)} disabled={baixando}><Download className="h-4 w-4" /> Baixar parcial</Button>
+                <Button variant="outline" onClick={() => baixar(false)} disabled={baixando || !d.entrega.abas.length}><Download className="h-4 w-4" /> Baixar parcial</Button>
                 <Button onClick={() => baixar(true)} disabled={!r.completa || baixando}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar planilha Aneel completa</Button>
                 {arquivoPronto && <Button variant="outline" onClick={() => baixarBytesLayout(arquivoPronto.bytes, arquivoPronto.nome)}>Baixar arquivo preparado</Button>}
               </div>
             </div>
+            {!d.entrega.abas.length && <p role="status" className="mt-4 text-sm">Nenhuma aba ativa. Habilite uma aba na Configuração administrativa para processar ou concluir esta entrega.</p>}
             {r.faltam.length > 0 && (
               <div className="mt-4">
                 <p className="text-xs font-medium text-muted-foreground">Falta fazer ({r.faltam.length}) — gere em <Link to="/formatacao" className="underline">Formatação Aneel</Link> escolhendo esta entrega:</p>

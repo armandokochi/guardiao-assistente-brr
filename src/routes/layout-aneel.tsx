@@ -113,7 +113,8 @@ function LayoutAneel() {
         )}
       </Card>
 
-      {(previa.length > 0 || visto) && <Estrutura titulo={previa.length ? "Prévia do novo arquivo" : `Abas de ${visto!.nome}`} abas={previa.length ? previa : visto!.estrutura} />}
+      {visto && !previa.length && <p className="mt-4 text-xs text-muted-foreground">Esta consulta mostra o arquivo original completo, sem alterações. Somente as abas ativas na Configuração administrativa são consideradas nas operações e entregas.</p>}
+      {(previa.length > 0 || visto) && <Estrutura titulo={previa.length ? "Prévia do novo arquivo" : `Abas do arquivo original de ${visto!.nome}`} abas={previa.length ? previa : visto!.estrutura} />}
     </div>
   );
 }

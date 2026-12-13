@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { exigirEquipe } from './configuracao-de-para.server';
 import { alvoTemplatesSchema, uploadTemplateSchema, propostaTemplatesSchema, aprovarTemplateSchema, resumoTemplateSchema, fontesTemplates, validarCorrelacao } from './templates-de-para';
-import { estruturaSchema } from './layout-aneel';
 import { itemMapaSchema, juncaoSchema, validarMapa, ajustarJuncao } from './formatacao';
 export async function destinoTemplates(alvo: z.infer<typeof alvoTemplatesSchema>) {
   await exigirEquipe();
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const { data: l, error } = await db.from('layouts_aneel').select('estrutura,arquivo_path').eq('id', alvo.layoutId).single();
-  const base = estruturaSchema.parse(l?.estrutura ?? []).find(a => a.aba === alvo.aba);
+  const { exigirAbaHabilitada } = await import("./configuracao-administrativa.server");
+  const base = await exigirAbaHabilitada(alvo.layoutId, alvo.aba);
   if (error || !base || !l?.arquivo_path) throw new Error('Layout ou aba indisponível.');
   const { lerFrentesModelo } = await import('./formatacao.server');
   const frente = (await lerFrentesModelo(l.arquivo_path, [base]))[alvo.aba]?.[alvo.frente];
@@ -16,6 +16,7 @@ export async function destinoTemplates(alvo: z.infer<typeof alvoTemplatesSchema>
 }
 export async function listarTemplates(alvo: z.infer<typeof alvoTemplatesSchema>) {
   await exigirEquipe();
+  const { exigirAbaHabilitada } = await import("./configuracao-administrativa.server"); await exigirAbaHabilitada(alvo.layoutId, alvo.aba);
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const { data, error } = await db.from('templates_de_para').select('id,lado,nome,versao,arquivo_nome,resumo,criado_por,created_at').eq('layout_id', alvo.layoutId).eq('aba', alvo.aba).eq('frente', alvo.frente).order('created_at', { ascending: false }).limit(100);
   if (error) throw new Error('Não foi possível carregar os templates.');
@@ -70,6 +71,7 @@ export async function aprovarCorrelacao(data: z.infer<typeof aprovarTemplateSche
 }
 export async function listarCorrelacoes(alvo: z.infer<typeof alvoTemplatesSchema>) {
   await exigirEquipe();
+  const { exigirAbaHabilitada } = await import("./configuracao-administrativa.server"); await exigirAbaHabilitada(alvo.layoutId, alvo.aba);
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const { data, error } = await db.from('correlacoes_templates').select('id,nome,versao,template_ids,juncao,mapeamento,observacoes,aprovado_por,created_at').eq('layout_id', alvo.layoutId).eq('aba', alvo.aba).eq('frente', alvo.frente).order('created_at', { ascending: false }).limit(50);
   if (error) throw new Error('Não foi possível ler as correlações aprovadas.');

@@ -9,8 +9,9 @@ export const carregarCorrelacoesTemplates = createServerFn({ method: 'POST' }).i
 export const abrirArquivoTemplate = createServerFn({ method: 'POST' }).inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d)).handler(async ({ data }) => {
   const { exigirEquipe } = await import('./configuracao-de-para.server'); await exigirEquipe();
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
-  const { data: t, error } = await db.from('templates_de_para').select('arquivo_path,arquivo_nome').eq('id', data.id).single();
+  const { data: t, error } = await db.from('templates_de_para').select('arquivo_path,arquivo_nome,layout_id,aba').eq('id', data.id).single();
   if (error || !t) throw new Error('Template indisponível.');
+  const { exigirAbaHabilitada } = await import('./configuracao-administrativa.server'); await exigirAbaHabilitada(t.layout_id, t.aba);
   const { data: link, error: erro } = await db.storage.from('planilhas').createSignedUrl(t.arquivo_path, 300, {download:t.arquivo_nome});
   if (erro || !link) throw new Error('Arquivo indisponível.'); return { url: link.signedUrl };
 });

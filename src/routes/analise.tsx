@@ -45,7 +45,7 @@ function Analise() {
   const historico = useServerFn(historicoAprendizado);
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
-  useEffect(() => { if (!procId && processamentos.data?.[0]) setProcId(processamentos.data[0].id); }, [processamentos.data]);
+  useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) setProcId(processamentos.data[0]?.id ?? ""); }, [processamentos.data]);
   const proc = useQuery({ queryKey: ["processamento", procId], queryFn: () => obter({ data: { id: procId } }), enabled: !!procId, retry: false });
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
 
@@ -124,7 +124,7 @@ function Analise() {
     }
   }
 
-  const d = proc.data;
+  const d = processamentos.data?.some(p => p.id === procId) ? proc.data : undefined;
   const totalPaginas = d ? Math.max(1, Math.ceil(d.linhas.length / POR_PAGINA)) : 1;
   const pend = atuais.filter((a) => a.status === "pendente").length;
 

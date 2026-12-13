@@ -1,3 +1,9 @@
+# Abas ativas em todo o Guardião
+- [x] Centralizar habilitação global e bloquear operações em abas desativadas.
+- [x] Filtrar seleções, histórico operacional, templates, referências de aprendizado e indicadores do Painel.
+- [x] Recalcular resumo, detalhe e conclusão das entregas existentes sem apagar registros.
+- [x] Validação global aplicada e relida no Cloud; 226 testes passaram, build OK; navegador com respostas controladas conferiu Painel, templates, Formatação, DE × PARA, Análise, Processamentos, Relatórios, entregas existentes, reativação e ausência de abas. Registros reais não alterados; persiste o aviso anterior de sincronização de estilos no Preview.
+
 # Painel administrativo e templates DE × PARA
 - [x] Persistir abas habilitadas e templates privados/versionados por layout, aba e frente.
 - [x] Painel administrativo com visão DE/PARA, interpretação, revisão e aprovação.

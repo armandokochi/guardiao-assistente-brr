@@ -12,6 +12,8 @@ export const detalharProcessamento = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,layout_id,arquivos,criado_por,created_at,juncao,mapeamento").eq("id", data.id).single();
     if (error || !p) throw new Error("Processamento não encontrado.");
+    const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
+    if (!(await lerAbasAtivas(p.layout_id)).some(a => a.aba === p.aba)) throw new Error("Aba desabilitada no painel administrativo.");
     let layout: { nome: string; arquivo_nome: string | null; atual: boolean; created_at: string } | null = null;
     if (p.layout_id) {
       const { data: l } = await supabaseAdmin.from("layouts_aneel").select("nome,arquivo_nome,atual,created_at").eq("id", p.layout_id).maybeSingle();

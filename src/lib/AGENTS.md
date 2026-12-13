@@ -6,6 +6,6 @@
 
 # Administrative templates
 - `/configuracao-administrativa` is shared by verified Lovable team members; all template and enablement handlers check identity before privileged access — prevents public access to team files.
-- Enabled tabs are nullable layout metadata (null means all); new deliveries snapshot enabled tabs in a validation trigger, old scopes win in every consumer — avoids retroactive completion changes.
+- Enabled tabs are nullable layout metadata (null means all); all operational lists, handlers, delivery summaries/details and export resolve live layout enablement through `configuracao-administrativa.server.ts`; stored snapshots and disabled records are retained — keeps completion consistent across existing and new deliveries.
 - DE/PARA templates are private immutable files plus bounded previews; only human-approved correlations scoped by layout/tab/front enter inference context — examples never become delivery values.
 - Explicit template reuse matches exact filename and sheet only and resets review; missing or ambiguous sources keep references without output — avoids binding examples to real extraction data.
