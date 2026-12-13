@@ -175,3 +175,7 @@
 - [x] Respostas simuladas: três campos reais recuperados e um inválido pendente; não-JSON corrigido na tentativa seguinte; alerta 402 de créditos e nenhuma repetição automática.
 - [x] Perfil atual gerou 2.786 linhas, VL_TOT 3.774.821,95, 87 negativos e 67 flags; comparação por nomes oficiais e cópia exportada/relida = 100%. Fixtures documentam as versões reduzidas, distintas do movimento integral de 42.135 linhas.
 - [x] Suíte completa: 420 testes passaram em 60 arquivos, zero pulados/falhas; compilação OK. Motor, perfil, cálculos e telas inalterados.
+
+## Campos gerados pelo sistema — aprovado
+- [x] Oferecer sequência automática no seletor do passo 3 e sugerir explicitamente para IDE_RO_ANALITICO.
+- [ ] Testar escolha, avanço e sequência após filtros; conferir navegador e suíte/gabarito.

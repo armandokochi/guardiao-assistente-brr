@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { resumirConfiguracao, sugerirTrocaBase, VAZIO_JUSTIFICADO } from '@/lib/configuracao-passo3';
 import { ResumoConfiguracao } from '@/components/ResumoConfiguracao';
+import { consolidar, type ItemMapa } from '@/lib/formatacao';
 import type { RelatorioVinculo } from '@/lib/auto-vinculo';
 const fonte = {id:'movimento',arquivo:'movimento.xlsx',aba:'DE',colunas:['COD'],linhas:[{COD:'01'}]};
 const destino = {aba:'ROA',titulo:'ROA',colunas:[{codigo:'COD',nome:'Código'},{codigo:'FALTA',nome:'Sem origem'}]};
@@ -49,6 +50,28 @@ describe('Decisões do passo 3',()=>{
     fireEvent.click(screen.getByRole('button',{name:/^Aceitar$/}));
     expect(decidir).toHaveBeenCalledWith(expect.objectContaining({codigo:'FALTA',origem:{fonte:'movimento',coluna:'COD'},revisado:true}));
     unmount();
+  });
+  it('sugere sequência para IDE_RO_ANALITICO sem aplicar até o aceite e libera o avanço',()=>{
+    const d={aba:'ROA',titulo:'ROA',colunas:[{codigo:'IDE_RO_ANALITICO',nome:'Identificador de linha'}]};
+    const decidir=vi.fn(); render(<ResumoConfiguracao resumo={resumirConfiguracao(d,[fonte],juncao,[])} fontes={[fonte]} onDecidir={decidir}/>);
+    expect(decidir).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:/^Aceitar$/}));
+    const item=decidir.mock.calls[0]?.[0] as ItemMapa;
+    expect(item).toMatchObject({codigo:'IDE_RO_ANALITICO',origem:null,revisado:true,regra:{passos:[{tipo:'sequencia'}]}});
+    expect(resumirConfiguracao(d,[fonte],juncao,[item]).pronto).toBe(true);
+  });
+  it('oferece sequência nas opções de outro campo e gera 1..n após excluir linhas',()=>{
+    const d={aba:'ROA',titulo:'ROA',colunas:[{codigo:'ID',nome:'Linha'}]};
+    const decidir=vi.fn();render(<ResumoConfiguracao resumo={resumirConfiguracao(d,[fonte],juncao,[])} fontes={[fonte]} onDecidir={decidir}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Escolher outra'}));
+    fireEvent.click(screen.getByRole('combobox',{name:'Origem de ID'}));
+    fireEvent.change(screen.getByLabelText('Buscar coluna para ID'),{target:{value:'sequência'}});
+    fireEvent.click(screen.getByRole('option',{name:'Sequência automática · 1..n'}));
+    const item=decidir.mock.calls[0]?.[0] as ItemMapa;
+    expect(item.origem).toBeNull();expect(item.regra?.passos).toEqual([{tipo:'sequencia'}]);
+    const f={...fonte,linhas:[{COD:'01'},{COD:'X'},{COD:'02'}]};
+    const out=consolidar([f],{...juncao,filtros:[{coluna:'COD',operador:'igual',valor:'X',acao:'excluir'}]},[item],d);
+    expect(out.linhas.map(l=>l['ID'])).toEqual([1,2]);expect(out.excluidasPorFiltro).toEqual([1]);
   });
   it('oferece troca apenas para base maior com chave mais completa',()=>{
     const r:RelatorioVinculo={base:'pequena',baseSugerida:'movimento',campos:[],ligacoes:[],naoUsadas:[],bases:[{fonte:'pequena',pontos:10,reconhecidos:1,registros:67,chave:'',motivo:''},{fonte:'movimento',pontos:90,reconhecidos:20,registros:42135,chave:'chave_primaria',motivo:''}]};

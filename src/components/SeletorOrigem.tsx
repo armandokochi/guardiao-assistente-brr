@@ -7,7 +7,7 @@ import type { Fonte } from "@/lib/formatacao";
 type Valor = { fonte: string; coluna: string } | null;
 
 /** Escolha da coluna de origem com busca, agrupada por fonte. Grava o mesmo valor de antes ({fonte, coluna}). */
-export function SeletorOrigem({ codigo, fontes, atuais, valor, temCalculo, onChange }: { codigo: string; fontes: Fonte[]; atuais: Fonte[]; valor: Valor; temCalculo: boolean; onChange: (v: Valor) => void }) {
+export function SeletorOrigem({ codigo, fontes, atuais, valor, temCalculo, onChange, onSequencia }: { codigo: string; fontes: Fonte[]; atuais: Fonte[]; valor: Valor; temCalculo: boolean; onChange: (v: Valor) => void; onSequencia?: () => void }) {
   const [aberto, setAberto] = useState(false);
   const [termo, setTermo] = useState("");
   const t = termo.trim().toLowerCase();
@@ -24,6 +24,10 @@ export function SeletorOrigem({ codigo, fontes, atuais, valor, temCalculo, onCha
         <Input autoFocus aria-label={`Buscar coluna para ${codigo}`} placeholder="Buscar coluna ou fonte" value={termo} onChange={(e) => setTermo(e.target.value)} className="mb-2 h-8 text-xs" />
         <div role="listbox" aria-label={`Colunas para ${codigo}`} className="max-h-72 overflow-y-auto text-xs">
           <button type="button" role="option" aria-selected={!valor} className="block w-full rounded px-2 py-1.5 text-left hover:bg-accent" onClick={() => escolher(null)}>Deixar pendente</button>
+          {onSequencia && (!t || "gerado pelo sistema sequência automática 1..n".includes(t)) && <div role="group" aria-label="Gerado pelo sistema" className="mt-2">
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase text-muted-foreground">Gerado pelo sistema</p>
+            <button type="button" role="option" aria-selected={false} className="block w-full rounded px-2 py-1.5 text-left hover:bg-accent" onClick={() => { onSequencia(); setAberto(false); setTermo(""); }}>Sequência automática · 1..n</button>
+          </div>}
           {fontes.map((f) => {
             const cols = f.colunas.filter((c) => !t || c.toLowerCase().includes(t) || f.id.toLowerCase().includes(t));
             if (!cols.length) return null;

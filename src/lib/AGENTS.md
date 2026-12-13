@@ -72,3 +72,4 @@
 # ROA regression fixtures
 - Real-header regression tests use `lerFontes` on original header arrays; base scoring uses the complete reduced DE files, never row-count metadata on a tiny sample — retains duplicates and prevents sample-size bias.
 - `src/test/fixtures/pacote/README.md` identifies reduced versus full extractions; end-to-end tests apply the current profile and restore only `codigoOficial` column names before comparison, then export/re-read the official workbook — verifies values without adapting rules to expected output.
+- Step 3 origin choices may offer system-generated sequences through an optional callback; selecting one writes the existing typed `sequencia` rule, never a fake source reference — keeps origin-only consumers compatible and requires explicit human acceptance.

@@ -10,16 +10,19 @@ type Campo = ReturnType<typeof resumirConfiguracao>['campos'][number];
 function Decisao({campo, fontes, onDecidir}: {campo: Campo; fontes: Fonte[]; onDecidir: (m: ItemMapa) => void}) {
   const [escolher, setEscolher] = useState(false), [justificar, setJustificar] = useState(false), [motivo, setMotivo] = useState('');
   const s = campo.sugestao;
+  const sequenciaSugerida = campo.codigo.toUpperCase() === 'IDE_RO_ANALITICO';
+  const escolherSequencia = () => { onDecidir({codigo:campo.codigo,origem:null,regra:{passos:[{tipo:'sequencia'}]},revisado:true,justificativa:'Gerado pelo sistema: sequência 1..n, conforme a ordem das linhas geradas após os filtros.'}); setEscolher(false); };
+
   return <Card className="space-y-2 p-3" role="region" aria-label={`Decisão de ${campo.codigo}`}>
     <p className="text-sm font-medium">{campo.codigo} · {campo.nome} · {campo.atencao ? 'Precisa de atenção' : 'Pendente'}</p>
-    <p className="break-words text-xs">{s?.fonte && s.coluna ? `Sugestão: ${s.fonte} · ${s.coluna}` : 'Nenhuma origem segura foi encontrada. Escolha uma coluna ou justifique o vazio.'}</p>
+    <p className="break-words text-xs">{sequenciaSugerida ? 'Sugestão: Sequência automática · 1..n. O sistema numera as linhas geradas, sem coluna de origem.' : s?.fonte && s.coluna ? `Sugestão: ${s.fonte} · ${s.coluna}` : 'Nenhuma origem segura foi encontrada. Escolha uma coluna ou justifique o vazio.'}</p>
     <p className="break-words text-xs text-muted-foreground">{s?.evidencia ?? campo.item?.justificativa}</p>
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" disabled={!s?.fonte || !s.coluna} onClick={() => { if(s?.fonte && s.coluna) onDecidir({codigo:campo.codigo,origem:{fonte:s.fonte,coluna:s.coluna},revisado:true,justificativa:`Vínculo aceito: ${s.evidencia}`.slice(0,1000)}); }}>Aceitar</Button>
+      <Button size="sm" variant="outline" disabled={!sequenciaSugerida && (!s?.fonte || !s.coluna)} onClick={() => { if(sequenciaSugerida) { escolherSequencia(); return; } if(s?.fonte && s.coluna) onDecidir({codigo:campo.codigo,origem:{fonte:s.fonte,coluna:s.coluna},revisado:true,justificativa:`Vínculo aceito: ${s.evidencia}`.slice(0,1000)}); }}>Aceitar</Button>
       <Button size="sm" variant="outline" aria-expanded={escolher} onClick={()=>setEscolher(!escolher)}>Escolher outra</Button>
       <Button size="sm" variant="ghost" aria-expanded={justificar} onClick={()=>setJustificar(!justificar)}>Deixar pendente</Button>
     </div>
-    {escolher && <SeletorOrigem codigo={campo.codigo} fontes={fontes} atuais={fontes} valor={campo.item?.origem ?? null} temCalculo={false} onChange={v=>{onDecidir({codigo:campo.codigo,origem:v,revisado:!!v,justificativa:v?'Origem escolhida na conferência do passo 3.':'Pendente por decisão do usuário.'});setEscolher(false);}}/>}
+    {escolher && <SeletorOrigem codigo={campo.codigo} fontes={fontes} atuais={fontes} valor={campo.item?.origem ?? null} temCalculo={false} onSequencia={escolherSequencia} onChange={v=>{onDecidir({codigo:campo.codigo,origem:v,revisado:!!v,justificativa:v?'Origem escolhida na conferência do passo 3.':'Pendente por decisão do usuário.'});setEscolher(false);}}/>}
     {justificar && <div className="space-y-2"><p className="text-xs">O campo ficará vazio, nunca zero. Para avançar com este vazio, registre o motivo; sem justificativa ele continua pendente.</p><Input aria-label={`Justificativa do vazio de ${campo.codigo}`} value={motivo} onChange={e=>setMotivo(e.target.value)} placeholder="Por que este campo deve ficar vazio?" maxLength={900}/><Button size="sm" disabled={motivo.trim().length<3} onClick={()=>onDecidir({codigo:campo.codigo,origem:null,revisado:true,justificativa:VAZIO_JUSTIFICADO+motivo.trim()})}>Confirmar vazio justificado</Button></div>}
   </Card>;
 }
