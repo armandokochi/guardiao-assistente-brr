@@ -1,4 +1,5 @@
 import { documentosPadrao } from "@/lib/documentos-padrao";
+import {useEspelharContexto} from '@/lib/contexto-trabalho';
 import { abasPermitidas } from "@/lib/configuracao-administrativa";
 import { carregarCorrelacoesTemplates, carregarTemplates } from "@/lib/templates-de-para.functions";
 import { fontesTemplates, adaptarCorrelacao } from "@/lib/templates-de-para";
@@ -55,6 +56,7 @@ function Configuracao(){
  const proposta=useMutation({mutationFn:()=>sugerir({data:{destino:info?{...destino!,titulo:`${destino!.titulo} — ${info.nome}`} : destino!,fontes:resumirFontes(espaco!.fontes),documentos:ids,layoutId:layout!.id,distribuidora:espaco!.dist,frente,referencias,...(espaco?.entregaId?{entregaId:espaco.entregaId}:{})}}),onSuccess:r=>{setMapa(r.mapa.map(m=>mapa.find(a=>a.codigo===m.codigo&&a.revisado)??m));setJuncao(mapa.some(m=>m.revisado)?juncao:r.juncao);setObservacoes(r.observacoes);setSujo(true);},onError:e=>toast.error(`${e.message} Suas configurações foram preservadas.`)});
  const gravar=useMutation({mutationFn:()=>salvar({data:{layoutId:layout!.id,distribuidora:espaco!.dist,aba,frente,nome,versaoAnterior:versao,mapa,juncao,referencias,...(espaco?.entregaId?{entregaId:espaco.entregaId}:{})}}),onSuccess:r=>{setVersao(r.versao);setSujo(false);qc.invalidateQueries({queryKey:['configuracoes-de-para']});toast.success(`Configuração salva · versão ${r.versao}. A entrega ainda não foi alterada.`);},onError:e=>toast.error(e.message)});
  const ocupado=gravar.isPending||proposta.isPending||pesquisa.isPending;
+ useEspelharContexto({aba},!!aba);
  function trocar(a:string,f:number){if(sujo&&!window.confirm('Trocar de destino sem aplicar as alterações?'))return;setAba(a);setFrente(f);const e=a===espaco?.abaNome&&f===(espaco.frentePorAba[a]??0)?espaco:espaco?.estadosFrentes[`${a}/${f}`];setMapa(e?.mapa??[]);setJuncao(e?.juncao??{base:'',ligacoes:[]});setObservacoes(e?.observacoes??'');setVersao(0);setReferencias([]);setNome('Configuração principal');setSujo(false);}
  async function aplicar(){if(!espaco||!destino)return;permitirSaida.current=true;qc.setQueryData(ESPACO_FORMATACAO,{...aplicarConfiguracao(espaco,aba,frente,{mapa,juncao,observacoes,saida:null}),documentos});setSujo(false);toast.success('Configuração aplicada à operação. Gere uma nova prévia antes de aprovar.');await navigate({to:'/formatacao'});}
  const secao=search.secao==='dominios'?'dominios':'campos';

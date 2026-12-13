@@ -1,4 +1,5 @@
 import { documentosPadrao } from "@/lib/documentos-padrao";
+import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
 import { useTabelasDominio } from "@/components/TabelasDominio";
@@ -93,6 +94,9 @@ function Formatacao() {
   const opcoesDist = distribuidoras.map(rotuloDist);
   const [dist, setDist] = useState(inicial?.dist ?? "");
   useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
+  // Contexto de trabalho: só preenche o que a tela ainda não tem (nunca troca trabalho em andamento).
+  useEffect(() => { if (inicial) return; const c = lerContexto(); if (c.distribuidora && opcoesDist.includes(c.distribuidora)) setDist(c.distribuidora); if (c.entregaId) setEntregaId(c.entregaId); if (c.aba) setAbaNome(c.aba); }, []);
+  useEspelharContexto({ distribuidora: dist, entregaId, referencia: entregaSelecionada?.referencia ?? "", tipoLaudo: entregaSelecionada?.tipo_laudo ?? "", aba: abaNome }, !!dist && (!entregaId || !!entregaSelecionada));
 
   const [fontes, setFontes] = useState<Fonte[]>(inicial?.fontes ?? []);
   const [arquivosLeitura, setArquivosLeitura] = useState<ArquivoLeitura[]>(inicial?.arquivosLeitura ?? []);

@@ -1,4 +1,5 @@
 import { documentosPadrao } from "@/lib/documentos-padrao";
+import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -52,7 +53,9 @@ function Analise() {
   const historico = useServerFn(historicoAprendizado);
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
-  useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) setProcId(processamentos.data[0]?.id ?? ""); }, [processamentos.data]);
+  useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) { const c = lerContexto(); const l = processamentos.data; setProcId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [processamentos.data]);
+  const escolhido = processamentos.data?.find((p) => p.id === procId);
+  useEspelharContexto(escolhido ? { aba: escolhido.aba, ...(escolhido.distribuidora ? { distribuidora: escolhido.distribuidora } : {}) } : {}, !!escolhido);
   const proc = useQuery({ queryKey: ["processamento", procId], queryFn: () => obter({ data: { id: procId } }), enabled: !!procId, retry: false });
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
 

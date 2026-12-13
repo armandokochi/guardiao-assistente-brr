@@ -1,4 +1,5 @@
 import { descreverCalculo } from "@/lib/calculos-formatacao";
+import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { paresLigacao, temPreenchimento } from "@/lib/formatacao";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute } from "@tanstack/react-router";
@@ -43,7 +44,9 @@ function Processamentos() {
   const detalhar = useServerFn(detalharProcessamento);
   const lista = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listar(), retry: false });
   const [id, setId] = useState("");
-  useEffect(() => { if (lista.data && !lista.data.some(p => p.id === id)) setId(lista.data[0]?.id ?? ""); }, [lista.data]);
+  useEffect(() => { if (lista.data && !lista.data.some(p => p.id === id)) { const c = lerContexto(); const l = lista.data; setId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [lista.data]);
+  const escolhido = lista.data?.find((p) => p.id === id);
+  useEspelharContexto(escolhido ? { aba: escolhido.aba, ...(escolhido.distribuidora ? { distribuidora: escolhido.distribuidora } : {}) } : {}, !!escolhido);
   const det = useQuery({ queryKey: ["processamento-detalhe", id], queryFn: () => detalhar({ data: { id } }), enabled: !!id, retry: false });
   const d = lista.data?.some(p => p.id === id) ? det.data : undefined;
   const achados = d?.achados ?? [];

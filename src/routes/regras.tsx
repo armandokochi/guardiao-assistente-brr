@@ -55,6 +55,7 @@ function Regras() {
   return (
     <div className="workspace-page">
       <Cabecalho titulo="Regras de negócio e conferências" subtitulo="Críticas e validações para laudos anuais, prévios e finais. Classificações aguardam confirmação; itens pendentes são não verificáveis." />
+      <p className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground" role="note">Estes dados ficam só neste navegador.</p>
       <section className="work-toolbar">
         <Input placeholder="Código (ex.: RN-01)" value={codigo} onChange={(e) => setCodigo(e.target.value)} className="w-40" />
         <Input placeholder="Descrição da regra" value={descricao} onChange={(e) => setDescricao(e.target.value)} className="min-w-0 flex-1 sm:min-w-60" />

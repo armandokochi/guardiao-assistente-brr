@@ -46,6 +46,7 @@ function Distribuidoras() {
   return (
     <div className="workspace-page">
       <Cabecalho titulo="Distribuidoras" subtitulo="Código, sigla e nome das distribuidoras conforme a base de dados." />
+      <p className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground" role="note">Estes dados ficam só neste navegador.</p>
       <section className="work-toolbar">
         <Input placeholder="Código" inputMode="numeric" value={cod} onChange={(e) => setCod(e.target.value.replace(/\D/g, ""))} className="w-28" />
         <Input placeholder="Sigla" value={sigla} onChange={(e) => setSigla(e.target.value)} className="w-40" />

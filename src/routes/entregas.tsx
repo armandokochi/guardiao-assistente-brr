@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -47,13 +48,15 @@ function Entregas() {
   const resumirFn = useServerFn(resumirEntregas);
   const resumos = useQuery({ queryKey: ["entregas-aneel", "resumo"], queryFn: () => resumirFn(), retry: false });
   const [id, setId] = useState("");
-  useEffect(() => { if (!id && entregas.data?.[0]) setId(entregas.data[0].id); }, [entregas.data]);
+  useEffect(() => { if (!id && entregas.data?.[0]) setId(entregas.data.find((e) => e.id === lerContexto().entregaId)?.id ?? entregas.data[0].id); }, [entregas.data]);
+  const escolhida = entregas.data?.find((e) => e.id === id);
+  useEspelharContexto(escolhida ? { entregaId: escolhida.id, referencia: escolhida.referencia, tipoLaudo: escolhida.tipo_laudo, distribuidora: escolhida.distribuidora } : {}, !!escolhida);
   const det = useQuery({ queryKey: ["entrega", id], queryFn: () => detalhar({ data: { id } }), enabled: !!id, retry: false });
 
   const [distribuidoras] = useDistribuidoras();
   const opcoesDist = distribuidoras.map(rotuloDist);
   const [dist, setDist] = useState("");
-  useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
+  useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) { const c = lerContexto().distribuidora; setDist(opcoesDist.includes(c) ? c : opcoesDist[0]); } }, [opcoesDist.join("|")]);
   const [ref, setRef] = useState(new Date().toISOString().slice(0, 7));
   const [tipo, setTipo] = useState<"Anual" | "Prévio" | "Final">("Anual");
   const nova = useMutation({
