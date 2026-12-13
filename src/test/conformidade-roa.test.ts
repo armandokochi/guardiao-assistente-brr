@@ -123,8 +123,8 @@ async function auditar() {
   ide.causa='Sequência atual 1..n prevalece, sem igualdade exigida com o gabarito; reinício por parte é premissa pendente, não corrigida.';
   for(const nome of ['QTD','VL_TOT'])campos.find(c=>c.campo===nome)!.causa='C10 completo tem indicador D; C13/C14 mantêm a linha e valores nulos, mas o aviso deve ser conferido literalmente com a linha, sem corrigir o motor nesta etapa.';
   campos.find(c=>c.campo==='COD_ITEM')!.causa='Tipo de saída texto corrigido por aprovação; aviso de material sem código permanece pendente.';
-  campos.find(c=>c.campo==='CD_NG')!.causa='Esperado oficial TEXTO corrigido por Luis; contrato local continua inteiro, divergência registrada sem alterar o perfil.';
-  campos.find(c=>c.campo==='CD_CA')!.causa='Esperado oficial TEXTO corrigido por Luis; contrato local inteiro diverge no tipo; aviso de fallback C6 permanece pendente.';
+  campos.find(c=>c.campo==='CD_NG')!.causa='Esperado oficial TEXTO corrigido por Luis; semente local corrigida exclusivamente para texto; passos e versões Cloud preservados.';
+  campos.find(c=>c.campo==='CD_CA')!.causa='Esperado oficial TEXTO corrigido por Luis; semente local textual corrigida; aviso de fallback C6 permanece pendente.';
   campos.find(c=>c.campo==='NR_TUC')!.causa='Tipo de saída texto corrigido por aprovação; condição por NG não alterada e contraprova de natureza 62 permanece divergente.';
   campos.find(c=>c.campo==='UNIDADE')!.causa='Tabela retorna a unidade/premissa, mas o perfil não limita por NG e o motor não expõe aviso de premissa por célula.';
   for(const nome of ['COD_ITEM','NR_TUC','UNIDADE','FLG_INCOR_OE'])campos.find(c=>c.campo===nome)!.perfil='Parcial';
@@ -157,7 +157,7 @@ async function auditar() {
   const falhos=campos.filter(c=>c.status==='FALHA');
   const lacunas:RelatorioConformidade['lacunas']=falhos.map(c=>({id:`CAMPO-${c.numero}`,titulo:`${c.campo}: divergências dos casos`,campos:[c.campo],impacto:cmp.colunas.some(x=>codigoNorm(x.coluna)===codigoNorm(c.campo)&&x.percentual<100)?'afeta o gabarito do ROA':'não afeta',evidencia:c.comparacoes.filter(x=>x.status==='FALHA').map(x=>`${x.caso}: ${JSON.stringify(x.obtido)} × ${JSON.stringify(x.esperado)}`).join('; '),sugestao:`Revisar separadamente ${c.ajustar}; confirmar a semântica e manter os esperados originais.`,situacao:'Aberta; aguardando aprovação individual (P12.2 não executado).'}));
   lacunas.push({id:'AUTO',titulo:'Vínculo sem perfil não sintetiza regras de transformação',campos:campos.filter(c=>c.vinculo==='Não').map(c=>c.campo),impacto:'não afeta',evidencia:'P11 aplica 32 campos pelo perfil; o vínculo isolado liga origens por confiança, sem síntese das demais regras. Não confundir campo ligado com saída correta.',sugestao:'Avaliar propostas determinísticas adicionais apenas após aprovação; não alterar o perfil nesta auditoria.',situacao:'Aberta; caminho com perfil preserva o gabarito.'},
-    {id:'TIPOS',titulo:'Tipos de saída explícitos nos quatro campos',campos:['COD_ITEM','CD_NG','CD_CA','NR_TUC'],impacto:'não afeta',evidencia:'COD_ITEM e NR_TUC como texto; CD_NG/CD_CA esperados como texto por correção de Luis. O contrato local continua inteiro e diverge; nenhum perfil foi alterado.',sugestao:'Manter o contrato opcional; não alterar os outros passos nem configurações antigas.',situacao:'Esperado de CD_NG/CD_CA corrigido por Luis; divergência do contrato local preservada; demais lacunas continuam abertas.'},
+    {id:'TIPOS',titulo:'Tipos de saída explícitos nos quatro campos',campos:['COD_ITEM','CD_NG','CD_CA','NR_TUC'],impacto:'não afeta',evidencia:'COD_ITEM e NR_TUC como texto; CD_NG/CD_CA esperados como texto por correção de Luis. Semente local textual corrigida; nenhum perfil no Cloud foi alterado.',sugestao:'Manter o contrato opcional; não alterar os outros passos nem configurações antigas.',situacao:'Esperado de CD_NG/CD_CA corrigido por Luis; contrato local textual corrigido; demais lacunas continuam abertas.'},
     {id:'AVISOS',titulo:'Fallback, código ausente e premissa sem aviso específico',campos:['CD_CA','COD_ITEM','UNIDADE'],impacto:'não afeta',evidencia:'C6 e C12 exigem avisos que não aparecem em r.avisos; status premissa está no domínio, não na célula.',sugestao:'Propor avisos rastreáveis por campo/linha sem mudar valores, apenas após aprovação.',situacao:'Aberta; divergência de explicabilidade.'},
     {id:'APLICACAO',titulo:'Condição por NG não aplicada em NR_TUC e UNIDADE',campos:['NR_TUC','UNIDADE'],impacto:'não afeta',evidencia:`Natureza 62 com atributos residuais: ${JSON.stringify({NR_TUC:residualSaida['NR_TUC'],UNIDADE:residualSaida['UNIDADE']})}; a matriz exige ambos vazios.`,sugestao:'Avaliar aplicarSe por NG no perfil somente depois da aprovação individual.',situacao:'Aberta; contraprova suplementar, sem alterar C4.'},
     {id:'T4-COMPOSICAO',titulo:'Concatenação não é um passo combinável da regra',campos:['CD_SUBODI'],impacto:'não afeta',evidencia:'T4 funciona por cálculo ou coluna derivada; o perfil produz 1126-18. Não há passo concat na lista tipada.',sugestao:'Decidir se a composição na junção/editor já atende ou se é necessário um passo futuro.',situacao:'Limite de representação; resultado atual correto.'},
@@ -176,7 +176,7 @@ async function auditar() {
   expect(gabarito).toMatchObject({percentual:100,linhas:2786,soma:3774821.95,negativos:87,flags:67});
   const paths=['src/lib/formatacao.ts','src/lib/calculos-formatacao.ts','src/lib/preencher-layout.ts','src/lib/perfil-roa-padrao.ts','src/lib/regras-campo.ts','src/lib/propostas-ia.ts','src/lib/propostas-ia.test.ts','src/lib/tipos-saida.ts','src/lib/processamento-compacto.ts','src/lib/validacao-proposta-ia.ts','src/lib/sugestao-mapeamento.server.ts','src/components/EditorRegra.tsx','src/components/EditorDePara.tsx','src/components/SeletorOrigem.tsx','src/components/ResumoConfiguracao.tsx','src/lib/formatacao.functions.ts','src/lib/mapeamento-contexto.server.ts','src/lib/dominios.ts','src/lib/conformidade-roa.ts','src/test/conformidade-roa.test.ts','src/test/fixtures/conformidade-roa-relatorio.json','src/test/fixtures/conformidade-roa-tipos.json','src/test/fixtures/natureza.csv','src/test/fixtures/unidade-medida.xlsb','src/test/fixtures/conformidade-roa-casos.json','src/test/fixtures/pacote/PARA/PARA_ROA_GABARITO.xlsx'];
   const fontes=Object.fromEntries(paths.map(p=>[p,createHash('sha256').update(readFileSync(p)).digest('hex')]));
-  const report:RelatorioConformidade={data:new Date().toISOString(),versao:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),comando:'bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=1',fontes,metodologia:[casosFixture.descricao,'Esperados CD_NG/CD_CA corrigidos por Luis para TEXTO; contrato local inteiro preservado. Nenhum passo, motor, schema, perfil ou registro do Lovable Cloud alterado nesta revisão.','C1 e C10 foram complementados por Luis; C13/C14 são novos casos de borda, não regressões do motor. O retrato original P12.1 permanece preservado.','Domínios lidos das cópias oficiais de natureza.csv e unidade-medida.xlsb; não consulta nem modifica a versão atual no Lovable Cloud.','Textos exatos (incluindo zeros à esquerda); vazio é nulo/branco, nunca zero. Valores monetários: tolerância 0,01; datas obrigatoriamente seriais Excel.','Inventário estático com evidências de código + contratos simulados. Sim indica capacidade, não sucesso de uma proposta real nem validação normativa.','Comparador oficial existente usa tolerância 0,01 e ignora IDE_RO_ANALITICO. A comparação estrita dos casos é independente.'],tipos,campos,filtro:{caso:'C9',obtido:porCaso.has('C9')?'linha presente':'linha ausente',esperado:'linha ausente',status:!porCaso.has('C9')&&r.excluidasPorFiltro[0]===1?'OK':'FALHA',nota:'Filtro natureza 9; 12 entradas → 11 saídas; C13/C14 executados separadamente.'},bordas,lacunas:ordenarLacunas(lacunas),p11:{reconhecido:recPacote.reconhecido,configurados:cfgPacote.configurados,base:pacote.find(f=>f.id===vinculo.juncao.base)?.arquivo??'',camposAutomaticos:vinculo.relatorio.campos.filter(c=>c.situacao==='Ligado'&&c.confianca==='alta').map(c=>c.codigo),faltas:cfgPacote.faltas},gabarito,ia:{rotulo:'Verificação de suporte no prompt/contrato',suportados:v.validos.length,total:32,realExecutado:false,contexto:'Código inclui referências de processamentos, configurações humanas e templates aprovados; contexto limitado a 5.000 caracteres. Guia inclui tipos opcionais e exemplos aprovados C1/C11; não houve treinamento de modelo, consulta de registros reais ou chamada de IA.'},bruto:JSON.stringify({linhas:r.linhas,avisos:r.avisos,semMapeamento:r.semMapeamento,rastros:r.rastros,excluidasPorFiltro:r.excluidasPorFiltro,validacaoIA:v.erros},null,2),suite:'Suíte completa ainda não registrada.'};
+  const report:RelatorioConformidade={data:new Date().toISOString(),versao:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),comando:'bun run test -- src/test/conformidade-roa.test.ts --maxWorkers=1',fontes,metodologia:[casosFixture.descricao,'Esperados CD_NG/CD_CA corrigidos por Luis para TEXTO; semente local corrigida somente em tipoSaida e descrição dos dois campos. Nenhum passo, motor, schema, prompt ou registro do Lovable Cloud alterado nesta revisão.','C1 e C10 foram complementados por Luis; C13/C14 são novos casos de borda, não regressões do motor. O retrato original P12.1 permanece preservado.','Domínios lidos das cópias oficiais de natureza.csv e unidade-medida.xlsb; não consulta nem modifica a versão atual no Lovable Cloud.','Textos exatos (incluindo zeros à esquerda); vazio é nulo/branco, nunca zero. Valores monetários: tolerância 0,01; datas obrigatoriamente seriais Excel.','Inventário estático com evidências de código + contratos simulados. Sim indica capacidade, não sucesso de uma proposta real nem validação normativa.','Comparador oficial existente usa tolerância 0,01 e ignora IDE_RO_ANALITICO. A comparação estrita dos casos é independente.'],tipos,campos,filtro:{caso:'C9',obtido:porCaso.has('C9')?'linha presente':'linha ausente',esperado:'linha ausente',status:!porCaso.has('C9')&&r.excluidasPorFiltro[0]===1?'OK':'FALHA',nota:'Filtro natureza 9; 12 entradas → 11 saídas; C13/C14 executados separadamente.'},bordas,lacunas:ordenarLacunas(lacunas),p11:{reconhecido:recPacote.reconhecido,configurados:cfgPacote.configurados,base:pacote.find(f=>f.id===vinculo.juncao.base)?.arquivo??'',camposAutomaticos:vinculo.relatorio.campos.filter(c=>c.situacao==='Ligado'&&c.confianca==='alta').map(c=>c.codigo),faltas:cfgPacote.faltas},gabarito,ia:{rotulo:'Verificação de suporte no prompt/contrato',suportados:v.validos.length,total:32,realExecutado:false,contexto:'Código inclui referências de processamentos, configurações humanas e templates aprovados; contexto limitado a 5.000 caracteres. Guia inclui tipos opcionais e exemplos aprovados C1/C11; não houve treinamento de modelo, consulta de registros reais ou chamada de IA.'},bruto:JSON.stringify({linhas:r.linhas,avisos:r.avisos,semMapeamento:r.semMapeamento,rastros:r.rastros,excluidasPorFiltro:r.excluidasPorFiltro,validacaoIA:v.erros},null,2),suite:'Suíte completa ainda não registrada.'};
   report.versao+=' + alterações locais aprovadas (identificadas pelos SHA-256)';
   report.evolucao=compararAuditorias(retratoOriginal as RelatorioConformidade,report,['COD_ITEM','NR_TUC','CD_NG','CD_CA']);
   return report;
@@ -194,7 +194,7 @@ describe('Conformidade ROA — primeira correção aprovada e demais lacunas pre
     for(const nome of ['CD_NG','CD_CA']) {
       const xs=r.campos.find(c=>c.campo===nome)!.comparacoes.filter(x=>/^C\d+$/.test(x.caso)&&x.esperado!==null);
       expect(xs.length).toBeGreaterThan(0);
-      for(const x of xs) {expect(typeof x.esperado).toBe('string');expect(typeof x.obtido).toBe('number');expect(x.status).toBe('FALHA');}
+      for(const x of xs) {expect(typeof x.esperado).toBe('string');expect(typeof x.obtido).toBe('string');expect(x.status).toBe('OK');}
     }
     // Preservar casos já OK; CD_NG/CD_CA têm esperados corrigidos explicitamente por Luis.
     for(const campo of retratoOriginal.campos.filter(c=>!['CD_NG','CD_CA'].includes(c.campo)))for(const anterior of campo.comparacoes.filter(x=>x.status==='OK'))expect(r.campos.find(c=>c.campo===campo.campo)?.comparacoes.find(x=>x.caso===anterior.caso)?.status,`${campo.campo} ${anterior.caso}`).toBe('OK');
@@ -246,7 +246,7 @@ describe('Conformidade ROA — primeira correção aprovada e demais lacunas pre
     expect(r.linhas.find(l=>l['TXT_DOC']==='C1')).toMatchObject({NR_TUC:'190',NR_A1:'02',NR_A2:'02',NR_A3:'04',NR_A4:'67',NR_A5:'02',NR_A6:'00'});
     const residual=fs.map(f=>f.id===config.juncao.base?{...f,linhas:[{...casos[0]!.entrada,codntz_lct_lct:62,dsccpm_his_lct:'NAT.184'}]}:f);
     const linha=consolidar(residual,config.juncao,config.mapa,destino,{dominios}).linhas[0]!;
-    expect(linha['CD_NG']).toBe(3);
+    expect(linha['CD_NG']).toBe('3');
     for(const nome of ['NR_A1','NR_A2','NR_A3','NR_A4','NR_A5','NR_A6'])expect(linha[nome],nome).toBeNull();
   });
   it('preserva cabeçalhos duplicados e o perfil nos casos de borda',async()=>{
@@ -353,13 +353,13 @@ describe('T10 — versão explicitamente selecionada, sem ativação',()=>{
       const status=(lado:'statusAntes'|'statusDepois')=>comparacoes.some(c=>c[lado]==='FALHA')?'FALHA':comparacoes.some(c=>c[lado]==='PARCIAL')?'PARCIAL':'OK';
       return {campo,statusAntes:status('statusAntes'),statusDepois:status('statusDepois'),comparacoes};
     });
-    // Contrato local continua inteiro: registrar FALHA de tipo sem normalizar a saída.
+    // Semente local textual: comparar estritamente sem alterar as versões Cloud.
     const localAntes=executar(PERFIL_ROA_PADRAO),local=executar(criarDefinicaoT10(PERFIL_ROA_PADRAO));
     expect(local.linhas).toEqual(localAntes.linhas);
     for(const c of casosT10)for(const campo of ['CD_NG','CD_CA','UNIDADE'])if(Object.hasOwn(c.esperado,campo)) {
       const obtido=local.linhas.find(l=>l['TXT_DOC']===c.entrada['chave_primaria'])?.[campo];
-      expect(conferirValor(campo,obtido,c.esperado[campo]),`${c.id} ${campo}`).toBe(campo==='UNIDADE'||c.esperado[campo]===null);
-      if(campo!=='UNIDADE'&&c.esperado[campo]!==null)expect(typeof obtido).toBe('number');
+      expect(conferirValor(campo,obtido,c.esperado[campo]),`${c.id} ${campo}`).toBe(true);
+      if(campo!=='UNIDADE'&&c.esperado[campo]!==null)expect(typeof obtido).toBe('string');
     }
     const minimas=fs.map(f=>f.arquivo==='movimento-obra-odi.xlsx'?{...f,linhas:[53,55,56,84,96].map(n=>({...casos[0]!.entrada,chave_primaria:`SEM-NG-${n}`,codntz_lct_lct:n,vallct_lct:10,inddeb_crd_lct:'D'}))}:f);
     const semNg=executar(t10,minimas);expect(semNg.linhas).toHaveLength(5);
@@ -387,12 +387,13 @@ describe('T10 — versão explicitamente selecionada, sem ativação',()=>{
         const valores=tabelaRelida.map(l=>l[campo]).filter(v=>v!==null&&v!==undefined&&v!=='');
         const texto=valores.filter(v=>typeof v==='string').length;
         expect(valores.length).toBeGreaterThan(0);
-        expect(texto,`${nome} ${campo}: tipo exportado preservado`).toBe(nome.includes('Cloud')?valores.length:0);
-        tiposExportados.push(`${nome} — ${campo}: ${texto}/${valores.length} células preenchidas como TEXTO; ${texto===valores.length?'OK':'FALHA — contrato local numérico preservado'}.`);
+        expect(texto,`${nome} ${campo}: tipo exportado preservado`).toBe(valores.length);
+        tiposExportados.push(`${nome} — ${campo}: ${texto}/${valores.length} células preenchidas como TEXTO; ${texto===valores.length?'OK':'FALHA — tipo exportado diferente de texto'}.`);
       }
       const relido=compararComGabarito(tabelaRelida,esperado,{chave:'TXT_DOC',ignorar:['IDE_RO_ANALITICO']}).percentual;
       expect(percentual,nome).toBe(100);expect(relido,nome).toBe(100);
       gabaritos.push({perfil:nome,percentual,relido,linhas:r.linhas.length});
+      if(process.env['ROA_T10_OUTPUT']&&nome==='Atual local'){mkdirSync(process.env['ROA_T10_OUTPUT'],{recursive:true});writeFileSync(join(process.env['ROA_T10_OUTPUT'],'ROA-semente-local-exportado.xlsx'),bytes);}
     }
     const remocoes:ValidacaoT10['remocoes']=[];
     for(const [natureza,quantidade] of [['2184',134],['93',1]] as const) {
@@ -416,7 +417,8 @@ describe('T10 — versão explicitamente selecionada, sem ativação',()=>{
       const status=(lado:'statusAntes'|'statusDepois')=>comparacoes.some(c=>c[lado]==='FALHA')?'FALHA' as const:comparacoes.some(c=>c[lado]==='PARCIAL')?'PARCIAL' as const:'OK' as const;
       return {...c,comparacoes,statusAntes:status('statusAntes'),statusDepois:status('statusDepois')};
     });
-    expect(camposContratoLocal.map(c=>c.statusDepois)).toEqual(['FALHA','FALHA','OK']);
+    expect(camposContratoLocal.map(c=>c.statusAntes)).toEqual(['OK','PARCIAL','FALHA']);
+    expect(camposContratoLocal.map(c=>c.statusDepois)).toEqual(['OK','PARCIAL','OK']);
     expect(campos.map(c=>c.statusAntes)).toEqual(['OK','PARCIAL','FALHA']);
     expect(campos.map(c=>c.statusDepois)).toEqual(['OK','PARCIAL','OK']);
     for(const c of campos.filter(c=>c.campo!=='UNIDADE'))for(const x of c.comparacoes.filter(x=>/^C\d+$/.test(x.caso))) {
@@ -426,8 +428,8 @@ describe('T10 — versão explicitamente selecionada, sem ativação',()=>{
     const relatorio:ValidacaoT10={data:new Date().toISOString(),origemHash:hash(atual),t10Hash:hash(t10),suite:'Conformidade T10 e quatro comparações após exportação/releitura executadas. Suíte completa aguardando execução.',suiteVerde:false,gabaritos,campos,camposContratoLocal,remocoes,dependencias:[
       'C6: PARCIAL — aguardando correção própria do aviso/premissa do fallback. CD_NG 3 / CD_CA 5 preservados; nenhuma emissão de aviso específico do fallback observada; sem identificação de linha.',
       'T14: ampliar o filtro de linhas para excluir também 53,55,56,84,96 ou derivá-lo da tabela de natureza. Atualmente essas cinco linhas sintéticas permanecem, com códigos vazios e aviso de natureza sem NG; natureza 9 continua excluída.',
-      'Esperados CD_NG/CD_CA corrigidos para TEXTO por Luis. Origem Cloud/T10 textuais corretos; contrato local inteiro permanece FALHA de tipo, sem alteração de perfil.',
-      'Novo gabarito oficial recebido, SHA-256 500ecdcd3c9749555b66ae707137eb767be265167ef8862b69f6c900b2b6459a: CD_NG/CD_CA textuais verificados; quatro comparações 100% inclusive após exportação/releitura. A igualdade de tipos é auditada separadamente; o contrato local permanece divergente.',
+      'Esperados CD_NG/CD_CA corrigidos para TEXTO por Luis. Origem Cloud/T10 textuais corretos e intactos; semente local corrigida apenas em CD_NG/CD_CA para TEXTO, sem alterar passos.',
+      'Novo gabarito oficial recebido, SHA-256 500ecdcd3c9749555b66ae707137eb767be265167ef8862b69f6c900b2b6459a: CD_NG/CD_CA textuais verificados; quatro comparações 100% inclusive após exportação/releitura. A igualdade de tipos é auditada separadamente; o contrato local também exporta texto conforme o esperado.',
       ...tiposExportados,
       'Condição por NG de UNIDADE/NR_TUC, avisos de material ausente/D-C e sequência por parte não corrigidos.'
     ]};

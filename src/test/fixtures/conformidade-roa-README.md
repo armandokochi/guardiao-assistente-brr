@@ -47,3 +47,10 @@ O teste escreve `relatorio.json` e `runtime-input.json` apenas no destino explic
 - A comparação geral com o gabarito não comprova tipo. A auditoria lê as células exportadas e distingue texto de número.
 - Novo gabarito recebido de Luis (`PARA_ROA_GABARITO-2.xlsx`, SHA-256 500ecdcd3c9749555b66ae707137eb767be265167ef8862b69f6c900b2b6459a), copiado exatamente para a fixture oficial; CD_NG/CD_CA textuais verificados sem conversão artificial.
 - Relatórios P12.1 e pós-primeira-correção permanecem históricos; as evidências T10 atuais registram o esperado textual corrigido. Nenhuma validação no Cloud nem ativação é atualizada.
+
+## Correção exclusiva da semente local — aprovada em 13/12/2026
+
+- A etapa anterior corrigiu apenas esperados e conservou a divergência numérica local. Nesta etapa, somente tipoSaida/descrição CD_NG/CD_CA da semente passa a texto; passos e demais campos intactos.
+- Origem Cloud e rascunho T10 não são gravados, migrados ou ativados. Hashes de definição/validação são conferidos antes/depois.
+- Conformidade exige texto real nas quatro definições, inclusive exportação/releitura. Valores CD_NG/CD_CA passam a OK; status agregado CD_CA continua PARCIAL pelo aviso C6 não corrigido.
+- Prompt IA permanece intacto, inclusive o exemplo anterior que cita inteiro: dependência de documentação registrada, não corrigida nesta etapa.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aplicarPerfil, compararPerfis, nomeCombina, perfilDaConfiguracao, reconhecer } from "./perfis";
-import { PERFIL_ROA_PADRAO } from "./perfil-roa-padrao";
+import { PERFIL_ROA_PADRAO, criarDefinicaoT10 } from "./perfil-roa-padrao";
 import { consolidar, type Fonte } from "./formatacao";
 import type { AbaLayout } from "./layout-aneel";
 
@@ -44,7 +44,19 @@ describe("perfis de configuração", () => {
     const l = s.linhas[0]!;
     expect(l["FLG_INCOR_OE"]).toBe(1);
     expect(s.resumoLigacoes?.find((r) => r.fonte === o86.id)).toMatchObject({ casadas: 1, naoCasadas: 0 });
-    expect(l).toMatchObject({ CD_SUBODI: "926-399", CD_NG: 1, COD_ITEM: "651711", QTD: -3, VL_TOT: -10, NR_A1: "01", NR_A2: "00", UNIDADE: "UN", TXT_NF: "123", CNPJ_FORN: "12345000100", NR_SERIENF: "001", Cod_UAR: 7, FLG_DOA_OE: 0 });
+    expect(l).toMatchObject({ CD_SUBODI: "926-399", CD_NG: "1", COD_ITEM: "651711", QTD: -3, VL_TOT: -10, NR_A1: "01", NR_A2: "00", UNIDADE: "UN", TXT_NF: "123", CNPJ_FORN: "12345000100", NR_SERIENF: "001", Cod_UAR: 7, FLG_DOA_OE: 0 });
+  });
+  it.each([1,2,3,4,5,6])("semente atual/T10 produz NG e CA %s como texto e preserva nulos e outros tipos",(codigo)=>{
+    const fontes=[{...mov,linhas:[{...mov.linhas[0],codntz_lct_lct:100+codigo},{...mov.linhas[0],chave_primaria:'SEM-NG',codntz_lct_lct:200}]},mat,o65,o86];
+    const ds=tabelas.map(d=>d.id==='nat'?{...d,linhas:[{valores:{CODNTZ_LCT:100+codigo,CD_NG:codigo,CD_CA:codigo},status:'validado' as const},{valores:{CODNTZ_LCT:200,CD_NG:null,CD_CA:null},status:'validado' as const}]}:d);
+    for(const perfil of [PERFIL_ROA_PADRAO,criarDefinicaoT10(PERFIL_ROA_PADRAO)]) {
+      const ap=aplicarPerfil('Semente explícita',perfil,reconhecer(perfil,fontes),fontes,roa,DOM);
+      const linhas=consolidar(fontes,ap.juncao,ap.mapa,roa,{dominios:ds}).linhas;
+      expect(linhas[0]).toMatchObject({CD_NG:String(codigo),CD_CA:String(codigo),VL_TOT:-10,FLG_DOA_OE:0,FLG_INCOR_OE:1});
+      expect(typeof linhas[0]?.['QTD']).toBe('number');expect(typeof linhas[0]?.['DT_LCMTO']).toBe('number');
+      expect(linhas[0]?.['NR_TUC']).toBe('230');
+      expect(linhas[1]?.['CD_NG']).toBeNull();expect(linhas[1]?.['CD_CA']).toBeNull();
+    }
   });
   it("lista exatamente o que falta e aplica o possível", () => {
     const semCol = { ...mov, colunas: mov.colunas.filter((c) => c !== "doccdr") };

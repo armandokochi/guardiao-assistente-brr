@@ -9,8 +9,8 @@ describe("propostas da IA", () => {
   it.each([
     ["COD_ITEM", "texto", "cod_material", "0090283", "0090283"],
     ["NR_TUC", "texto", "tuc", 190, "190"],
-    ["CD_NG", "inteiro", "ng", "2", 2],
-    ["CD_CA", "inteiro", "ca", "3", 3],
+    ["CD_NG", "texto", "ng", "2", "2"],
+    ["CD_CA", "texto", "ca", "3", "3"],
   ] as const)("preserva o contrato aprovado de %s na validação, no reaproveitamento e na saída", (codigo, tipoSaida, coluna, entrada, esperado) => {
     expect(PERFIL_ROA_PADRAO.campos.find(m => m.codigo === codigo)?.tipoSaida).toBe(tipoSaida);
     const fontes: Fonte[] = [{ id: "mov", arquivo: "mov.xlsx", aba: "DE", colunas: [coluna], linhas: [{ [coluna]: entrada }, { [coluna]: null }] }];

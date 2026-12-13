@@ -70,12 +70,12 @@ describe.skipIf(!pronto)("ROA ponta a ponta com o gabarito oficial", () => {
     const relido = lerTabelaComChave(XLSX.read(exportado, { cellDates: true }), "TXT_DOC");
     expect(relido).toHaveLength(2786);
     // O comparador geral aceita equivalência numérica: não comprova texto oficial.
-    // O perfil local não pode ser alterado nesta etapa; sua exportação numérica é divergência.
+    // A semente local textual deve produzir células reais de texto, não apenas formato @.
     for(const campo of ["CD_NG","CD_CA"]) {
       const valores=relido.map(l=>l[campo]).filter(v=>v!==null&&v!==undefined&&v!=="");
       expect(valores.length).toBeGreaterThan(0);
-      expect(valores.every(v=>typeof v==='number')).toBe(true);
-      console.info(`TIPO OFICIAL ${campo}: FALHA — esperado TEXTO; contrato local exportou ${valores.length} números; perfil preservado.`);
+      expect(valores.every(v=>typeof v==='string')).toBe(true);
+      console.info(`TIPO OFICIAL ${campo}: OK — ${valores.length} células preenchidas exportadas como TEXTO.`);
     }
     expect(compararComGabarito(relido, gabarito, { chave: "TXT_DOC", ignorar: ["IDE_RO_ANALITICO"] }).percentual).toBe(100);
   });

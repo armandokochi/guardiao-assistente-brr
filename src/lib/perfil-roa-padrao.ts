@@ -32,14 +32,14 @@ const campos: ItemMapa[] = [
   r("CD_NG", [
     { tipo: "dominio", tabelaId: "", tabelaNome: NAT, colunaResultado: "CD_NG", chaves: [col("codntz_lct_lct")], quando: [se(col("codntz_lct_lct"), "diferente", "11")] },
     { tipo: "condicional", casos: [{ condicoes: [se(col("local_quantidade"), "igual", "UC")], resultado: k(1) }, { condicoes: [se(col("local_quantidade"), "igual", "COM")], resultado: k(2) }], senao: k(null), quando: [se(col("codntz_lct_lct"), "igual", "11")] },
-  ], "Tabela Natureza x NG/CA; natureza 11: local_quantidade UC = 1, COM = 2. Saída em inteiro.", { tipoSaida: "inteiro" }),
+  ], "Tabela Natureza x NG/CA; natureza 11: local_quantidade UC = 1, COM = 2. Saída em texto conforme formato oficial @.", { tipoSaida: "texto" }),
   r("CD_CA", [
     { tipo: "regex", de: col("dsccpm_his_lct"), padrao: "(NAT\\.18\\d)", grupo: 1, ignorarCaixa: true, quando: [se(col("codntz_lct_lct"), "igual", "62")] },
     { tipo: "limpeza", operacao: "maiusculas", quando: [se(col("codntz_lct_lct"), "igual", "62")] },
     { tipo: "dominio", tabelaId: "", tabelaNome: NAT, colunaResultado: "CD_CA", chaves: [{ tipo: "atual" }], quando: [se(col("codntz_lct_lct"), "igual", "62"), se({ tipo: "atual" }, "preenchido")] },
     { tipo: "constante", valor: 5, seVazio: true, quando: [se(col("codntz_lct_lct"), "igual", "62")] },
     { tipo: "dominio", tabelaId: "", tabelaNome: NAT, colunaResultado: "CD_CA", chaves: [col("codntz_lct_lct")], quando: [se(col("codntz_lct_lct"), "diferente", "62")] },
-  ], "Tabela Natureza x NG/CA; natureza 62: chave NAT.18x do complemento, senão CA 5. Saída em inteiro.", { tipoSaida: "inteiro" }),
+  ], "Tabela Natureza x NG/CA; natureza 62: chave NAT.18x do complemento, senão CA 5. Saída em texto conforme formato oficial @.", { tipoSaida: "texto" }),
   nulo("FLG_PLPT"),
   r("QTD", [valor("qtdund_fsc_lct"), sinal, { tipo: "constante", valor: 0, quando: [se(campo("CD_NG"), "diferente", "1;2")] }], "qtdund_fsc_lct × sinal D/C; 0 se NG não for 1/2."),
   r("UNIDADE", [{ tipo: "dominio", tabelaId: "", tabelaNome: UN, colunaResultado: "UNIDADE", chaves: [col("tuc"), col("tb"), col("a2")], quando: [se(col("tuc"), "preenchido")] }], "Tabela Unidade de Medida (tuc, tb, a2), inclusive a regra COM sem atributos (premissa)."),
