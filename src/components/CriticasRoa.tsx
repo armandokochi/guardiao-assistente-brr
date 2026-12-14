@@ -1,5 +1,5 @@
 import { avisarErro } from "@/lib/erros-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +23,8 @@ async function lerFonte(file: File): Promise<FonteAuxiliar> {
   return { arquivo: file.name, colunas: cab, linhas: XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: null }) };
 }
 
+const FONTES_VAZIAS: FonteAuxiliar[] = [];
+
 type Props = {
   layoutId: string | null;
   aba: string;
@@ -31,9 +33,10 @@ type Props = {
   resultado: ResultadoCriticasRoa | null;
   mostrarConciliacao?: boolean;
   fontes?: FonteAuxiliar[];
+  arquivosIgnorados?: string[];
 };
 
-export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostrarConciliacao = true, fontes = [] }: Props) {
+export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostrarConciliacao = true, fontes = FONTES_VAZIAS, arquivosIgnorados = [] }: Props) {
   const listar = useServerFn(listarTabelasDominio);
   const obter = useServerFn(obterConfigCriticas);
   const salvar = useServerFn(salvarConfigCriticas);
@@ -41,7 +44,15 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
   const cfg = useQuery({ queryKey: ["config-criticas", layoutId, aba], queryFn: () => obter({ data: { layoutId: layoutId!, aba, colunas } }), enabled: !!layoutId, retry: false });
   const [o65, setO65] = useState<FonteAuxiliar>();
   const [mat, setMat] = useState<FonteAuxiliar>();
-  const [recebidos, setRecebidos] = useState<FonteAuxiliar[]>([]);
+  const recebidos = useMemo(() => {
+    const arquivos = new Map<string, Set<string>>();
+    for (const fonte of fontes) {
+      const cabecalho = arquivos.get(fonte.arquivo) ?? new Set<string>();
+      fonte.colunas.forEach(coluna => cabecalho.add(coluna));
+      arquivos.set(fonte.arquivo, cabecalho);
+    }
+    return [...arquivos].map(([arquivo, colunas]) => ({ arquivo, colunas: [...colunas] }));
+  }, [fontes]);
   const [tabelaId, setTabelaId] = useState("");
   const [rascunho, setRascunho] = useState<ConfigCriticasAba | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -52,7 +63,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
   }, [tabelas.data, tabelaId]);
   const natureza = tabelas.data?.find((t) => t.id === tabelaId);
   const referencias = config?.referenciasRoa ?? {};
-  const fontesLocais = recebidos.length ? recebidos : fontes;
+  const fontesLocais = fontes;
   const candidatas = referencias.movimento ? fontesLocais.filter(f => f.arquivo === referencias.movimento) : fontesLocais.filter(f => f.colunas.includes("chave_primaria") && f.colunas.includes("dsccpm_his_lct"));
   const movimento = candidatas.length === 1 ? candidatas[0] : undefined;
   const colunas65 = reconhecerColunas65(o65?.colunas ?? [], { ...(referencias.odi65 ? { odi: referencias.odi65 } : {}), ...(referencias.obra65 ? { obra: referencias.obra65 } : {}), ...(referencias.valor65 ? { valor: referencias.valor65 } : {}), ...(referencias.natureza65 ? { natureza: referencias.natureza65 } : {}), ...(referencias.data65 ? { data: referencias.data65 } : {}), ...(referencias.ano65 ? { ano: referencias.ano65 } : {}), ...(referencias.mes65 ? { mes: referencias.mes65 } : {}), ...(referencias.dia65 ? { dia: referencias.dia65 } : {}) });
@@ -97,10 +108,12 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
           <Input type="file" accept=".xlsx,.xls,.xlsb,.csv" onChange={(e) => abrir(e.target.files, (f) => setMat(f[0]))} />
           {mat && <span className="text-muted-foreground">{mat.arquivo}: {mat.linhas.length} linhas</span>}
         </label>
-        <label className="space-y-1 text-xs">Arquivos DE recebidos (C10)
-          <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv" onChange={(e) => abrir(e.target.files, setRecebidos)} />
-          {!!recebidos.length && <span className="text-muted-foreground">{recebidos.map((r) => r.arquivo).join(", ")}</span>}
-        </label>
+        <div className="space-y-1 text-xs" role="region" aria-label="Arquivos DE recebidos (C10)">
+          <p className="font-medium">Arquivos DE recebidos (C10)</p>
+          <p className="text-muted-foreground">Utilizados automaticamente do passo 2 · Arquivos (DE). Não é necessário reenviar.</p>
+          {recebidos.length ? <ul className="list-disc pl-4">{recebidos.map(r => <li key={r.arquivo}>{r.arquivo} · {r.colunas.length} colunas</li>)}</ul> : <p>Nenhum arquivo DE carregado. Envie os arquivos no passo 2.</p>}
+          {!!arquivosIgnorados.length && <p className="text-muted-foreground">Ignorados por não conterem registros: {arquivosIgnorados.join(", ")}. Não exigem reenvio.</p>}
+        </div>
         <label className="space-y-1 text-xs">Tabela de natureza (C4)
           <select aria-label="Tabela de natureza" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={tabelaId} onChange={(e) => setTabelaId(e.target.value)}>
             <option value="">Nenhuma</option>

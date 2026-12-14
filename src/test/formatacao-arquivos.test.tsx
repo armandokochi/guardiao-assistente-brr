@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import type { Fonte } from "@/lib/formatacao";
+import { mudarContexto } from "@/lib/contexto-trabalho";
 
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(async () => ({ config: undefined })), salvarConfigCriticas: vi.fn() }));
 vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async () => []), listarVersoesDominio: vi.fn(async () => []), salvarTabelaDominio: vi.fn(), importarTabelaDominio: vi.fn(), sugerirLinhasDominio: vi.fn() }));
@@ -33,6 +34,26 @@ function abrir() {
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
 
 describe("carregamento de arquivos na Formatação", () => {
+  it("Voltar e Avançar movem apenas uma etapa e preservam os arquivos", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const destino = { aba: "AIS", titulo: "AIS", colunas: [{ codigo: "ODI", nome: "ODI" }] };
+    client.setQueryData(["layouts-aneel"], [{ id: "00000000-0000-4000-8000-000000000002", atual: true, estrutura: [destino] }]);
+    for (const key of ["documentos", "processamentos-aneel", "entregas-aneel", "perfis-configuracao"]) client.setQueryData([key], []);
+    client.setQueryData(["espaco-formatacao"], { fontes: [fonte], selecionadas: ["AIS"], abaNome: "AIS", dist: "Teste", juncao: { base: fonte.id, ligacoes: [] }, mapa: [{ codigo: "ODI", origem: { fonte: fonte.id, coluna: "ODI" }, revisado: true }], estados: {}, estadosFrentes: {}, frentePorAba: {} });
+    mudarContexto({ passo: 0 });
+    render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+    expect(screen.getByRole("heading", { name: "Passo 1 · Entrega" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Avançar: Arquivos (DE)" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Passo 2 · Arquivos (DE)" })).toBeVisible());
+    fireEvent.click(screen.getByRole("button", { name: "Avançar: Configuração (DE × PARA)" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Passo 3 · Configuração (DE × PARA)" })).toBeVisible());
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Passo 2 · Arquivos (DE)" })).toBeVisible());
+    expect(client.getQueryData<{ fontes: Fonte[] }>(["espaco-formatacao"])?.fontes).toEqual([fonte]);
+    expect(carregarFontes).not.toHaveBeenCalled();
+    expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+  });
   it("bloqueia nova seleção enquanto lê e inclui só arquivos com registros", async () => {
     let concluir!: (fontes: Fonte[]) => void;
     vi.mocked(carregarFontes).mockImplementation((_arquivos, atualizar) => {

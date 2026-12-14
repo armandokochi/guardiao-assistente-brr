@@ -1,12 +1,35 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import { passoAtual, passoLiberado, situacoesPassos, type EntradaPassos } from "@/lib/passos-formatacao";
+import { passoAtual, passoVisivel, passoLiberado, situacoesPassos, type EntradaPassos } from "@/lib/passos-formatacao";
+import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA, MENSAGEM_IA } from "@/components/ConfirmarIA";
 import { coberturaRoa } from "@/components/EntregaEmAndamento";
 
 const base: EntradaPassos = { destino: false, lendo: false, arquivos: 0, falhaLeitura: false, configurados: 0, totalCampos: 32, iaEmAndamento: false, previa: false, avisosPrevia: 0, criticasExecutadas: false, criticasAplicaveis: true, criticasAlta: 0, criticasOutras: 0, ciente: false, salvando: false, aprovado: false, baixado: false };
 
 describe("Passos da Formatação", () => {
+  it("mantém a etapa escolhida ao concluir, sem avançar automaticamente", () => {
+    const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configurados: 32, previa: true });
+    expect(passoVisivel(s, 0)).toBe(0);
+    expect(passoVisivel(s, 1)).toBe(1);
+    expect(passoVisivel(s, 3)).toBe(3);
+  });
+  it("recua uma seleção bloqueada e não volta a ela quando a pendência é resolvida", () => {
+    const bloqueados = situacoesPassos({ ...base, destino: true, arquivos: 5, configuracaoPronta: false });
+    const recuado = passoVisivel(bloqueados, 5);
+    expect(recuado).toBe(2);
+    expect(passoVisivel(situacoesPassos({ ...base, destino: true, arquivos: 5, configuracaoPronta: true, previa: true }), recuado)).toBe(2);
+  });
+  it("cartões não permitem saltar por clique ou teclado", () => {
+    const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configurados: 32, previa: true });
+    const tela = render(<PassosFormatacao situacoes={s} atual={1} />);
+    const nav = screen.getByRole("navigation", { name: "Passos da formatação" });
+    expect(nav.querySelectorAll("button,a,[tabindex]")).toHaveLength(0);
+    fireEvent.click(nav.querySelectorAll("li")[3]!);
+    fireEvent.keyDown(nav.querySelectorAll("li")[3]!, { key: "Enter" });
+    expect(nav.querySelector('[aria-current="step"]')).toHaveTextContent("Arquivos (DE)");
+    tela.unmount();
+  });
   it("bloqueia o passo seguinte até o anterior concluir", () => {
     const s = situacoesPassos(base);
     expect(s[0]).toBe("Pendente");

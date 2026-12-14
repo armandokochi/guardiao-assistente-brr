@@ -52,3 +52,10 @@ export function passoAtual(sit: SituacaoPasso[]): number {
   const i = sit.findIndex((s) => !ok(s));
   return i < 0 ? sit.length - 1 : i;
 }
+
+/** Mantém a etapa escolhida; se ficou bloqueada, recua sem saltar adiante. */
+export function passoVisivel(sit: SituacaoPasso[], escolhido: number): number {
+  let n = Number.isInteger(escolhido) ? Math.max(0, Math.min(escolhido, sit.length - 1)) : 0;
+  while (n > 0 && !passoLiberado(sit, n)) n--;
+  return n;
+}

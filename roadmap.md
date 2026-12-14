@@ -1,3 +1,8 @@
+# Formatação — DE reutilizados e navegação sequencial — aprovado
+- [x] C10 reutiliza fontes do passo 2, sem novo envio; vazios ignorados e demais auxiliares preservados.
+- [x] Cartões informativos; Voltar/Avançar sequenciais, preservando dados e bloqueios; etapa concluída não avança sozinha.
+- [x] 695/695 testes em 81 arquivos passaram (131,89 s), compilação OK; navegador 1280x1800 e 692x854 com arquivos e respostas controladas confirmou upload, C10, vazios ignorados e retorno/avanço preservando dados; zero IA/gravações reais. Aviso preexistente de sincronização de estilos permanece.
+
 # Relatório executivo em Word — aprovado
 - [x] Download Word (.docx) editável no lugar de Markdown; conversão local do texto exibido com títulos, negritos, listas e tabelas, sem IA adicional ou conexão externa.
 - [x] Nove testes específicos verdes; navegador 1280x1800 e 692x854 com resposta simulada confirmou download Word e auditoria Excel. DOCX validado, relido e aberto com títulos/listas/tabela preservados; zero IA real/gravações.

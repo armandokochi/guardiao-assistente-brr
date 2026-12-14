@@ -9,7 +9,7 @@ import { descreverItem, statusCampo } from "@/lib/editor-de-para-vista";
 import { avisarErro } from "@/lib/erros-ui";
 import { mesclarProposta, resumoCustoIA } from "@/lib/validacao-proposta-ia";
 import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
-import { PASSOS, passoAtual, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
+import { PASSOS, passoVisivel, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
 import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
 import { ExemploPara } from "@/components/ExemploPara";
@@ -476,7 +476,7 @@ function Formatacao() {
   function executarCriticas() {
     if (!destino || !saida) return;
     const cods = destino.colunas.map((c) => c.codigo);
-    setResultadoRoa(criticasRoa(saida.linhas, cods, { ...opRoa, ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo(arquivosLeitura.map((a) => a.nome), juncao, mapa) } : {}) }));
+    setResultadoRoa(criticasRoa(saida.linhas, cods, { ...opRoa, ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo([...new Set(fontes.map(f => f.arquivo))], juncao, mapa) } : {}) }));
   }
   async function baixarEntrega(final: boolean) {
     if (!entregaId || !entregaSelecionada) return;
@@ -537,7 +537,8 @@ function Formatacao() {
     criticasOutras: (resultadoRoa?.achados.filter((a) => a.severidade !== "Alta").length ?? 0) + (resultadoRoa?.naoExecutadas.length ?? 0), ciente,
     salvando: ocupado === "salvar", aprovado: !!copiaPronta, baixado,
   });
-  const visivel = passoLiberado(situacoes, passo) ? passo : passoAtual(situacoes);
+  const visivel = passoVisivel(situacoes, passo);
+  useEffect(() => { if (passo !== visivel) setPasso(visivel); }, [passo, visivel]);
   useEffect(() => { mudarContexto({ passo: visivel }); }, [visivel]);
   const podeAvancar = visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1);
   const titulo = (n: number, texto: string) => <div className="mb-3"><h2 className="text-sm font-semibold">Passo {n + 1} · {PASSOS[n]}</h2><p className="mt-1 text-xs text-muted-foreground">{texto}</p><p className="mt-1 text-xs">Situação: <strong>{situacoes[n]}</strong></p></div>;
@@ -557,7 +558,7 @@ function Formatacao() {
       {layout && !abas.length && <p role="alert" className="mt-2 text-sm text-destructive">Nenhuma aba habilitada. Habilite uma aba no painel administrativo.</p>}
       <div className="sticky top-0 z-10 mt-4 rounded-md border border-border bg-card p-3 shadow-xs">
         <p className="mb-2 truncate text-xs"><span className="text-muted-foreground">Contexto: </span>{[dist, entregaSelecionada ? `${entregaSelecionada.referencia.split("-").reverse().join("/")} · ${entregaSelecionada.tipo_laudo}` : "Sem entrega", abaNome ? nomeAba(abaNome) : "Aba não escolhida"].filter(Boolean).join(" · ")}</p>
-        <PassosFormatacao situacoes={situacoes} atual={visivel} onAbrir={setPasso} />
+        <PassosFormatacao situacoes={situacoes} atual={visivel} />
       </div>
       {frentes.isError && <p className="mt-3 text-sm text-destructive">Não foi possível conferir as frentes do modelo original. Reabra a Formatação em uma sessão autenticada antes de enviar extrações.</p>}
       {selecionadas.length > 0 && (
@@ -685,7 +686,7 @@ function Formatacao() {
       <div className={visivel === 4 ? "" : "hidden"}>
         {titulo(4, ehRoa ? "Críticas determinísticas e conciliação sobre todas as linhas da prévia. Os arquivos auxiliares ficam no navegador." : "Esta aba não tem críticas determinísticas próprias aqui; as conferências completas rodam na Análise após aprovar.")}
         {ehRoa && destino && saida && <>
-          <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} mostrarConciliacao={false} fontes={fontes} onChange={(op) => setOpRoa(op)} />
+          <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} mostrarConciliacao={false} fontes={fontes} arquivosIgnorados={arquivosLeitura.filter(a => a.situacao === "Ignorado" && !fontes.some(f => f.arquivo === a.nome)).map(a => a.nome)} onChange={(op) => setOpRoa(op)} />
           <Button className="mt-3" onClick={executarCriticas}>Executar críticas</Button>
           {resultadoRoa && <div className="mt-3 space-y-2 text-xs">
             <ConsultaCriticasRoa resultado={resultadoRoa} contexto={{ contexto: `${dist} · ${entregaSelecionada?.referencia ?? "Sem entrega"} · ${destino.aba}`, linhas: saida.linhas }} />

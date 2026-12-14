@@ -37,7 +37,7 @@
 - Entregas merge cumulative snapshots by unique front keys; conflicts abort and choices use compare-and-swap. Final export requires front-aware coverage or approved waivers. Corrections atomically commit immutable file paths, coverage and findings — prevents data loss and stale exports.
 
 - See src/lib/AGENTS.md.
-- UI navigation/wizard rules: see src/lib/AGENTS.md.
+- Formatação cards show progress; Back/Next are sequential — prevents skips.
 
 - T10 drafts are history-only until confirmed CAS activation; rollback uses origin only without registered activation events — preserves legacy behavior without bypassing registered rollback.
 
@@ -52,5 +52,5 @@
 - ROA critiques use signed-net sub-work reconciliation and separate closure balance; native headers resolve declared derivations, complements use unique keys. Aggregates have no cell and only explicit Save persists configuration — avoids false findings/history.
 
 - ROA review uses URL filters/pages and full header-preserving Excel exports with row refs — never approves, infers or saves.
-- DE-source ROA critiques run only in Formatação; Análise keeps file checks/saved sign settings — no duplicate checks.
-- ROA acceptance audits inspect the real-path download; CD_NG/CD_CA are real text — prevents false type acceptance.
+- Formatação C10 reuses step-2 DE headers, excluding ignored empties; Análise checks saved files — no duplicate uploads.
+- ROA audits inspect downloaded CD_NG/CD_CA text — prevents false type acceptance.
