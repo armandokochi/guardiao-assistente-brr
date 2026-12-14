@@ -3,10 +3,10 @@
 - [x] Entradas reais tuc/cod_material: nenhuma numérica não inteira observada.
 - [x] Derivar v4 da v3 salva, somente dois tipos; condições e demais passos preservados, sem alterar a semente.
 - [x] Auditoria estrita das 32 colunas nas quatro versões e 50 testes específicos verdes; v4 32 OK, v1/v2/v3 30 OK e 2 FALHAS de tipo preservadas. Zero espaços nas pontas; três colunas obrigatórias vazias; data serial/formato/releitura conferida.
-- [ ] Suíte completa, gabarito 100% antes/depois de exportação/releitura e relatórios.
-- Suíte completa com dois trabalhadores: 563 testes passaram e o gabarito excedeu 5 s, sem divergência (100%); execução sequencial final em andamento, sem alterar esperados nem prazos dos testes.
-- [ ] Inserir só v4 não ativa sob condição v2 vigente; conferir hashes e preservar históricos.
-- [ ] Entregar relatórios Markdown/Excel e cópia v4; parar sem ativação.
+- [x] Suíte final sequencial: 564 testes em 67 arquivos; gabarito 100% nas quatro versões, antes/depois de exportação/releitura; relatórios Markdown/Excel e cópia v4 entregues.
+- A tentativa com dois trabalhadores excedeu 5 s em um teste (gabarito 100%); suíte sequencial final passou sem alterar esperados nem prazos.
+- [x] V4 rascunho_tipos inserida em 14/12/2026 00:12:02 UTC, origem v3; MD5 e4d8d4635c287791c2e738af5b4a8310 coincide com o testado. V2 vigente; v1/v2/v3, validações, três processamentos e duas tabelas de domínio intactos.
+- [x] Relatórios com contrato único das 32 colunas, contagens/amostras por versão e cópia v4 verificados. Sem ativação, IA ou nova correção; aguardando confirmação de Luis.
 
 # T13 isolado — v3 não ativa
 - [x] COD_ITEM antes/depois de CD_NG e layout real invertido passam com motor intacto.
