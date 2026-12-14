@@ -175,3 +175,15 @@ it('T10 agrega premissas por campo/chave com contagem e valor, sem duplicar natu
   expect(r.avisos.find(x=>x.startsWith('UNIDADE: Premissa (validar)'))).toContain('2 linha(s); valor afetado 25,00');
   expect(r.rastros[1]?.['UNIDADE']?.regra).toContain('linha 2');
 });
+
+it('diagnóstico opcional observa fallback e sinal sem alterar valores; sem diagnóstico mantém aviso legado',()=>{
+  const regra:Regra={passos:[{tipo:'valor',de:{tipo:'constante',valor:10}},{tipo:'sinal',indicador:{tipo:'constante',valor:'X'},positivos:'D',negativos:'C'}]};
+  const avisos:string[]=[];const eventos:unknown[]=[];
+  const ctx={indice:0,valor:()=>null,existe:()=>false};
+  const antigo=executarRegra(regra,ctx,a=>avisos.push(a));
+  expect(avisos).toEqual(['Indicador "X" sem sinal definido.']);
+  const novo=executarRegra(regra,{...ctx,diagnostico:e=>{eventos.push(e);return e.tipo==='sinal';}},()=>{throw new Error('aviso legado duplicado');});
+  expect(novo).toEqual(antigo);expect(eventos).toContainEqual({tipo:'sinal',indicador:'X'});
+  executarRegra({passos:[{tipo:'constante',valor:5,seVazio:true}]},{...ctx,diagnostico:e=>{eventos.push(e);return false;}},()=>undefined);
+  expect(eventos).toContainEqual({tipo:'constante',passo:{tipo:'constante',valor:5,seVazio:true},anterior:null});
+});

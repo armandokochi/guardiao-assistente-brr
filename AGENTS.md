@@ -46,3 +46,5 @@
 - Output-type drafts derive from the saved origin and change only selected tipoSaida values; audit all ROA columns separately and halt on unsupported source codes. Activation requires an explicit confirmed event — preserves immutable history and prevents silent coercion.
 
 - Registered activation/return uses service-only CAS procedures and append-only events; return uses the latest activation's prior current version. V4 evidence must match all 32 audited column types/counts and definition hashes; tests run the actual migrations in isolated PostgreSQL — prevents origin-based rollback and malformed evidence.
+
+- ROA warning diagnostics opt in only to ROA · padrão mappings (including version labels), preserve all cells and legacy warnings outside ROA, and retain pre-filter record references with ten bounded examples per category; full occurrence lists wait for P5 — prevents cross-layout changes and unbounded preview warnings.

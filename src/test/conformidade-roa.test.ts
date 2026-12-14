@@ -9,7 +9,8 @@ import cabecalhos from './fixtures/roa-cenario-real.json';
 import inventario from './fixtures/conformidade-roa-tipos.json';
 import retratoOriginal from './fixtures/conformidade-roa-relatorio.json';
 import { aplicarPerfil, reconhecer, codigoNorm, definicaoPerfilSchema, compararPerfis, type DefinicaoPerfil, type ValidacaoT10 } from '@/lib/perfis';
-import { NOME_PERFIL_ROA, PERFIL_ROA_PADRAO, criarDefinicaoT10 } from '@/lib/perfil-roa-padrao';
+import { NOME_PERFIL_ROA, PERFIL_ROA_PADRAO, criarDefinicaoT10, criarDefinicaoTiposSaida } from '@/lib/perfil-roa-padrao';
+import snapshotsTipos from './fixtures/conformidade-roa-tipos-saida-casos.json';
 import origemCloud from './fixtures/conformidade-roa-perfil-cloud-origem.json';
 import { preencherLayout } from '@/lib/preencher-layout';
 import { autoVincular } from '@/lib/auto-vinculo';
@@ -35,7 +36,7 @@ async function fonteCaso(arquivoNome:string,linhas:Record<string,unknown>[]) {
   const buffer=XLSX.write(wb,{type:'array',bookType:'xlsx'}) as ArrayBuffer;
   return lerFontes({name:arquivoNome,arrayBuffer:async()=>buffer} as File);
 }
-async function preparar() {
+async function preparar(perfil: DefinicaoPerfil = PERFIL_ROA_PADRAO) {
   const origem=casos.find(c=>c.id==='C11')!.entrada;
   const fs=(await Promise.all([
     fonteCaso('origem-65.xlsx',[{codorg_lct_lct:65,vallct_lct:1}]),
@@ -45,15 +46,16 @@ async function preparar() {
   ])).flat();
   const layout=await lerLayoutArquivo(arquivo('pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx'));
   const destino=layout.find(a=>a.aba==='ROA')!;
-  const rec=reconhecer(PERFIL_ROA_PADRAO,fs,['origem-51.xlsx']);
-  const config=aplicarPerfil(NOME_PERFIL_ROA,PERFIL_ROA_PADRAO,rec,fs,destino,dominios);
+  const rec=reconhecer(perfil,fs,['origem-51.xlsx']);
+  const config=aplicarPerfil(NOME_PERFIL_ROA,perfil,rec,fs,destino,dominios);
   const r=consolidar(fs,config.juncao,config.mapa,destino,{dominios,rastrear:12});
   return {fs,destino,rec,config,r};
 }
 const minSuporte=(xs:Suporte[]):Suporte=>xs.includes('Não')?'Não':xs.includes('Parcial')?'Parcial':'Sim';
 
-async function auditar() {
-  const {fs,destino,rec,config,r}=await preparar();
+async function auditar(perfil: DefinicaoPerfil = PERFIL_ROA_PADRAO) {
+  const PERFIL_ROA_PADRAO = perfil;
+  const {fs,destino,rec,config,r}=await preparar(perfil);
   const porCaso=new Map<string,Record<string,unknown>>();
   r.linhas.forEach(l=>{ const caso=casos.find(c=>c.entrada['chave_primaria']===l['TXT_DOC']); if(caso) porCaso.set(caso.id,l); });
   const tipos=inventario as TipoAuditado[];
@@ -91,8 +93,8 @@ async function auditar() {
       const obtido=borda.linhas[0]?.[nome]??null;
       c.comparacoes.push({caso:caso.id,obtido,esperado,status:conferirValor(nome,obtido,esperado)?'OK':'FALHA',nota:'Caso suplementar aprovado por Luis, sem alteração da regra de sinal.'});
       if(nome==='QTD'||nome==='VL_TOT') {
-        const aviso=borda.avisos.find(a=>a.includes(caso.avisoEsperado))??null;
-        c.comparacoes.push({caso:`${caso.id} · aviso D/C`,obtido:aviso??borda.avisos.join('; '),esperado:caso.avisoEsperado,status:aviso?'OK':'FALHA',nota:'O aviso deve identificar o indicador ausente/inválido e a linha. Não aceitar um aviso genérico como equivalente.'});
+        const aviso=borda.avisos.find(a=>a.includes('indicador D/C ausente ou inválido') && a.includes('registro nº 1 da base') && a.includes(nome) && a.includes('TXT_DOC') && a.includes(caso.id==='C13'?'encontrado: ausente':'encontrado: "X"'))??null;
+        c.comparacoes.push({caso:`${caso.id} · aviso D/C`,obtido:aviso??borda.avisos.join('; '),esperado:caso.avisoEsperado,status:aviso?'OK':'FALHA',nota:'Terminologia aprovada: registro nº N da base antes de filtros, TXT_DOC, indicador e campos afetados. Esperado histórico preservado; verificação explícita do novo contrato, sem aceitar aviso genérico.'});
       }
       c.status=statusCampo(c.comparacoes);
     }
@@ -183,6 +185,16 @@ async function auditar() {
 }
 
 describe('Conformidade ROA — primeira correção aprovada e demais lacunas preservadas',()=>{
+  it('avisos aprovados: v4 tem 31 OK e IDE parcial, gabarito inalterado',async()=>{
+    const v4=criarDefinicaoTiposSaida(definicaoPerfilSchema.parse(snapshotsTipos.versoes.find(v=>v.versao===3)!.definicao));
+    const r=await auditar(v4);
+    expect(r.campos.filter(c=>c.status==='OK')).toHaveLength(31);
+    expect(r.campos.filter(c=>c.status==='FALHA')).toHaveLength(0);
+    expect(r.campos.find(c=>c.campo==='IDE_RO_ANALITICO')?.status).toBe('PARCIAL');
+    for(const nome of ['CD_CA','COD_ITEM','QTD','VL_TOT'])expect(r.campos.find(c=>c.campo===nome)?.status).toBe('OK');
+    expect(r.gabarito.percentual).toBe(100);
+    if(process.env['ROA_AVISOS_OUTPUT']){mkdirSync(process.env['ROA_AVISOS_OUTPUT'],{recursive:true});writeFileSync(join(process.env['ROA_AVISOS_OUTPUT'],'matriz-v4-depois.json'),JSON.stringify(r,null,2));}
+  },60000);
   it('gera evidências dos 32 campos, T1–T14 e C1–C12 sem esconder divergências',async()=>{
     const r=await auditar();
     expect(r.campos).toHaveLength(32);expect(r.tipos.map(t=>t.id)).toEqual(Array.from({length:14},(_,i)=>`T${i+1}`));
@@ -206,10 +218,10 @@ describe('Conformidade ROA — primeira correção aprovada e demais lacunas pre
     for(const caso of ['C13','C14'])for(const nome of ['QTD','VL_TOT']) {
       const xs=r.campos.find(c=>c.campo===nome)?.comparacoes;
       expect(xs?.find(x=>x.caso===caso)).toMatchObject({obtido:null,esperado:null,status:'OK'});
-      expect(xs?.find(x=>x.caso===`${caso} · aviso D/C`)?.status).toBe('FALHA');
+      expect(xs?.find(x=>x.caso===`${caso} · aviso D/C`)?.status).toBe('OK');
     }
     expect(r.campos.find(c=>c.campo==='NR_SERIENF')?.comparacoes.find(c=>c.caso==='C8')).toMatchObject({obtido:'J0X',status:'OK'});
-    expect(r.campos.find(c=>c.campo==='CD_CA')?.comparacoes.find(c=>c.caso==='C6 · aviso')?.status).toBe('FALHA');
+    expect(r.campos.find(c=>c.campo==='CD_CA')?.comparacoes.find(c=>c.caso==='C6 · aviso')?.status).toBe('OK');
     expect(r.ia.realExecutado).toBe(false);expect(r.ia.suportados).toBe(32);
     expect(r.lacunas.some(l=>l.id==='SEQUENCIA-HISTORICO')).toBe(true);
     expect(r.lacunas.every(l=>['afeta o gabarito do ROA','não afeta'].includes(l.impacto))).toBe(true);

@@ -7,9 +7,10 @@ import { converterSaida, ehMonetario, arredondar2, tipoSaidaSchema, tipoSugerido
 import { nomesCabecalho } from "./sinonimos-vinculo";
 import { CAMPO_ANEEL, executarRegra, referenciasRegra, regraSchema, remapearRegra } from "./regras-campo";
 import type { TabelaDominioEntrada } from "./dominios";
+import { campoDoPerfilROA, criarAvisosROA, type ReferenciaAvisoROA } from "./avisos-roa";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
-export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[] };
+export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[] };
 
 export const origemSchema = z.object({ fonte: z.string().max(400), coluna: z.string().max(300) });
 export const itemMapaSchema = z.object({
@@ -168,7 +169,8 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
     const nomes = new Set<string>();
     for (const linha of linhas) for (const nome of Object.keys(linha)) nomes.add(nome);
     const colunas = [...nomes];
-    return { id: idFonte(file.name, aba), arquivo: file.name, aba, colunas, linhas };
+    const linhasExcel = linhas.map(l => (l as Linha & { __rowNum__?: number }).__rowNum__);
+    return { id: idFonte(file.name, aba), arquivo: file.name, aba, colunas, linhas, ...(linhasExcel.every(n => typeof n === "number") ? { linhasExcel: linhasExcel.map(n => n! + 1) } : {}) };
   }).filter((f) => f.linhas.length > 0);
   if (txt && !fontes.length) {
     const temCabecalhos = wb.SheetNames.some((aba) => {
@@ -240,10 +242,26 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
   const entradas = agrupamento.length ? [...grupos.values()] : linhasBase.map((l) => [l]);
   const porCodigo = new Map(mapa.map((m) => [m.codigo, m]));
   const avisos = new Set<string>();
+  const avisosROA = criarAvisosROA();
+  const camposROA = new Set(mapa.filter(m => campoDoPerfilROA(destino.aba, mapa, m.codigo)).map(m => m.codigo));
+  const referencias = new Map<Linha, number[]>();
+  if (camposROA.size) base.linhas.forEach((l, i) => { const xs = referencias.get(l); if (xs) xs.push(i); else referencias.set(l, [i]); });
+  const usadas = new Map<Linha, number>();
+  const baseOriginal = fontesOriginais.find(f => f.id === base.id);
   const cache = new Map<string, number | string | null>();
   let semLigacao = 0;
   const linhas = entradas.map((grupo, idx) => {
     const lb = grupo[0]!; const out: Linha = {}; let faltou = false;
+    const refs: ReferenciaAvisoROA[] = camposROA.size ? grupo.map(l => {
+      const n = usadas.get(l) ?? 0; usadas.set(l, n + 1);
+      const i = referencias.get(l)?.[n];
+      const original = baseOriginal?.linhas[i ?? -1];
+      const excel = original ? (original as Linha & { __rowNum__?: number }).__rowNum__ : undefined;
+      const linhaExcel = baseOriginal?.linhasExcel?.[i ?? -1] ?? (typeof excel === "number" ? excel + 1 : undefined);
+      return { registro: (i ?? 0) + 1, arquivo: base.arquivo, aba: base.aba, ...(linhaExcel !== undefined ? { linhaExcel } : {}) };
+    }) : [];
+    const dc = new Map<string, unknown>();
+    let fallback = false, natReconhecida = false, materialVazio = false, regexMaterialVazio = false;
     const registros = (fonte: string, total = false): Linha[] => {
       if (total) return porId.get(fonte)?.linhas ?? [];
       if (fonte === base.id) return grupo;
@@ -284,6 +302,16 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
           dominio: (id) => dominios.get(id),
           semMapeamento: (tabela, chaves) => faltasDominio.push({ tabela, chaves: chaves.map((k) => (k === null || k === undefined ? "" : String(k))) }),
           ocorrenciaDominio: (tipo, tabela, chaves, fonte) => ocorrenciasLinha.push({ tipo, tabela, chaves: chaves.map((k) => k == null ? "" : String(k)), campo: tipo === "semNg" ? "CD_NG / CD_CA" : c.codigo, fonte }),
+          ...(camposROA.has(c.codigo) ? { diagnostico: (e: import("./regras-campo").DiagnosticoRegra) => {
+            if (c.codigo === "CD_CA") {
+              if (e.tipo === "regex" && e.valor != null) natReconhecida = true;
+              if (e.tipo === "constante" && e.passo.valor === 5 && e.passo.seVazio && e.passo.quando?.some(q => q.de.tipo === "coluna" && q.de.coluna === "codntz_lct_lct" && q.operador === "igual" && q.valor === "62")) fallback = true;
+            }
+            if (c.codigo === "COD_ITEM" && e.tipo === "regex" && (e.valor == null || String(e.valor).trim() === "")) regexMaterialVazio = true;
+            if (c.codigo === "COD_ITEM" && e.tipo === "fim" && regexMaterialVazio && (e.valor == null || String(e.valor).trim() === "")) materialVazio = true;
+            if ((c.codigo === "QTD" || c.codigo === "VL_TOT") && e.tipo === "sinal") { dc.set(c.codigo, e.indicador); return true; }
+            return false;
+          } } : {}),
         }, (msg) => avisos.add(`${c.codigo}: ${msg}`));
         const tipo = m.tipoSaida ?? tipoSugerido(c);
         const conv = converterSaida(r.valor, tipo, c.codigo);
@@ -317,6 +345,12 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
       return out[c.codigo];
     };
     for (const c of destino.colunas) calcular(c);
+    for (const referencia of refs) {
+      const comum = { referencia, documento: out["TXT_DOC"], valor: grupo.length > 1 ? null : out["VL_TOT"], agrupado: grupo.length > 1 };
+      if (fallback) avisosROA.adicionar({ ...comum, categoria: "C6", campos: ["CD_CA"], natureza: 62, complementoReconhecido: natReconhecida });
+      if (materialVazio && ["1", "2"].includes(String(out["CD_NG"]))) avisosROA.adicionar({ ...comum, categoria: "C12", campos: ["COD_ITEM"] });
+      if (dc.size) avisosROA.adicionar({ ...comum, categoria: "DC", campos: [...dc.keys()], indicador: dc.values().next().value });
+    }
     for (const f of new Map(ocorrenciasLinha.map((f) => [JSON.stringify(f), f])).values()) {
       const k = JSON.stringify(f);
       const atual = ocorrenciasT10.get(k) ?? { ...f, linhas: 0, valor: 0, primeiraLinha: idx + 1 };
@@ -336,7 +370,7 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
     return out;
   });
   for (const f of ocorrenciasT10.values()) avisos.add(`${f.campo}: ${f.tipo === "premissa" ? "Premissa (validar) da linha da tabela" : "natureza sem NG na tabela de domínio"} "${f.tabela}"; chaves ${JSON.stringify(f.chaves)}; ${f.linhas} linha(s); valor afetado ${f.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; primeira linha ${f.primeiraLinha}${f.fonte ? `; fonte: ${f.fonte}` : ""}.`);
-  return { linhas, semLigacao, avisos: [...avisos], filtradas: base.linhas.length - linhasBase.length, excluidasPorFiltro, semMapeamento: [...semMap.values()].sort((x, y) => y.linhas - x.linhas), rastros, resumoLigacoes };
+  return { linhas, semLigacao, avisos: [...avisos, ...avisosROA.textos()], filtradas: base.linhas.length - linhasBase.length, excluidasPorFiltro, semMapeamento: [...semMap.values()].sort((x, y) => y.linhas - x.linhas), rastros, resumoLigacoes };
 }
 
 /** Remove do mapeamento sugerido origens que não existem nas fontes enviadas. */

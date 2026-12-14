@@ -62,7 +62,8 @@ export function padraoSeguro(padrao: string): RegExp | null {
   try { return new RegExp(padrao); } catch { return null; }
 }
 
-export type ContextoRegra = { valor: (ref: Ref) => unknown; indice: number; existe: (em: Ref, chave: unknown) => boolean; dominio?: (id: string) => TabelaDominioEntrada | undefined; semMapeamento?: (tabela: string, chaves: unknown[]) => void; ocorrenciaDominio?: (tipo: "premissa" | "semNg", tabela: string, chaves: unknown[], fonte: string) => void };
+export type DiagnosticoRegra = { tipo: "constante"; passo: Extract<Passo, { tipo: "constante" }>; anterior: unknown } | { tipo: "regex"; valor: unknown } | { tipo: "sinal"; indicador: unknown } | { tipo: "fim"; valor: unknown };
+export type ContextoRegra = { valor: (ref: Ref) => unknown; indice: number; existe: (em: Ref, chave: unknown) => boolean; dominio?: (id: string) => TabelaDominioEntrada | undefined; semMapeamento?: (tabela: string, chaves: unknown[]) => void; ocorrenciaDominio?: (tipo: "premissa" | "semNg", tabela: string, chaves: unknown[], fonte: string) => void; diagnostico?: (e: DiagnosticoRegra) => boolean };
 
 export function avaliarCondicao(c: Condicao, ctx: ContextoRegra, atual: unknown): boolean {
   const v = operando(c.de, ctx, atual);
@@ -107,7 +108,7 @@ export function executarRegra(regra: Regra, ctx: ContextoRegra, avisar: (m: stri
     rastro.push(ROTULOS_PASSO[p.tipo]);
     switch (p.tipo) {
       case "valor": v = operando(p.de, ctx, v); break;
-      case "constante": v = p.valor; break;
+      case "constante": ctx.diagnostico?.({ tipo: "constante", passo: p, anterior: v }); v = p.valor; break;
       case "sequencia": v = (p.inicio ?? 1) + ctx.indice; break;
       case "condicional": { const caso = p.casos.find((c) => c.condicoes.every((x) => avaliarCondicao(x, ctx, v))); v = operando(caso ? caso.resultado : p.senao, ctx, v); break; }
       case "coalesce": v = p.opcoes.map((o) => operando(o, ctx, v)).find((x) => !vazio(x)) ?? null; break;
@@ -116,7 +117,7 @@ export function executarRegra(regra: Regra, ctx: ContextoRegra, avisar: (m: stri
         if (!re) { avisar(`Expressão "${p.padrao}" recusada por segurança.`); v = null; break; }
         const alvo = p.de ? operando(p.de, ctx, v) : v;
         const m = vazio(alvo) ? null : (p.ignorarCaixa ? new RegExp(re.source, "i") : re).exec(String(alvo).slice(0, 2000));
-        v = m ? m[p.grupo ?? 1] ?? null : null; break;
+        v = m ? m[p.grupo ?? 1] ?? null : null; ctx.diagnostico?.({ tipo: "regex", valor: v }); break;
       }
       case "dominio": {
         const tabela = ctx.dominio?.(p.tabelaId);
@@ -146,10 +147,10 @@ export function executarRegra(regra: Regra, ctx: ContextoRegra, avisar: (m: stri
         break;
       }
       case "sinal": {
-        const n = num(v); const ind = norm(operando(p.indicador, ctx, v));
+        const n = num(v); const encontrado = operando(p.indicador, ctx, v); const ind = norm(encontrado);
         const pos = p.positivos.split(";").map(norm), neg = p.negativos.split(";").map(norm);
         v = n === null ? null : pos.includes(ind) ? n : neg.includes(ind) ? -n : null;
-        if (n !== null && v === null) avisar(`Indicador "${ind}" sem sinal definido.`);
+        if (n !== null && v === null && !ctx.diagnostico?.({ tipo: "sinal", indicador: encontrado })) avisar(`Indicador "${ind}" sem sinal definido.`);
         break;
       }
       case "data": {
@@ -160,6 +161,7 @@ export function executarRegra(regra: Regra, ctx: ContextoRegra, avisar: (m: stri
       case "existencia": v = ctx.existe(p.em, operando(p.chave, ctx, v)) ? 1 : 0; break;
     }
   }
+  ctx.diagnostico?.({ tipo: "fim", valor: v });
   return { valor: typeof v === "string" && v === "" ? null : v, rastro };
 }
 

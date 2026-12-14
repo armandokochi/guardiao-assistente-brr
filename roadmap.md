@@ -1,3 +1,9 @@
+# Avisos ROA aprovados — v4 intacta
+- [x] Todas as células iguais nos 40 mil registros e C1–C14; mediana antes 13,472 s, depois final 9,967 s, sem sobrecarga relevante observada (ambiente variável).
+- [x] C6/C12/D-C isolados no ROA · padrão inclusive v4; referências pré-filtro, arquivo/aba/TXT_DOC/Excel quando conhecido e dez exemplos por categoria.
+- [x] Nove grupos de testes; matriz v4 27/1/4 → 31/1/0, IDE parcial; gabarito 100% antes/releitura e tipos 32/32; suíte 623 testes em 71 arquivos. Prévia local com leituras simuladas e zero salvamentos conferida.
+- [x] V4 vigente, hashes v1–v4/validações/processamentos/domínios preservados; relatório final entregue, nenhuma escrita Cloud, perfil/tela/IA/exportador/migração alterados.
+
 # Ativação v4 confirmada por Luis
 - [x] Ativação atômica v2 → v4 em 2026-12-14 00:37:23 UTC, autor Luis, motivo confirmado. Evento 3d264e1d-6489-47b6-9c2a-2a947f7a156e registra anterior v2; nenhum retorno.
 - [x] Conferidos hashes intactos, processamentos/domínios preservados; diálogo retorna à v2 com evento real fornecido ao navegador e gravações bloqueadas (sessão pessoal indisponível); 41 testes de ativação/retorno verdes.
