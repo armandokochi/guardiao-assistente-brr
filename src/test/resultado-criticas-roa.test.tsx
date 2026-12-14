@@ -64,10 +64,12 @@ describe("Consulta completa antes da aprovação", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
   it("permite consultar resultados vazios e mantém a indicação de não executada", () => {
-    const d = abrir({ achados: [], obras: [], naoExecutadas: resultado.naoExecutadas });
-    expect(d.getByText("Nenhum resultado nesta consulta.")).toBeInTheDocument();
+    render(<Tela valor={{ achados: [], obras: [], naoExecutadas: resultado.naoExecutadas }} />);
     fireEvent.click(screen.getByRole("button", { name: "Expandir críticas" }));
     expect(screen.getByText("C8: Falta a data da origem-65")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver críticas completas" }));
+    const d = within(screen.getByRole("dialog"));
+    expect(d.getByText("Nenhum resultado nesta consulta.")).toBeInTheDocument();
   });
 });
 it("achado agregado não usa linha 1/TXT_DOC/valor fictício e ODI expande sub-obras", () => {
