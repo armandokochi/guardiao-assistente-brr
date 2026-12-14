@@ -1,3 +1,9 @@
+# Download parcial na Análise — aprovado
+- [x] Botão no início, bloqueado por críticas pendentes e operações em andamento; arquivos preparados invalidados após mudança de revisão.
+- [x] Conferência exata da última rodada no servidor após identidade verificada; somente a aba selecionada, layout vinculado e caminho imutável atualizado, sem alterar entregas ou executar IA.
+- [x] Dois testes existentes reconhecem a nova ação, sem alterar casos/esperados; 17 testes novos e suíte completa 679/679 em 79 arquivos (133,24 s), zero falhas/pulados. Compilação OK.
+- [x] Navegador 1280x1800 e 692x854 com dados/decisões simulados: bloqueio, alteração aceita, recusa, preparação e download. Excel relido: texto 001, valor 21,25 e recusa 7; outras partes/abas idênticas, zero gravações/IA reais. Sessão pessoal não disponível; aviso preexistente de sincronização de estilos da prévia permanece.
+
 # Separação Formatação / Análise — aprovada
 - [x] Painel e reexecução DE retirados da Análise individual/entrega inteira; checagens do arquivo pronto leem configuração salva por aba, legado sem layout mantém padrão.
 - [x] Suíte completa: 662/662 testes em 77 arquivos, zero falhas/pulados (237,91 s). Navegador 692x854 e 1280x1800 com histórico/checagens preservados, 3 inferências simuladas, zero IA real/gravações; compilação OK. Formatação e hashes v1–v4 intactos.

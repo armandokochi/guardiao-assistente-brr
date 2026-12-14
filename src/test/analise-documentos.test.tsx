@@ -13,7 +13,7 @@ vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () 
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn() }));
 vi.mock("@/lib/analise.functions", () => ({
   decidirAchado: vi.fn(), executarAnalise: vi.fn(), historicoAprendizado: vi.fn(),
-  listarAchados: vi.fn(), obterProcessamento: vi.fn(),
+  listarAchados: vi.fn(), obterProcessamento: vi.fn(), prepararCopiaAnalise: vi.fn(),
 }));
 vi.mock("@/lib/store", () => ({ useRegras: () => [[]], regrasParaTexto: () => "" }));
 

@@ -4,10 +4,10 @@ import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, Loader2, Play, X } from "lucide-react";
+import { Check, Download, Loader2, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,9 @@ import { TIPOS } from "@/lib/planilha";
 import { regrasParaTexto, useRegras } from "@/lib/store";
 import { checagensAutomaticas, type Achado } from "@/lib/analise-aneel";
 import { listarProcessamentos } from "@/lib/formatacao.functions";
-import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento } from "@/lib/analise.functions";
+import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento, prepararCopiaAnalise } from "@/lib/analise.functions";
+import { baixarBytesLayout } from "@/lib/preencher-layout";
+import { baixarLinhasFonte, gerarArquivosLayout } from "@/lib/envio-processamento";
 import { revisarRegra } from "@/lib/analise-aneel";
 import { colunasSaoRoa } from "@/lib/roa";
 import { obterConfigCriticas } from "@/lib/criticas.functions";
@@ -54,6 +56,7 @@ function Analise() {
   const decidir = useServerFn(decidirAchado);
   const historico = useServerFn(historicoAprendizado);
   const obterConfig = useServerFn(obterConfigCriticas);
+  const preparar = useServerFn(prepararCopiaAnalise);
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
   useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) { const c = lerContexto(); const l = processamentos.data; setProcId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [processamentos.data]);
@@ -82,6 +85,24 @@ function Analise() {
   const [motivoMassa, setMotivoMassa] = useState("");
   const [decidindoMassa, setDecidindoMassa] = useState(false);
   const [edicao, setEdicao] = useState<Record<string, string>>({});
+  const [decidindo, setDecidindo] = useState(0);
+  const [arquivoPronto, setArquivoPronto] = useState<{ id: string; arquivos: { bytes: Uint8Array; nome: string }[] } | null>(null);
+  const revisaoDownload = useRef(0);
+  const download = useMutation({
+    mutationFn: async (id: string) => {
+      const revisao = revisaoDownload.current;
+      const copia = await preparar({ data: { id } });
+      const resposta = await fetch(copia.url);
+      if (!resposta.ok) throw new Error("Não foi possível baixar o arquivo de layout original.");
+      const modelo = new Uint8Array(await resposta.arrayBuffer());
+      const linhas = await baixarLinhasFonte(copia.fonte);
+      const arquivos = await gerarArquivosLayout(modelo, copia.layout, { [copia.fonte.aba]: linhas }, copia.nome, copia.quadrosFixos);
+      return { id, arquivos, revisao };
+    },
+    onSuccess: (resultado) => { if (resultado.revisao === revisaoDownload.current) setArquivoPronto(resultado); },
+    onError: (e) => avisarErro(e, "Não foi possível preparar a cópia da planilha."),
+  });
+  useEffect(() => { revisaoDownload.current++; setArquivoPronto(null); }, [procId, achados.data, proc.data, rodando, decidindo, decidindoMassa]);
   /** Checks the finished file only; DE-source ROA critiques belong to Formatação. */
   async function automaticas(dp: { proc: { layout_id: string | null; aba: string }; linhas: Record<string, unknown>[]; colunas: { codigo: string }[] }) {
     const cods = dp.colunas.map((c) => c.codigo);
@@ -149,14 +170,19 @@ function Analise() {
   }
 
   async function decidirUm(a: Achado, aceitar: boolean) {
+    setDecidindo(n => n + 1);
     try {
       const txt = edicao[a.id];
       const valor = txt === undefined ? undefined : txt === "" ? null : Number.isFinite(Number(txt.replace(",", "."))) && /^-?[\d.,]+$/.test(txt) ? Number(txt.replace(",", ".")) : txt;
       await decidir({ data: { id: a.id, aceitar, valor } });
-      qc.invalidateQueries({ queryKey: ["achados", procId] });
-      if (aceitar) qc.invalidateQueries({ queryKey: ["processamento", procId] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["achados", procId] }),
+        ...(aceitar ? [qc.invalidateQueries({ queryKey: ["processamento", procId] })] : []),
+      ]);
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao decidir.");
+    } finally {
+      setDecidindo(n => n - 1);
     }
   }
 
@@ -173,12 +199,14 @@ function Analise() {
       toast.success(`${ok} achado(s) ${massa.aceitar ? "aceitos" : "recusados"} e registrados na auditoria. Próximo: revise os pendentes restantes.`);
       setMassa(null); setMotivoMassa("");
     } catch (e) { avisarErro(e, `${ok} de ${massa.itens.length} foram decididos; repita para os restantes.`); }
-    finally { setDecidindoMassa(false); qc.invalidateQueries({ queryKey: ["achados", procId] }); qc.invalidateQueries({ queryKey: ["processamento", procId] }); }
+    finally { await Promise.all([qc.invalidateQueries({ queryKey: ["achados", procId] }), qc.invalidateQueries({ queryKey: ["processamento", procId] })]); setDecidindoMassa(false); }
   }
 
   const d = processamentos.data?.some(p => p.id === procId) ? proc.data : undefined;
   const totalPaginas = d ? Math.max(1, Math.ceil(d.linhas.length / POR_PAGINA)) : 1;
   const pend = atuais.filter((a) => a.status === "pendente").length;
+  const podeBaixar = !!d?.proc.layout_id && atuais.length > 0 && pend === 0 && !rodando && !decidindo && !decidindoMassa && !proc.isFetching && !achados.isFetching && !achados.isError && !proc.isError && !download.isPending;
+  const motivoDownload = !d?.proc.layout_id ? "Selecione um processamento com layout original vinculado." : !atuais.length ? "Aplique as regras e trate as críticas antes de baixar." : pend ? `Trate as ${pend} críticas pendentes da última aplicação, inclusive as ocultas pelos filtros.` : "Aguarde a conclusão das operações e o carregamento dos dados.";
 
   return (
     <div className="workspace-page">
@@ -200,7 +228,10 @@ function Analise() {
         <SeletorDocumentos processo="analise" selecionados={documentos} onChange={setDocumentos} />
         <Button onClick={rodar} disabled={!d || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
         {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
+        <Button variant="outline" onClick={() => { setArquivoPronto(null); download.mutate(procId); }} disabled={!podeBaixar} title={podeBaixar ? "Preparar uma cópia do layout com a aba selecionada e as correções gravadas." : motivoDownload}>{download.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar parcial</Button>
+        {arquivoPronto?.id === procId && podeBaixar && <Button variant="outline" onClick={() => { for (const a of arquivoPronto.arquivos) baixarBytesLayout(a.bytes, a.nome); }}><Download className="h-4 w-4" />{arquivoPronto.arquivos.length > 1 ? `Baixar ${arquivoPronto.arquivos.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
         </div>
+        <p role="status" className="text-xs text-muted-foreground">{arquivoPronto?.id === procId && podeBaixar ? "Cópia pronta. Clique em Baixar arquivo preparado para salvar." : podeBaixar ? "Todas as críticas foram tratadas. Baixe uma cópia parcial com a aba selecionada; as demais abas do modelo ficam preservadas." : motivoDownload}</p>
       </section>
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}

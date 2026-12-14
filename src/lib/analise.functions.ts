@@ -40,6 +40,14 @@ export const obterProcessamento = createServerFn({ method: "POST" })
     return { proc: { id: proc.id, layout_id: proc.layout_id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
   });
 
+export const prepararCopiaAnalise = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => idSchema.parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { prepararDownloadAnalise } = await import("./analise-download.server");
+    return prepararDownloadAnalise(data.id);
+  });
+
 const LIMITE = 60000;
 
 export const executarAnalise = createServerFn({ method: "POST" })
