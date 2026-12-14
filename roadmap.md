@@ -1,3 +1,7 @@
+# Ativação v4 confirmada por Luis
+- [x] Ativação atômica v2 → v4 em 2026-12-14 00:37:23 UTC, autor Luis, motivo confirmado. Evento 3d264e1d-6489-47b6-9c2a-2a947f7a156e registra anterior v2; nenhum retorno.
+- [x] Conferidos hashes intactos, processamentos/domínios preservados; diálogo retorna à v2 com evento real fornecido ao navegador e gravações bloqueadas (sessão pessoal indisponível); 41 testes de ativação/retorno verdes.
+
 # Ativação e retorno aprovados — não executar
 - [x] Migração 0023 aplicada: tabela de histórico e procedimentos; nenhuma chamada de ativação/retorno.
 - [x] Segunda migração 0024 autorizada/aplicada: substitui conferência pela igualdade exata dos 32 registros de tipos/contagens da auditoria v4; nenhuma escrita em linhas existentes.
