@@ -1,3 +1,8 @@
+# Relatório executivo em Word — aprovado
+- [x] Download Word (.docx) editável no lugar de Markdown; conversão local do texto exibido com títulos, negritos, listas e tabelas, sem IA adicional ou conexão externa.
+- [x] Nove testes específicos verdes; navegador 1280x1800 e 692x854 com resposta simulada confirmou download Word e auditoria Excel. DOCX validado, relido e aberto com títulos/listas/tabela preservados; zero IA real/gravações.
+- [x] Suíte completa: 688/688 testes em 81 arquivos, zero falhas/pulados (132,34 s); compilação OK. Aviso preexistente de sincronização de estilos da prévia permanece.
+
 # Download parcial na Análise — aprovado
 - [x] Botão no início, bloqueado por críticas pendentes e operações em andamento; arquivos preparados invalidados após mudança de revisão.
 - [x] Conferência exata da última rodada no servidor após identidade verificada; somente a aba selecionada, layout vinculado e caminho imutável atualizado, sem alterar entregas ou executar IA.

@@ -11,7 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Cabecalho, Markdown } from "@/components/Markdown";
 import { relatorioRiscoIA } from "@/lib/ai.functions";
-import { baixarPlanilha, baixarTexto } from "@/lib/planilha";
+import { baixarPlanilha } from "@/lib/planilha";
+import { baixarRelatorioDocx, gerarRelatorioDocx } from "@/lib/relatorio-docx";
 import { listarProcessamentos } from "@/lib/formatacao.functions";
 import { listarAchados, obterProcessamento, registrarComparacao } from "@/lib/analise.functions";
 import { ajustarJuncao, consolidar, lerFontes, reaproveitarMapa } from "@/lib/formatacao";
@@ -47,6 +48,19 @@ function Relatorios() {
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
   const itens = proc ? achados.data ?? [] : [];
   const [texto, setTexto] = useState("");
+  const [wordPronto, setWordPronto] = useState<{ texto: string; blob: Blob } | null>(null);
+  const [erroWord, setErroWord] = useState(false);
+  const [tentativaWord, setTentativaWord] = useState(0);
+  useEffect(() => {
+    let cancelado = false;
+    setWordPronto(null); setErroWord(false);
+    if (texto) gerarRelatorioDocx(texto).then(blob => {
+      if (!cancelado) setWordPronto({ texto, blob });
+    }).catch(e => {
+      if (!cancelado) { setErroWord(true); avisarErro(e, "Não foi possível preparar o relatório em Word. O texto continua disponível na tela."); }
+    });
+    return () => { cancelado = true; };
+  }, [texto, tentativaWord]);
   const [carregando, setCarregando] = useState(false);
   const qc = useQueryClient();
   const obter = useServerFn(obterProcessamento);
@@ -189,7 +203,8 @@ function Relatorios() {
       {texto && (
         <Card className="mt-6 p-6">
           <div className="mb-2 flex justify-end">
-            <Button variant="outline" size="sm" onClick={() => baixarTexto(texto, `risco-glosa-${proc?.nome ?? ""}.md`)}><Download className="h-4 w-4" /> Baixar</Button>
+            <Button variant="outline" size="sm" disabled={wordPronto?.texto !== texto} onClick={() => { if (wordPronto?.texto === texto) baixarRelatorioDocx(wordPronto.blob, proc?.nome ?? "relatorio"); }}>{!wordPronto && !erroWord ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar Word (.docx)</Button>
+            {erroWord && <Button variant="outline" size="sm" onClick={() => setTentativaWord(n => n + 1)}>Tentar preparar Word novamente</Button>}
           </div>
           <Markdown>{texto}</Markdown>
         </Card>
