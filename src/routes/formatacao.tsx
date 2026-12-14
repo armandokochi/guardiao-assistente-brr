@@ -685,7 +685,7 @@ function Formatacao() {
       <div className={visivel === 4 ? "" : "hidden"}>
         {titulo(4, ehRoa ? "Críticas determinísticas e conciliação sobre todas as linhas da prévia. Os arquivos auxiliares ficam no navegador." : "Esta aba não tem críticas determinísticas próprias aqui; as conferências completas rodam na Análise após aprovar.")}
         {ehRoa && destino && saida && <>
-          <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} mostrarConciliacao={false} onChange={(op) => setOpRoa(op)} />
+          <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} mostrarConciliacao={false} fontes={fontes} onChange={(op) => setOpRoa(op)} />
           <Button className="mt-3" onClick={executarCriticas}>Executar críticas</Button>
           {resultadoRoa && <div className="mt-3 space-y-2 text-xs">
             <ConsultaCriticasRoa resultado={resultadoRoa} contexto={{ contexto: `${dist} · ${entregaSelecionada?.referencia ?? "Sem entrega"} · ${destino.aba}`, linhas: saida.linhas }} />

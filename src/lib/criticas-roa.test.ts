@@ -12,24 +12,25 @@ const natureza = { colunasChave: ["CODNTZ_LCT"], linhas: ["2184", "93", "62", "9
 const regras = (r: ReturnType<typeof criticasRoa>, c: string) => r.achados.filter((a) => a.regra_codigo === `ROA-${c}`);
 
 describe("críticas do ROA", () => {
-  it("C1 fecha quando ROA = soma absoluta da origem-65 e saldo com natureza 9 é zero; ignora linhas sem obra", () => {
+  it("C1 informa D/C misturados e compara o absoluto do líquido, nunca absolutos linha a linha", () => {
     const linhas = [mat({ VL_TOT: 100 }), linha({ CD_NG: "3", CD_CA: "5", VL_TOT: 50 })];
-    const o65 = { arquivo: "origem-65.xlsx", colunas: ["codreg_ano", "vallct_lct", "codntz_lct", "datlct_lct"], linhas: [
-      { codreg_ano: "100-1", vallct_lct: 100, codntz_lct: "2184", datlct_lct: 45300 },
-      { codreg_ano: "100-1", vallct_lct: 50, codntz_lct: "93", datlct_lct: 45300 },
-      { codreg_ano: "100-1", vallct_lct: -150, codntz_lct: "9", datlct_lct: 45310 },
+    const o65 = { arquivo: "origem-65.xlsx", colunas: ["codreg_ano", "numobra", "vallct_lct", "codntz_lct", "datlct_lct"], linhas: [
+      { codreg_ano: "100", numobra: "1", vallct_lct: 100, codntz_lct: "2184", datlct_lct: 45300 },
+      { codreg_ano: "100", numobra: "1", vallct_lct: 50, codntz_lct: "93", datlct_lct: 45300 },
+      { codreg_ano: "100", numobra: "1", vallct_lct: -150, codntz_lct: "9", datlct_lct: 45310 },
       { codreg_ano: "", vallct_lct: 999, codntz_lct: "93" },
     ] };
     const r = criticasRoa(linhas, COLS, { origem65: o65 });
-    expect(r.obras).toEqual([{ obra: "100-1", roa: 150, origem: 150, diferenca: 0, saldo: 0, fechada: true }]);
-    expect(regras(r, "C1")).toHaveLength(0);
+    expect(r.obras[0]).toMatchObject({ obra: "100-1", roa: 150, origem: 0, diferenca: 150, saldo: 150, referenciaAssinada: 0, mistoDC: true, fechada: false });
+    expect(regras(r, "C1")).toHaveLength(1);
+    expect(regras(r, "C1")[0]).toMatchObject({ linha: null, valor_original: null, escopo: "obra" });
     const r2 = criticasRoa([mat({ VL_TOT: 90 })], COLS, { origem65: o65 });
     expect(regras(r2, "C1")).toHaveLength(1);
-    expect(r2.obras[0]!.diferenca).toBe(-60);
+    expect(r2.obras[0]!.diferenca).toBe(90);
   });
 
   it("C8 acusa lançamento posterior à natureza 9 da mesma obra", () => {
-    const o65 = { arquivo: "o65", colunas: ["codreg_ano", "vallct_lct", "codntz_lct", "datlct_lct"], linhas: [{ codreg_ano: "100-1", vallct_lct: 0, codntz_lct: "9", datlct_lct: 45300 }] };
+    const o65 = { arquivo: "o65", colunas: ["codreg_ano", "numobra", "vallct_lct", "codntz_lct", "datlct_lct"], linhas: [{ codreg_ano: "100", numobra: "1", vallct_lct: 0, codntz_lct: "9", datlct_lct: 45300 }] };
     const r = criticasRoa([mat({ DT_LCMTO: 45300 }), mat({ DT_LCMTO: 45301 })], COLS, { origem65: o65 });
     expect(regras(r, "C8").map((a) => a.linha)).toEqual([1]);
   });
@@ -114,5 +115,62 @@ describe("vazios esperados na cobertura", () => {
     expect(c.vaziosEsperados).toBe(3);
     const sem = medirCobertura({ aba: "ROA", titulo: "ROA", colunas }, linhas, undefined, undefined, []);
     expect(sem.preenchidas).toBeLessThan(sem.total);
+  });
+});
+
+describe("Correção isolada C1/C7/C8/C10", () => {
+  const origem = (ls: Record<string, unknown>[]) => ({ arquivo: "origem-65.xlsx", colunas: ["codreg_ano", "numobra", "vallct_lct", "codntz_lct_lct", "dataecr"], linhas: ls });
+  const ref = (extra: Record<string, unknown> = {}) => ({ codreg_ano: "100", numobra: "1", vallct_lct: -100, codntz_lct_lct: 9, dataecr: 45310, ...extra });
+  it("C1 concilia líquido assinado e separa diferença, referência e saldo", () => {
+    const r = criticasRoa([mat()], COLS, { origem65: origem([ref()]) });
+    expect(r.obras[0]).toMatchObject({ roa: 100, origem: 100, diferenca: 0, referenciaAssinada: -100, saldo: 0, fechada: true });
+    expect(regras(r, "C1")).toHaveLength(0);
+    const misto = criticasRoa([mat()], COLS, { origem65: origem([ref({ vallct_lct: -120 }), ref({ vallct_lct: 20 })]) });
+    expect(misto.obras[0]).toMatchObject({ origem: 100, referenciaAssinada: -100, mistoDC: true, diferenca: 0, saldo: 0 });
+  });
+  it("presença unilateral gera achado mesmo com zero; sem linha fictícia", () => {
+    const r = criticasRoa([], COLS, { origem65: origem([ref({ vallct_lct: 0 })]) });
+    expect(regras(r, "C1")[0]).toMatchObject({ escopo: "obra", identificacao: "100-1", linha: null, valor_original: null, coluna: "" });
+    expect(r.obras[0]?.fechada).toBe(false);
+    const s = criticasRoa([mat({ VL_TOT: 0 })], COLS, { origem65: origem([]) });
+    expect(regras(s, "C1")).toHaveLength(1);
+  });
+  it("zeros textuais preservados e números integrais não ganham .0; chave vazia/sem hífen não usa CD_ODI", () => {
+    const r = criticasRoa([mat({ CD_SUBODI: "001-02" })], COLS, { origem65: origem([ref({ codreg_ano: "001", numobra: "02" })]) });
+    expect(r.obras).toHaveLength(1); expect(r.obras[0]?.fechada).toBe(true);
+    expect(criticasRoa([mat()], COLS, { origem65: origem([ref({ codreg_ano: 100, numobra: 1 })]) }).obras[0]?.fechada).toBe(true);
+    const invalidas = criticasRoa([mat({ CD_SUBODI: "" }), mat({ CD_SUBODI: "ABC" })], COLS, { origem65: origem([]) });
+    expect(invalidas.obras.map(o => o.obra)).toEqual(["", "ABC"]);
+    expect(invalidas.obras.every(o => o.odi === "Sem ODI identificável")).toBe(true);
+  });
+  it("C7 associa por chave única e informa ausente/ambígua sem usar posição", () => {
+    const ls = [linha({ TXT_DOC: "A", [COL_NATUREZA_ROA]: 62, CD_NG: "3", CD_CA: "5" }), linha({ TXT_DOC: "B", [COL_NATUREZA_ROA]: 62, CD_NG: "3", CD_CA: "2" })];
+    const movimento = { arquivo: "mov", colunas: ["chave_primaria", "dsccpm_his_lct"], linhas: [{ chave_primaria: "B", dsccpm_his_lct: "NAT.182" }, { chave_primaria: "A", dsccpm_his_lct: "resíduo" }] };
+    expect(regras(criticasRoa(ls, COLS, { movimento }), "C7").map(a => a.linha)).toEqual([0]);
+    const amb = criticasRoa(ls, COLS, { movimento: { ...movimento, linhas: [...movimento.linhas, movimento.linhas[1]!] } });
+    expect(regras(amb, "C7")).toHaveLength(0); expect(amb.naoExecutadas.some(n => n.motivo.includes("ambígua"))).toBe(true);
+    const aus = criticasRoa(ls, COLS, { movimento: { ...movimento, linhas: [] } });
+    expect(aus.naoExecutadas.filter(n => n.codigo === "C7")).toHaveLength(2);
+  });
+  it("C8 usa mesma sub-obra, aceita data composta e recusa conflito/data inválida", () => {
+    const ls = [mat({ DT_LCMTO: 45311 }), mat({ CD_SUBODI: "200-1", DT_LCMTO: 45311 })];
+    const r = criticasRoa(ls, COLS, { origem65: origem([ref(), ref({ codreg_ano: 200, dataecr: 45312 })]) });
+    expect(regras(r, "C8").map(a => a.linha)).toEqual([0]);
+    const comp = { ...origem([ref({ anoctz_lct: 2024, mesctz_lct: 1, diactz_lct: 1, dataecr: null })]), colunas: ["codreg_ano", "numobra", "vallct_lct", "codntz_lct_lct", "anoctz_lct", "mesctz_lct", "diactz_lct"] };
+    expect(regras(criticasRoa([mat({ DT_LCMTO: 45293 })], COLS, { origem65: comp }), "C8")).toHaveLength(1);
+    const conflict = { ...comp, colunas: [...comp.colunas, "dataecr"], linhas: [ref({ anoctz_lct: 2024, mesctz_lct: 1, diactz_lct: 1 })] };
+    expect(criticasRoa([mat()], COLS, { origem65: conflict }).naoExecutadas.some(n => n.codigo === "C8" && n.motivo.includes("conflitante"))).toBe(true);
+    expect(criticasRoa([mat()], COLS, { origem65: origem([ref({ dataecr: "inválida" })]) }).naoExecutadas.some(n => n.codigo === "C8")).toBe(true);
+  });
+  it("C10 resolve derivadas declaradas por fonte; nome parecido nativo continua obrigatório", () => {
+    const j = { base: "mov.xlsx › P", derivadas: [{ fonte: "mov.xlsx › P", nome: "chave", partes: [{ coluna: "a" }, { texto: "-" }, { coluna: "b" }] }], ligacoes: [{ fonte: "outro.xlsx › P", chaveBase: "chave", chaveFonte: "chave" }] };
+    const expected = colunasUsadasPorArquivo(["mov.xlsx", "outro.xlsx"], j);
+    expect(expected).toEqual([{ arquivo: "mov.xlsx", colunas: ["a", "b"] }, { arquivo: "outro.xlsx", colunas: ["chave"] }]);
+    const r = criticasRoa([], COLS, { arquivosEsperados: expected, arquivosRecebidos: [{ arquivo: "mov.xlsx", colunas: ["a"] }, { arquivo: "outro.xlsx", colunas: [] }] });
+    expect(regras(r, "C10")).toHaveLength(2); expect(regras(r, "C10").every(a => a.linha === null && a.escopo === "arquivo" && a.valor_original === null)).toBe(true);
+  });
+  it("referência manual inexistente não vira reconhecimento silencioso", () => {
+    const r = criticasRoa([mat()], COLS, { origem65: origem([ref()]), colunas65: { obra: "nao_existe" } });
+    expect(r.obras).toHaveLength(0); expect(r.naoExecutadas.some(n => n.codigo === "C1")).toBe(true);
   });
 });

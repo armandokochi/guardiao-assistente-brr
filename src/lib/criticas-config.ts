@@ -16,6 +16,10 @@ export const vazioEsperadoSchema = z.object({
 export type VazioEsperado = z.infer<typeof vazioEsperadoSchema>;
 
 export const configAbaSchema = z.object({
+  referenciasRoa: z.object({
+    odi65: z.string().max(300).optional(), obra65: z.string().max(300).optional(), valor65: z.string().max(300).optional(), natureza65: z.string().max(300).optional(), data65: z.string().max(300).optional(), ano65: z.string().max(300).optional(), mes65: z.string().max(300).optional(), dia65: z.string().max(300).optional(),
+    movimento: z.string().max(400).optional(), chaveMovimento: z.string().max(300).optional(), chaveRoa: z.string().max(120).optional(), complemento: z.string().max(300).optional(),
+  }).optional(),
   /** Colunas em que valor negativo é legítimo (não gera AUTO-NEGATIVO). */
   negativosPermitidos: z.array(z.string().max(120)).max(60).optional(),
   /** Coluna do indicador D/C: com ela, só alerta quando o sinal contraria o indicador. */

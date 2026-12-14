@@ -49,4 +49,6 @@
 
 - ROA warning diagnostics opt in only to ROA · padrão mappings (including version labels), preserve all cells and legacy warnings outside ROA, and retain pre-filter record references with ten bounded examples per category; full occurrence lists wait for P5 — prevents cross-layout changes and unbounded preview warnings.
 
+- ROA critiques use signed-net sub-work reconciliation and separate closure balance; native headers resolve declared derivations, complements use unique keys. Aggregates have no cell and only explicit Save persists configuration — avoids false findings/history.
+
 - Pre-approval ROA critique review uses `ResultadoCriticasRoa` with URL filters and bounded pages; `exportar-criticas-roa.ts` exports the complete computed snapshot in header-preserving Excel parts, with an explicit prepared-file download and output-row references — keeps review/export independent of approval, inference and saved data.

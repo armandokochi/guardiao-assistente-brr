@@ -16,13 +16,13 @@ describe("Excel integral das críticas", () => {
   it("exporta todos os achados e obras, preserva tipos, nulos, TXT_DOC e comentários sem mutar o resultado", async () => {
     const antes = JSON.stringify({ resultado, contexto });
     const wb = ler(await prepararExcelCriticas(resultado, contexto, { data: new Date("2026-12-14T01:00:00Z") }));
-    expect(wb.SheetNames).toEqual(["Resumo", "Achados", "Conciliação", "Não executadas"]);
+    expect(wb.SheetNames).toEqual(["Resumo", "Achados", "Conciliação", "Subtotais ODI", "Não executadas"]);
     const achados = tabela(wb, "Achados"), obras = tabela(wb, "Conciliação");
     expect(achados).toHaveLength(66);
-    expect(achados[65]).toEqual(["ROA-C1", "Alta", 65, "00065", "VL_TOT", -12.34, "Comentário integral 65\nSegunda linha"]);
+    expect(achados[65]).toEqual(["ROA-C1", "Alta", 65, "00065", "VL_TOT", -12.34, "Comentário integral 65\nSegunda linha", "linha", null]);
     expect(achados[1]?.[5]).toBeNull();
     expect(obras).toHaveLength(62);
-    expect(obras[61]).toEqual(["001-61", 12.34, 0, 12.34, null, "Diferença"]);
+    expect(obras[61]).toEqual(["001-61", 12.34, 0, 12.34, null, "Diferença", null, "Não", null, null, null]);
     expect(tabela(wb, "Não executadas")[1]).toEqual(["C8", "Sem coluna de data; não conferido."]);
     expect(tabela(wb, "Resumo")).toContainEqual(["Achados", 65]);
     expect(JSON.stringify({ resultado, contexto })).toBe(antes);
@@ -39,4 +39,11 @@ describe("Excel integral das críticas", () => {
     const wb = ler(await prepararExcelCriticas({ achados: [], obras: [], naoExecutadas: [] }, { contexto: "ROA vazio", linhas: [] }));
     for (const nome of ["Achados", "Conciliação", "Não executadas"]) expect(tabela(wb, nome)).toHaveLength(1);
   });
+});
+it("agregados têm linha/TXT_DOC/valor vazios e subtotais não ocultam diferenças opostas", async () => {
+  const r: ResultadoCriticasRoa = { achados: [{ ...resultado.achados[0]!, linha: null, escopo: "arquivo", identificacao: "origem-86.xlsx", coluna: "", valor_original: null }], obras: [{ obra: "001-1", odi: "001", roa: 100, origem: 99, diferenca: 1, referenciaAssinada: -99, saldo: 1, fechada: false }, { obra: "001-2", odi: "001", roa: 100, origem: 101, diferenca: -1, referenciaAssinada: -101, saldo: -1, fechada: false }], naoExecutadas: [] };
+  const wb = ler(await prepararExcelCriticas(r, contexto));
+  expect(tabela(wb, "Achados")[1]?.slice(2, 6)).toEqual([null, null, null, null]);
+  expect(tabela(wb, "Achados")[1]?.slice(7)).toEqual(["arquivo", "origem-86.xlsx"]);
+  expect(tabela(wb, "Subtotais ODI")[1]).toEqual(["001", 2, 0, 200, 200, 0, -200, 0, "Diferença nas sub-obras"]);
 });

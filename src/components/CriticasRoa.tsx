@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { listarTabelasDominio } from "@/lib/dominios.functions";
 import { obterConfigCriticas, salvarConfigCriticas } from "@/lib/criticas.functions";
-import { CATALOGO_ROA, type FonteAuxiliar, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import { CATALOGO_ROA, reconhecerColunas65, subtotaisOdi, type FonteAuxiliar, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import { descreverVazio, type ConfigCriticasAba, type VazioEsperado } from "@/lib/criticas-config";
 
 /** Lê a primeira aba de um arquivo no navegador, guardando o cabeçalho mesmo sem linhas (ex.: origem-51 vazia). */
@@ -30,9 +30,10 @@ type Props = {
   onChange: (op: OpcoesCriticasRoa, config: ConfigCriticasAba | undefined) => void;
   resultado: ResultadoCriticasRoa | null;
   mostrarConciliacao?: boolean;
+  fontes?: FonteAuxiliar[];
 };
 
-export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostrarConciliacao = true }: Props) {
+export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostrarConciliacao = true, fontes = [] }: Props) {
   const listar = useServerFn(listarTabelasDominio);
   const obter = useServerFn(obterConfigCriticas);
   const salvar = useServerFn(salvarConfigCriticas);
@@ -50,9 +51,17 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
     if (!tabelaId && tabelas.data) { const n = tabelas.data.find((t) => /natureza/i.test(t.nome)); if (n) setTabelaId(n.id); }
   }, [tabelas.data, tabelaId]);
   const natureza = tabelas.data?.find((t) => t.id === tabelaId);
+  const referencias = config?.referenciasRoa ?? {};
+  const fontesLocais = recebidos.length ? recebidos : fontes;
+  const candidatas = referencias.movimento ? fontesLocais.filter(f => f.arquivo === referencias.movimento) : fontesLocais.filter(f => f.colunas.includes("chave_primaria") && f.colunas.includes("dsccpm_his_lct"));
+  const movimento = candidatas.length === 1 ? candidatas[0] : undefined;
+  const colunas65 = reconhecerColunas65(o65?.colunas ?? [], { ...(referencias.odi65 ? { odi: referencias.odi65 } : {}), ...(referencias.obra65 ? { obra: referencias.obra65 } : {}), ...(referencias.valor65 ? { valor: referencias.valor65 } : {}), ...(referencias.natureza65 ? { natureza: referencias.natureza65 } : {}), ...(referencias.data65 ? { data: referencias.data65 } : {}), ...(referencias.ano65 ? { ano: referencias.ano65 } : {}), ...(referencias.mes65 ? { mes: referencias.mes65 } : {}), ...(referencias.dia65 ? { dia: referencias.dia65 } : {}) });
+  const colunas65Efetivas = Object.fromEntries(Object.entries(colunas65).filter(([, v]) => v)) as OpcoesCriticasRoa["colunas65"];
+  const chaveMovimento = referencias.chaveMovimento ?? "chave_primaria", chaveRoa = referencias.chaveRoa ?? "TXT_DOC", complemento = referencias.complemento ?? "dsccpm_his_lct";
+  const assinatura = JSON.stringify({ colunas65Efetivas, chaveMovimento, chaveRoa, complemento });
   useEffect(() => {
-    onChange({ ...(o65 ? { origem65: o65 } : {}), ...(mat ? { materiais: mat } : {}), ...(natureza ? { natureza } : {}), ...(recebidos.length ? { arquivosRecebidos: recebidos.map((r) => ({ arquivo: r.arquivo, colunas: r.colunas })) } : {}) }, config);
-  }, [o65, mat, recebidos, natureza, config]);
+    onChange({ ...(o65 ? { origem65: o65 } : {}), ...(mat ? { materiais: mat } : {}), ...(natureza ? { natureza } : {}), ...(movimento ? { movimento } : {}), ...(colunas65Efetivas ? { colunas65: colunas65Efetivas } : {}), referenciasMovimento: { chave: chaveMovimento, chaveRoa, complemento }, ...(recebidos.length ? { arquivosRecebidos: recebidos.map((r) => ({ arquivo: r.arquivo, colunas: r.colunas })) } : {}) }, config);
+  }, [o65, mat, recebidos, natureza, config, movimento, assinatura]);
 
   async function abrir(files: FileList | null, fazer: (f: FonteAuxiliar[]) => void) {
     if (!files?.length) return;
@@ -60,6 +69,11 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
   }
   const vazios = config?.vaziosEsperados ?? [];
   const setVazios = (v: VazioEsperado[]) => setRascunho({ ...(config ?? {}), vaziosEsperados: v });
+  function selecionarReferencia(campo: keyof NonNullable<ConfigCriticasAba["referenciasRoa"]>, valor: string) {
+    const novo = { ...referencias }; if (valor) novo[campo] = valor; else delete novo[campo];
+    setRascunho({ ...(config ?? {}), referenciasRoa: novo });
+  }
+  const seletor = (titulo: string, campo: keyof NonNullable<ConfigCriticasAba["referenciasRoa"]>, opcoes: string[], efetivo?: string) => <label className="space-y-1 text-xs" key={campo}>{titulo}<select aria-label={titulo} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={referencias[campo] ?? ""} onChange={e => selecionarReferencia(campo, e.target.value)}><option value="">Automático{efetivo ? `: ${efetivo}` : " (não reconhecido)"}</option>{opcoes.map(c => <option key={c}>{c}</option>)}</select></label>;
   async function gravar() {
     if (!layoutId || !config) return;
     setSalvando(true);
@@ -106,6 +120,21 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
               <Input value={config.colunaDC ?? ""} onChange={(e) => { const { colunaDC: _, ...resto } = config; setRascunho(e.target.value.trim() ? { ...resto, colunaDC: e.target.value.trim() } : resto); }} />
             </label>
           </div>
+          <p className="text-xs text-muted-foreground">Referências das críticas: alterações locais; persistem somente ao clicar em Salvar configuração.</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {seletor("ODI da origem-65 (C1)", "odi65", o65?.colunas ?? [], colunas65.odi)}
+            {seletor("Obra da origem-65 (C1)", "obra65", o65?.colunas ?? [], colunas65.obra)}
+            {seletor("Valor assinado da origem-65 (C1)", "valor65", o65?.colunas ?? [], colunas65.valor)}
+            {seletor("Natureza da origem-65 (saldo/C8)", "natureza65", o65?.colunas ?? [], colunas65.natureza)}
+            {seletor("Data da origem-65 (C8)", "data65", o65?.colunas ?? [], colunas65.data)}
+            {seletor("Ano da origem-65 (C8)", "ano65", o65?.colunas ?? [], colunas65.ano)}
+            {seletor("Mês da origem-65 (C8)", "mes65", o65?.colunas ?? [], colunas65.mes)}
+            {seletor("Dia da origem-65 (C8)", "dia65", o65?.colunas ?? [], colunas65.dia)}
+            {seletor("Arquivo do movimento (C7)", "movimento", [...new Set(fontesLocais.map(f => f.arquivo))], movimento?.arquivo)}
+            {seletor("Chave do movimento (C7)", "chaveMovimento", movimento?.colunas ?? [], movimento?.colunas.includes(chaveMovimento) ? chaveMovimento : undefined)}
+            {seletor("Chave do resultado ROA (C7)", "chaveRoa", colunas, colunas.includes(chaveRoa) ? chaveRoa : undefined)}
+            {seletor("Complemento do movimento (C7)", "complemento", movimento?.colunas ?? [], movimento?.colunas.includes(complemento) ? complemento : undefined)}
+          </div>
           <p className="text-xs font-medium">Vazios esperados (contam como cobertos)</p>
           {vazios.map((v, i) => (
             <div key={i} className="grid gap-2 rounded border p-2 text-xs md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -129,15 +158,19 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
       {resultado && mostrarConciliacao && (
         <div className="space-y-2">
           {!!resultado.naoExecutadas.length && <ul className="list-disc pl-5 text-xs text-muted-foreground">{resultado.naoExecutadas.map((n, i) => <li key={i}><b>{n.codigo}</b>: {n.motivo}</li>)}</ul>}
+          {resultado.achados.filter(a => a.linha === null).map((a, i) => <p key={i} className="text-xs text-destructive">{a.escopo === "arquivo" ? "Arquivo" : "Sub-obra"} {a.identificacao}: {a.comentario} (somente leitura; não é correção de célula)</p>)}
+          <p className="text-xs">{resultado.registrosSemObra ?? 0} registros da origem-65 sem obra, fora da conciliação.</p>
+          {subtotaisOdi(resultado.obras).map(g => <details key={g.odi} className="text-xs"><summary>ODI {g.odi}: {g.subobras.filter(o => o.fechada).length}/{g.subobras.length} sub-obras conciliadas · diferença {g.diferenca.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</summary>{g.subobras.map(o => <p key={o.obra}>{o.obra}: diferença {o.diferenca.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}; referência assinada {(o.referenciaAssinada ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}; saldo com nat. 9 {o.saldo === null ? "não verificável" : o.saldo.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}{o.mistoDC ? " · D e C misturados" : ""}</p>)}</details>)}
           {!!resultado.obras.length && (
             <div className="max-h-72 overflow-auto">
               <p className="mb-1 text-xs font-medium">C1 — conciliação por obra: {resultado.obras.filter((o) => o.fechada).length} de {resultado.obras.length} fecham</p>
               <table className="text-xs">
-                <thead className="bg-muted"><tr>{["Obra", "ROA", "Origem-65", "Diferença", "Saldo com nat. 9", ""].map((h) => <th key={h} className="border px-2 py-1 text-left">{h}</th>)}</tr></thead>
+                <thead className="bg-muted"><tr>{["Sub-obra", "ROA", "Absoluto do líquido origem-65", "Diferença", "Referência assinada", "Saldo com nat. 9", ""].map((h) => <th key={h} className="border px-2 py-1 text-left">{h}</th>)}</tr></thead>
                 <tbody>{[...resultado.obras].sort((a, b) => Number(a.fechada) - Number(b.fechada) || Math.abs(b.diferenca) - Math.abs(a.diferenca)).map((o) => (
                   <tr key={o.obra} className={o.fechada ? "" : "bg-destructive/10"}>
                     <td className="border px-2 py-1">{o.obra}</td>
                     {[o.roa, o.origem, o.diferenca].map((n, i) => <td key={i} className={`border px-2 py-1 text-right ${i === 2 && !o.fechada ? "font-semibold text-destructive" : ""}`}>{n.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>)}
+                    <td className="border px-2 py-1 text-right">{(o.referenciaAssinada ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}{o.mistoDC ? " · D/C misturados" : ""}</td>
                     <td className="border px-2 py-1 text-right">{o.saldo === null ? "—" : o.saldo.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
                     <td className="border px-2 py-1">{o.fechada ? "✓ Fecha" : "⚠ Diferença"}</td>
                   </tr>

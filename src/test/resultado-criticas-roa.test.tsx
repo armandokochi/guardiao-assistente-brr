@@ -69,3 +69,13 @@ describe("Consulta completa antes da aprovação", () => {
     expect(screen.getByText("C8: Falta a data da origem-65")).toBeInTheDocument();
   });
 });
+it("achado agregado não usa linha 1/TXT_DOC/valor fictício e ODI expande sub-obras", () => {
+  const d = abrir({ achados: [{ regra_codigo: "ROA-C1", severidade: "Alta", linha: null, escopo: "obra", identificacao: "001-02", coluna: "", valor_original: null, valor_sugerido: null, comentario: "Diferença agregada", origem: "automatica" }], obras: [{ obra: "001-02", odi: "001", roa: 100, origem: 99, diferenca: 1, referenciaAssinada: -99, saldo: 1, fechada: false, mistoDC: true }], naoExecutadas: [] });
+  expect(d.queryByText("DOC-1")).not.toBeInTheDocument();
+  expect(d.getByRole("cell", { name: /^obra$/ })).toBeInTheDocument();
+  const row = d.getByRole("row", { name: /Diferença agregada/ });
+  expect(within(row).getAllByRole("cell").slice(4, 8).map(c => c.textContent)).toEqual(["—", "—", "", "—"]);
+  fireEvent.change(d.getByLabelText("Consulta"), { target: { value: "odis" } });
+  expect(d.getByText(/ODI 001 · 0\/1 sub-obras/)).toBeInTheDocument();
+  expect(d.getByRole("cell", { name: "001-02" })).toBeInTheDocument();
+});

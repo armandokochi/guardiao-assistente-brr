@@ -27,13 +27,16 @@ export type OpcoesCriticasRoa = {
   natureza?: { colunasChave: string[]; linhas: { valores: Record<string, unknown> }[] };
   arquivosEsperados?: ArquivoEsperado[];
   arquivosRecebidos?: ArquivoEsperado[];
-  colunas65?: { obra?: string; valor?: string; natureza?: string; data?: string };
+  colunas65?: { odi?: string; obra?: string; valor?: string; natureza?: string; data?: string; ano?: string; mes?: string; dia?: string };
+  movimento?: FonteAuxiliar;
+  referenciasMovimento?: { chave?: string; chaveRoa?: string; complemento?: string };
   colunaMaterial?: string;
   /** Coluna da linha do ROA com o complemento (NAT.18x); sem ela a parte da natureza 62 da C7 não roda. */
   colunaComplemento?: string;
 };
-export type ResumoObra = { obra: string; roa: number; origem: number; diferenca: number; saldo: number | null; fechada: boolean };
-export type ResultadoCriticasRoa = { achados: AchadoNovo[]; obras: ResumoObra[]; naoExecutadas: { codigo: string; motivo: string }[] };
+export type AchadoCritica = Omit<AchadoNovo, "linha"> & { linha: number | null; escopo?: "linha" | "obra" | "arquivo"; identificacao?: string };
+export type ResumoObra = { odi?: string; referenciaAssinada?: number; mistoDC?: boolean; presenteRoa?: boolean; presenteOrigem?: boolean; obra: string; roa: number; origem: number; diferenca: number; saldo: number | null; fechada: boolean };
+export type ResultadoCriticasRoa = { achados: AchadoCritica[]; obras: ResumoObra[]; registrosSemObra?: number; naoExecutadas: { codigo: string; motivo: string }[] };
 
 const txt = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const vazio = (v: unknown) => txt(v) === "";
@@ -42,17 +45,18 @@ export const codigo = (v: unknown) => { const s = txt(v).toUpperCase(); return /
 const numero = (v: unknown) => normalizarNumero(v) ?? 0;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const TOL = 0.005;
-const achar = (colunas: string[], pedido: string | undefined, padrao: RegExp) => (pedido && colunas.includes(pedido) ? pedido : colunas.find((c) => padrao.test(c.trim())));
+const achar = (colunas: string[], pedido: string | undefined, padrao: RegExp) => (pedido ? (colunas.includes(pedido) ? pedido : undefined) : colunas.find((c) => padrao.test(c.trim())));
 const valorAchado = (v: unknown) => (v === undefined ? null : typeof v === "object" && v !== null ? String(v) : (v as AchadoNovo["valor_original"]));
 
 export const COL_NATUREZA_ROA = "CodigodaNaturezadosGasto";
 
 /** Executa C1, C4–C11 sobre todas as linhas do ROA. Fontes ausentes deixam a crítica em "não executada", nunca aprovada. */
 export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCriticasRoa = {}): ResultadoCriticasRoa {
-  const achados: AchadoNovo[] = [];
+  const achados: AchadoCritica[] = [];
   const naoExecutadas: ResultadoCriticasRoa["naoExecutadas"] = [];
   const add = (regra: string, linha: number, coluna: string, comentario: string, severidade: AchadoNovo["severidade"], sugerido: AchadoNovo["valor_sugerido"] = null) =>
     achados.push({ regra_codigo: `ROA-${regra}`, regra_texto: CATALOGO_ROA.find((c) => c.codigo === regra)?.titulo, linha, coluna, valor_original: valorAchado(linhas[linha]?.[coluna]), valor_sugerido: sugerido, comentario, severidade, origem: "automatica" });
+  const agregado = (regra: string, escopo: "obra" | "arquivo", identificacao: string, comentario: string) => achados.push({ regra_codigo: `ROA-${regra}`, regra_texto: CATALOGO_ROA.find(c => c.codigo === regra)?.titulo, linha: null, coluna: "", valor_original: null, valor_sugerido: null, comentario, severidade: "Alta", origem: "automatica", escopo, identificacao });
   const colObra = colunas.includes("CD_SUBODI") ? "CD_SUBODI" : "CD_ODI";
   const obraDe = (l: Linha) => codigo(l[colObra]) || codigo(l["CD_ODI"]);
   const ng = (l: Linha) => codigo(l["CD_NG"]);
@@ -71,7 +75,16 @@ export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCritic
   const colMat = op.materiais ? achar(op.materiais.colunas, op.colunaMaterial, /^(cod|cd)_?(item|mat)/i) ?? op.materiais.colunas[0] : undefined;
   const cadastro = op.materiais && colMat ? new Set(op.materiais.linhas.map((m) => codigo(m[colMat])).filter(Boolean)) : null;
   if (!cadastro) naoExecutadas.push({ codigo: "C5", motivo: "Sem o cadastro de materiais, só a parte de campos obrigatórios foi conferida." });
-  const temComplemento = !!op.colunaComplemento && colunas.includes(op.colunaComplemento);
+  const cm = op.referenciasMovimento?.complemento ?? "dsccpm_his_lct";
+  const ck = op.referenciasMovimento?.chave ?? "chave_primaria";
+  const cr = op.referenciasMovimento?.chaveRoa ?? "TXT_DOC";
+  const movimento = op.movimento;
+  const porChave = new Map<string, Linha | null>();
+  if (movimento?.colunas.includes(cm) && movimento.colunas.includes(ck)) for (const l of movimento.linhas) {
+    const k = txt(l[ck]); if (k) porChave.set(k, porChave.has(k) ? null : l);
+  }
+  const direto = !!op.colunaComplemento && colunas.includes(op.colunaComplemento);
+  const temComplemento = direto || (!!movimento?.colunas.includes(cm) && movimento.colunas.includes(ck) && colunas.includes(cr));
   if (!temComplemento) naoExecutadas.push({ codigo: "C7", motivo: "Sem a coluna de complemento, a parte da natureza 62 (NAT.18x) não foi conferida." });
   linhas.forEach((l, i) => {
     const g = ng(l);
@@ -82,7 +95,11 @@ export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCritic
       for (const c of ["COD_ITEM", "NR_TUC", "UNIDADE"]) if (colunas.includes(c) && !vazio(l[c])) add("C6", i, c, `NG ${g} não é material: ${c} deveria estar vazio.`, "Média", null);
     }
     if ((g === "3" || g === "4") && colunas.includes("CD_CA") && vazio(l["CD_CA"])) add("C7", i, "CD_CA", `NG ${g} sem CA.`, "Média");
-    if (temComplemento && nat(l) === "62" && !/^NAT\.18\d$/i.test(txt(l[op.colunaComplemento!]))) add("C7", i, colunas.includes("CD_CA") ? "CD_CA" : COL_NATUREZA_ROA, "Informativo: natureza 62 sem complemento NAT.18x; aplicado o CA padrão 5 (Montagem).", "Média");
+    if (temComplemento && nat(l) === "62") {
+      const ref = direto ? l : porChave.get(txt(l[cr]));
+      if (!ref) naoExecutadas.push({ codigo: "C7", motivo: `Linha ROA ${i + 1}, TXT_DOC ${txt(l[cr]) || "(vazio)"}: associação do complemento ${ref === null ? "ambígua" : "ausente"}; não verificável.` });
+      else if (!/^NAT\.18\d$/i.test(txt(ref[direto ? op.colunaComplemento! : cm]))) add("C7", i, colunas.includes("CD_CA") ? "CD_CA" : COL_NATUREZA_ROA, "Natureza 62 sem NAT.18x válido: CA 5 por falta de complemento NAT.18x (Montagem).", "Média");
+    }
   });
 
   // Somas por obra e por obra+NG (C9, C11).
@@ -100,72 +117,89 @@ export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCritic
   }
   for (const [k, g] of somaNg) if (g.soma < -TOL) { const [o, n] = k.split("\u0001"); add("C11", g.linha, "VL_TOT", `Saldo negativo na obra ${o}, NG ${n || "(vazio)"}: ${r2(g.soma).toFixed(2)} (natureza virada).`, "Média"); }
 
-  // C1 e C8 — origem-65.
+  // C1: absolute NET of the signed reference, never sum of per-row absolutes.
   const obras: ResumoObra[] = [];
+  let registrosSemObra = 0;
   const o65 = op.origem65;
-  const c65 = o65 && {
-    obra: achar(o65.colunas, op.colunas65?.obra, /^codreg_ano$/i),
-    valor: achar(o65.colunas, op.colunas65?.valor, /^vallct_lct$/i),
-    natureza: achar(o65.colunas, op.colunas65?.natureza, /^codntz_lct$/i),
-    data: achar(o65.colunas, op.colunas65?.data, /^(dat|dt)[a-z_]*lct/i),
-  };
-  if (o65 && c65?.obra && c65.valor) {
-    const origem = new Map<string, { abs: number; saldo: number; fimNat9: number | null }>();
+  const c65 = o65 && reconhecerColunas65(o65.colunas, op.colunas65);
+  const somaC1 = new Map<string, number>();
+  for (const l of linhas) { const o = chaveSubobra(l["CD_SUBODI"]); somaC1.set(o, (somaC1.get(o) ?? 0) + numero(l["VL_TOT"])); }
+  if (o65 && c65?.odi && c65.valor && c65.obra) {
+    const origem = new Map<string, { assinado: number; nat9: number; temNat9: boolean; positivo: boolean; negativo: boolean; fimNat9: number | null; dataInvalida: boolean }>();
     for (const r of o65.linhas) {
-      const o = codigo(r[c65.obra]); if (!o) continue; // linhas sem obra são ignoradas
-      const v = numero(r[c65.valor]); const n = c65.natureza ? codigo(r[c65.natureza]) : "";
-      const g = origem.get(o) ?? { abs: 0, saldo: 0, fimNat9: null };
-      g.saldo += v;
-      if (n !== "9") g.abs += Math.abs(v);
-      else if (c65.data) { const d = paraSerialData(r[c65.data]); if (d !== null && (g.fimNat9 === null || d > g.fimNat9)) g.fimNat9 = d; }
+      const odi = chaveSubobra(r[c65.odi]), sub = chaveSubobra(r[c65.obra]);
+      if (!odi || !sub) { registrosSemObra++; continue; }
+      const o = `${odi}-${sub}`, v = numero(r[c65.valor]), n = c65.natureza ? codigo(r[c65.natureza]) : "";
+      const g = origem.get(o) ?? { assinado: 0, nat9: 0, temNat9: false, positivo: false, negativo: false, fimNat9: null, dataInvalida: false };
+      g.assinado += v; g.positivo ||= v > 0; g.negativo ||= v < 0;
+      if (n === "9") {
+        g.nat9 += v; g.temNat9 = true;
+        const d = dataReferencia65(r, c65);
+        if (d === null) g.dataInvalida = true;
+        else if (g.fimNat9 === null || d > g.fimNat9) g.fimNat9 = d;
+      }
       origem.set(o, g);
     }
-    const todas = [...new Set([...primeiraDaObra.keys(), ...origem.keys()])].sort();
-    for (const o of todas) {
-      const roa = r2(somaObra.get(o) ?? 0), g = origem.get(o);
-      const orig = r2(g?.abs ?? 0), diferenca = r2(roa - orig), saldo = c65.natureza && g ? r2(g.saldo) : null;
-      const fechada = Math.abs(diferenca) <= TOL && (saldo === null || Math.abs(saldo) <= TOL);
-      obras.push({ obra: o, roa, origem: orig, diferenca, saldo, fechada });
-      if (!fechada) {
-        const i = primeiraDaObra.get(o) ?? 0;
-        const partes = [Math.abs(diferenca) > TOL ? `ROA ${roa.toFixed(2)} × origem-65 ${orig.toFixed(2)} (diferença ${diferenca.toFixed(2)})` : "", saldo !== null && Math.abs(saldo) > TOL ? `saldo com natureza 9 = ${saldo.toFixed(2)}` : ""].filter(Boolean);
-        if (linhas.length) add("C1", i, "VL_TOT", `Obra ${o}${primeiraDaObra.has(o) ? "" : " (só na origem-65)"}: ${partes.join("; ")}.`, "Alta");
-      }
+    for (const o of [...new Set([...somaC1.keys(), ...origem.keys()])].sort()) {
+      const roa = r2(somaC1.get(o) ?? 0), g = origem.get(o), referenciaAssinada = r2(g?.assinado ?? 0);
+      const orig = r2(Math.abs(g?.assinado ?? 0)), diferenca = r2(roa - orig);
+      const saldo = c65.natureza && g?.temNat9 ? r2(roa + g.assinado) : null;
+      const presenteRoa = somaC1.has(o), presenteOrigem = origem.has(o);
+      const fechada = presenteRoa && presenteOrigem && Math.abs(diferenca) <= TOL;
+      obras.push({ obra: o, odi: odiDaSubobra(o), roa, origem: orig, diferenca, saldo, referenciaAssinada, mistoDC: !!g?.positivo && !!g?.negativo, presenteRoa, presenteOrigem, fechada });
+      if (!fechada || (saldo !== null && Math.abs(saldo) > TOL)) agregado("C1", "obra", o || "Sem ODI identificável", `Sub-obra ${o || "(vazia)"}: ROA ${brl(roa)} × absoluto do líquido da origem-65 ${brl(orig)}; diferença ${brl(diferenca)}; referência assinada ${brl(referenciaAssinada)}; saldo com natureza 9 ${saldo === null ? "não verificável" : brl(saldo)}.${!presenteRoa ? " Presente somente na origem-65." : !presenteOrigem ? " Presente somente no ROA." : ""}`);
+      if (saldo === null) naoExecutadas.push({ codigo: "C1", motivo: `Sub-obra ${o || "(vazia)"}: saldo com natureza 9 não verificável (natureza 9 ausente ou coluna não reconhecida).` });
     }
-    if (!c65.natureza) naoExecutadas.push({ codigo: "C1", motivo: "Coluna de natureza da origem-65 não encontrada: saldo com natureza 9 não conferido." });
-    if (c65.natureza && c65.data && colunas.includes("DT_LCMTO")) {
+    if (c65.natureza && (c65.data || (c65.ano && c65.mes && c65.dia)) && colunas.includes("DT_LCMTO")) {
       linhas.forEach((l, i) => {
-        const fim = origem.get(obraDe(l))?.fimNat9; const d = paraSerialData(l["DT_LCMTO"]);
-        if (fim != null && d !== null && d > fim) add("C8", i, "DT_LCMTO", `Lançamento posterior ao encerramento (natureza 9) da obra ${obraDe(l)}.`, "Alta");
+        const o = chaveSubobra(l["CD_SUBODI"]), g = origem.get(o), d = paraSerialData(l["DT_LCMTO"]);
+        if (!g || g.fimNat9 === null || g.dataInvalida || d === null) naoExecutadas.push({ codigo: "C8", motivo: `Linha ROA ${i + 1}, sub-obra ${o || "(vazia)"}: data de lançamento/encerramento ausente, inválida ou conflitante; não verificável.` });
+        else if (d > g.fimNat9) add("C8", i, "DT_LCMTO", `Lançamento posterior ao encerramento (natureza 9) da sub-obra ${o}.`, "Alta");
       });
     } else naoExecutadas.push({ codigo: "C8", motivo: "Coluna de data ou natureza da origem-65 não encontrada." });
   } else {
-    naoExecutadas.push({ codigo: "C1", motivo: o65 ? "Colunas codreg_ano e vallct_lct não encontradas na origem-65." : "Envie a origem-65." });
+    naoExecutadas.push({ codigo: "C1", motivo: o65 ? "Colunas ODI (codreg_ano), obra (numobra) e valor (vallct_lct) não encontradas na origem-65." : "Envie a origem-65." });
     naoExecutadas.push({ codigo: "C8", motivo: "Depende da origem-65." });
   }
 
   // C10 — arquivos DE obrigatórios.
   if (op.arquivosEsperados?.length) {
     const recebidos = new Map((op.arquivosRecebidos ?? []).map((a) => [a.arquivo.trim().toLowerCase(), a]));
-    const col = colunas[0] ?? "IDE_RO_ANALITICO";
     for (const e of op.arquivosEsperados) {
       const r = recebidos.get(e.arquivo.trim().toLowerCase());
-      if (!r) { if (linhas.length) add("C10", 0, col, `Arquivo DE obrigatório ausente: ${e.arquivo}.`, "Alta"); continue; }
+      if (!r) { agregado("C10", "arquivo", e.arquivo, `Arquivo DE obrigatório ausente: ${e.arquivo}.`); continue; }
       const norm = (c: string) => c.trim().toUpperCase();
       const faltam = e.colunas.filter((c) => !r.colunas.map(norm).includes(norm(c)));
       const sobram = e.exato ? r.colunas.filter((c) => !e.colunas.map(norm).includes(norm(c))) : [];
-      if ((faltam.length || sobram.length) && linhas.length) add("C10", 0, col, `Cabeçalho de ${e.arquivo} difere do modelo.${faltam.length ? ` Faltam: ${faltam.join(", ")}.` : ""}${sobram.length ? ` A mais: ${sobram.join(", ")}.` : ""}`, "Alta");
+      if (faltam.length || sobram.length) agregado("C10", "arquivo", e.arquivo, `Cabeçalho de ${e.arquivo} difere do modelo.${faltam.length ? ` Faltam: ${faltam.join(", ")}.` : ""}${sobram.length ? ` A mais: ${sobram.join(", ")}.` : ""}`);
     }
   } else naoExecutadas.push({ codigo: "C10", motivo: "Informe os arquivos DE recebidos." });
 
-  return { achados, obras, naoExecutadas };
+  return { achados, obras, naoExecutadas, registrosSemObra };
 }
 
 /** Colunas que a configuração salva usa de cada arquivo DE (pares fonte/coluna e chaves de ligação). */
 export function colunasUsadasPorArquivo(arquivos: string[], ...configs: unknown[]): ArquivoEsperado[] {
   const usadas = new Map<string, Set<string>>(arquivos.map((a) => [a, new Set<string>()]));
   const arquivoDe = (fonte: string) => arquivos.find((a) => fonte === a || fonte.startsWith(`${a} › `));
-  const anotar = (fonte: unknown, cols: unknown[]) => { if (typeof fonte !== "string") return; const a = arquivoDe(fonte); if (a) for (const c of cols) if (typeof c === "string" && c) usadas.get(a)!.add(c); };
+  const derivadas = new Map<string, Map<string, string[]>>();
+  const coletar = (v: unknown) => {
+    if (Array.isArray(v)) { v.forEach(coletar); return; }
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    if (typeof o["fonte"] === "string" && typeof o["nome"] === "string" && Array.isArray(o["partes"])) {
+      const m = derivadas.get(o["fonte"]) ?? new Map<string, string[]>();
+      m.set(o["nome"], o["partes"].flatMap(p => p && typeof p === "object" && typeof p.coluna === "string" ? [p.coluna] : [])); derivadas.set(o["fonte"], m);
+    }
+    Object.values(o).forEach(coletar);
+  };
+  configs.forEach(coletar);
+  const nativas = (fonte: string, coluna: string, vistas = new Set<string>()): string[] => {
+    if (vistas.has(coluna)) return [coluna];
+    const deps = derivadas.get(fonte)?.get(coluna);
+    return deps ? deps.flatMap(c => nativas(fonte, c, new Set([...vistas, coluna]))) : [coluna];
+  };
+  const anotar = (fonte: unknown, cols: unknown[]) => { if (typeof fonte !== "string") return; const a = arquivoDe(fonte); if (a) for (const c of cols) if (typeof c === "string" && c) nativas(fonte, c).forEach(n => usadas.get(a)!.add(n)); };
   const visitar = (v: unknown, base?: string) => {
     if (Array.isArray(v)) { v.forEach((x) => visitar(x, base)); return; }
     if (!v || typeof v !== "object") return;
@@ -177,4 +211,39 @@ export function colunasUsadasPorArquivo(arquivos: string[], ...configs: unknown[
   };
   configs.forEach((c) => visitar(c));
   return arquivos.map((a) => ({ arquivo: a, colunas: [...usadas.get(a)!] }));
+}
+
+/** C1 key normalization is deliberately separate from legacy material/nature codes. */
+export const chaveSubobra = (v: unknown) => typeof v === "number" && Number.isInteger(v) ? String(v) : txt(v);
+export const odiDaSubobra = (v: string) => v.includes("-") && v.split("-")[0] ? v.split("-")[0]! : "Sem ODI identificável";
+const brl = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function reconhecerColunas65(colunas: string[], op: OpcoesCriticasRoa["colunas65"] = {}) {
+  return {
+    odi: achar(colunas, op.odi, /^codreg_ano$/i), obra: achar(colunas, op.obra, /^numobra$/i),
+    valor: achar(colunas, op.valor, /^vallct_lct$/i), natureza: achar(colunas, op.natureza, /^codntz_lct(_lct)?$/i),
+    data: achar(colunas, op.data, /^(dataecr|(dat|dt)[a-z_]*lct)$/i),
+    ano: achar(colunas, op.ano, /^anoctz_lct$/i), mes: achar(colunas, op.mes, /^mesctz_lct$/i), dia: achar(colunas, op.dia, /^diactz_lct$/i),
+  };
+}
+function dataReferencia65(l: Linha, c: ReturnType<typeof reconhecerColunas65>) {
+  const direta = c.data ? paraSerialData(l[c.data]) : null;
+  let composta: number | null = null;
+  if (c.ano && c.mes && c.dia) {
+    const a = normalizarNumero(l[c.ano]), m = normalizarNumero(l[c.mes]), d = normalizarNumero(l[c.dia]);
+    if (a !== null && m !== null && d !== null && Number.isInteger(a) && Number.isInteger(m) && Number.isInteger(d)) {
+      const dt = new Date(Date.UTC(a, m - 1, d));
+      if (dt.getUTCFullYear() === a && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) composta = paraSerialData(dt);
+    }
+  }
+  if (direta !== null && composta !== null && direta !== composta) return null;
+  if (c.data && !vazio(l[c.data]) && direta === null) return null;
+  return direta ?? composta;
+}
+export function achadosDeCelula(r: ResultadoCriticasRoa): AchadoNovo[] {
+  return r.achados.flatMap(a => a.linha !== null && (!a.escopo || a.escopo === "linha") ? [{ ...a, linha: a.linha }] : []);
+}
+export function subtotaisOdi(obras: ResumoObra[]) {
+  const grupos = new Map<string, ResumoObra[]>();
+  for (const o of obras) { const odi = o.odi ?? odiDaSubobra(o.obra); const g = grupos.get(odi) ?? []; g.push(o); grupos.set(odi, g); }
+  return [...grupos].map(([odi, subobras]) => ({ odi, subobras, roa: r2(subobras.reduce((s, o) => s + o.roa, 0)), origem: r2(subobras.reduce((s, o) => s + o.origem, 0)), diferenca: r2(subobras.reduce((s, o) => s + o.diferenca, 0)), referenciaAssinada: r2(subobras.reduce((s, o) => s + (o.referenciaAssinada ?? 0), 0)), saldo: subobras.every(o => o.saldo !== null) ? r2(subobras.reduce((s, o) => s + (o.saldo ?? 0), 0)) : null, fechada: subobras.every(o => o.fechada) }));
 }

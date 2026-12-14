@@ -1,3 +1,8 @@
+# Correção das críticas ROA — aprovada
+- [ ] C1 assinado/sub-obra/ODI/saldo; C10 nativo; referências C7/C8 e escopos sem células fictícias.
+- [ ] Configuração somente em Salvar; consulta/Excel completos e somente leitura.
+- [ ] Pacote antes/depois, contraprovas, 40 mil linhas, suíte, gabarito/tipos, navegador e hashes; relatório final.
+
 # Consulta e exportação das críticas — aprovado
 - [x] Consulta completa paginada antes de aprovar, filtros na URL e TXT_DOC; conciliação única na Formatação, Análise preservada.
 - [x] Excel integral de resumo/achados/conciliação/não executadas, independente dos filtros; preparação seguida de download explícito, sem aprovar/salvar.

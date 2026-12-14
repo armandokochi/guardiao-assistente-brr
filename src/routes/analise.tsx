@@ -22,7 +22,7 @@ import { listarProcessamentos } from "@/lib/formatacao.functions";
 import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento } from "@/lib/analise.functions";
 import { revisarRegra } from "@/lib/analise-aneel";
 import { colunasSaoRoa } from "@/lib/roa";
-import { colunasUsadasPorArquivo, criticasRoa, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import { colunasUsadasPorArquivo, criticasRoa, achadosDeCelula, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import type { ConfigCriticasAba } from "@/lib/criticas-config";
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
@@ -94,7 +94,7 @@ function Analise() {
     if (!colunasSaoRoa(cods)) return auto;
     const r = criticasRoa(dp.linhas, cods, { ...opRoa, ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo(dp.proc.arquivos, dp.proc.juncao, dp.proc.mapa) } : {}) });
     if (atual) setResultadoRoa(r);
-    return [...auto, ...r.achados];
+    return [...auto, ...achadosDeCelula(r)];
   }
   useEffect(() => { setPagina(0); setCelula(null); }, [procId]);
 
