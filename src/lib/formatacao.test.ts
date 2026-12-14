@@ -111,14 +111,15 @@ describe("leitura sequencial em worker", () => {
       expect(worker.terminate).toHaveBeenCalledOnce();
     } finally { vi.unstubAllGlobals(); }
   });
-  it("interrompe no erro sem devolver um lote parcial", async () => {
-    const worker = preparar([{ fontes: [a] }, { erro: 'Não foi possível ler o arquivo "invalido.txt".' }]);
+  it("um arquivo com erro não interrompe os demais", async () => {
+    const worker = preparar([{ fontes: [a] }, { erro: 'Não foi possível ler o arquivo "invalido.txt".' }, { fontes: [] }]);
     const atualizar = vi.fn();
     try {
-      await expect(carregarFontes([arquivoTexto("", "valido.txt"), arquivoTexto("", "invalido.txt"), arquivoTexto("", "posterior.txt")], atualizar, new AbortController().signal)).rejects.toThrow('"invalido.txt"');
-      expect(worker.postMessage).toHaveBeenCalledTimes(2);
-      expect(atualizar).toHaveBeenLastCalledWith(1, { situacao: "Erro", detalhe: 'Não foi possível ler o arquivo "invalido.txt".' });
-      expect(worker.terminate).toHaveBeenCalledOnce();
+      const r = await carregarFontes([arquivoTexto("", "valido.txt"), arquivoTexto("", "invalido.txt"), arquivoTexto("", "posterior.txt")], atualizar, new AbortController().signal);
+      expect(r).toEqual([a]);
+      expect(worker.postMessage).toHaveBeenCalledTimes(3);
+      expect(atualizar).toHaveBeenCalledWith(1, { situacao: "Erro", detalhe: 'Não foi possível ler o arquivo "invalido.txt".' });
+      expect(atualizar).toHaveBeenLastCalledWith(2, expect.objectContaining({ situacao: "Ignorado" }));
     } finally { vi.unstubAllGlobals(); }
   });
   it("termina o worker quando a página cancela a leitura", async () => {

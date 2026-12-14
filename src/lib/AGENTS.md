@@ -92,3 +92,7 @@
 # Complementing approved tabs
 - Complementing an approved tab excludes pure-sequence rule fields (`camposGerados`) from conflict checks; approved rows keep their number, new rows continue from max+1, and the result must be 1..n. Save runs a server-side simulation first (`simular`) and shows the summary before confirmation — avoids false conflicts while never overwriting approved values.
 - Real conflicts proceed only with per-conflict explicit "usar_origem" decisions (reason ≥5 chars, CAS on approved/new values), capped at 500 (above blocks with total); decisions go to append-only, service-only `complemento_decisoes` after the processing insert, rolled back with it — keeps prior approved processing and Análise history intact.
+
+# Large extractions
+- Extraction batches use one browser worker sequentially (`carregar-fontes.ts`); sheets/shared strings above 96 MB (and CSV/TXT) stream via `xlsx-fluxo.ts`/`delimitado-fluxo.ts` in row batches, smaller files keep the standard reader; a failed file never stops the batch nor shows as "sem registros", and read files enter only after explicit confirmation when the batch is incomplete — avoids the ~512 MB browser string limit and silent empty sheets.
+- Files sent in parts ("x 1 e 2", "x 3"; hyphens are not parts) merge into one source in `partes-origem.ts` only with identical headers and no chave_primaria repeated across parts; RGO (`rgo-roa.ts`) is an optional check by codreg_ano + codobra, never overwriting CD_ODI — keeps parts auditable and the approved profile unchanged.
