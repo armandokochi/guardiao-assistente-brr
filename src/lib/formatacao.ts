@@ -11,7 +11,7 @@ import { campoDoPerfilROA, criarAvisosROA, type ReferenciaAvisoROA } from "./avi
 import { converterCodigoROA, temContratoSaidaROA, valorEscritaROA } from "./tipos-saida-roa";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
-export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[] };
+export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[]; /** Arquivos enviados em partes e consolidados nesta origem. */ partes?: { arquivo: string; registros: number }[] };
 
 export const origemSchema = z.object({ fonte: z.string().max(400), coluna: z.string().max(300) });
 export const itemMapaSchema = z.object({
@@ -253,7 +253,9 @@ async function lerConteudoFonte(file: File): Promise<Fonte[]> {
     ? XLSX.read(texto, { type: "string", raw: true })
     : XLSX.read(buf, { cellDates: true });
   const fontes = wb.SheetNames.map((aba) => {
-    const ws = wb.Sheets[aba]!;
+    const ws = wb.Sheets[aba];
+    // A biblioteca devolve a aba ausente quando a leitura falha; isso é erro, nunca "sem registros".
+    if (!ws || typeof ws !== "object") throw new Error(`a aba "${aba}" não pôde ser lida (provável limite de leitura do navegador). Envie o arquivo novamente; se persistir, salve-o como CSV.`);
     const regiao = XLSX.utils.decode_range(ws["!ref"] ?? "A1");
     const cabecalho: unknown[] = Array.from({ length: regiao.e.c - regiao.s.c + 1 }, (_, i) => ws[XLSX.utils.encode_cell({ r: regiao.s.r, c: regiao.s.c + i })]?.v);
     const nomesOriginais = (cabecalho ?? []).filter(v => v != null && String(v).trim());

@@ -44,6 +44,9 @@ import type { Linha } from "@/lib/planilha";
 import { ajustarJuncao, baixarAneel, consolidar, reaproveitarMapa, reaproveitarConfiguracoes, sugerirAbas, validarMapa, temPreenchimento, resumirFontes, type Fonte, type ItemMapa, type Juncao } from "@/lib/formatacao";
 import { calculoSchema, descreverCalculo, type Calculo } from "@/lib/calculos-formatacao";
 import { carregarFontes, type ArquivoLeitura } from "@/lib/carregar-fontes";
+import { conferirRgo, ehRgo } from "@/lib/rgo-roa";
+import { ConferenciaRgo } from "@/components/ConferenciaRgo";
+import { nomeCombina } from "@/lib/perfis";
 import { listarEntregas, prepararCopiaEntrega } from "@/lib/entregas.functions";
 import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, prepararEnvioProcessamento, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
@@ -130,6 +133,7 @@ function Formatacao() {
 
   const [fontes, setFontes] = useState<Fonte[]>(inicial?.fontes ?? []);
   const [arquivosLeitura, setArquivosLeitura] = useState<ArquivoLeitura[]>(inicial?.arquivosLeitura ?? []);
+  const [loteIncompleto, setLoteIncompleto] = useState<Fonte[] | null>(null);
   const [lendo, setLendo] = useState(false);
   const leitura = useRef<AbortController | null>(null);
   useEffect(() => () => { leitura.current?.abort(); }, []);
@@ -203,6 +207,17 @@ function Formatacao() {
     if (!abaNome) abrirAba(novas[0]!);
   }
 
+  function incluirLido(novas: Fonte[]) {
+    setLoteIncompleto(null);
+    setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Lido" ? { ...item, situacao: "Carregado", detalhe: item.detalhe.replace(" · Aguardando sua confirmação para incluir (lote incompleto).", "") } : item));
+    if (!novas.length) return;
+    const todas = [...fontes.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
+    setFontes(todas);
+    registro.mutate(novas);
+    setSaida(null);
+    // O reconhecimento de perfil precede o vínculo no efeito de preparação local.
+  }
+
   async function escolher(files: FileList | null) {
     if (!files?.length || leitura.current || ocupado) return;
     if (!selecionadas.some(nome => abas.some(a => a.aba === nome))) { avisarErro("Selecione pelo menos uma aba Aneel de destino antes de enviar as extrações."); return; }
@@ -213,24 +228,24 @@ function Formatacao() {
     setLendo(true);
     setArquivosLeitura(arquivos.map((arquivo) => ({ nome: arquivo.name, tamanho: arquivo.size, situacao: "Aguardando", detalhe: "" })));
     try {
+      const situacoes: ArquivoLeitura["situacao"][] = arquivos.map(() => "Aguardando");
       const novas = await carregarFontes(arquivos, (indice, estado) => {
         if (controle.signal.aborted) return;
+        situacoes[indice] = estado.situacao;
         setArquivosLeitura((lista) => lista.map((item, i) => i === indice ? { ...item, ...estado } : item));
-        if (estado.situacao === "Ignorado") toast.info(`Arquivo "${arquivos[indice]?.name}" ignorado: sem registros de dados (vazio ou só com cabeçalho).`);
       }, controle.signal);
       if (controle.signal.aborted) return;
-      setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Lido" ? { ...item, situacao: "Carregado" } : item));
-      if (!novas.length) return;
-      const todas = [...fontes.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
-      setFontes(todas);
-      registro.mutate(novas);
-      setSaida(null);
-      // O reconhecimento de perfil precede o vínculo no efeito de preparação local.
+      const falhas = situacoes.filter((x) => x === "Erro").length;
+      if (falhas) {
+        // Lote incompleto: os arquivos lidos só entram com confirmação explícita.
+        setLoteIncompleto(novas.length ? novas : null);
+        setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Lido" ? { ...item, detalhe: `${item.detalhe} · Aguardando sua confirmação para incluir (lote incompleto).` } : item));
+        avisarErro(`${falhas} arquivo(s) com erro. ${novas.length ? "Os demais foram lidos; confirme se deseja incluí-los mesmo com o lote incompleto." : "Nenhum arquivo foi lido."}`);
+        return;
+      }
+      incluirLido(novas);
     } catch (e) {
       if (controle.signal.aborted) return;
-      setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Aguardando" || item.situacao === "Lendo"
-        ? { ...item, situacao: "Não lido", detalhe: "Lote interrompido por falha de leitura." }
-        : item.situacao === "Lido" ? { ...item, detalhe: `${item.detalhe} · Não incluído: corrija o erro e reenvie o lote.` } : item));
       avisarErro(e instanceof Error ? e.message : "Não foi possível ler um dos arquivos.");
     } finally {
       leitura.current = null;
@@ -461,6 +476,10 @@ function Formatacao() {
   const usadas = useMemo(() => new Set(mapa.flatMap((m) => m.calculo ? m.calculo.operandos.flatMap((o) => "fonte" in o ? [o.fonte] : []) : m.origem ? [m.origem.fonte] : [])), [mapa]);
   const outras = fontes.filter((f) => f.id !== juncao.base);
   const base = fontes.find((f) => f.id === juncao.base);
+  const conferenciaRgo = useMemo(() => {
+    const rgo = fontes.find(ehRgo), mov = fontes.find((f) => nomeCombina(f.arquivo, "movimento-obra-odi"));
+    return rgo && mov ? conferirRgo(mov, rgo) : null;
+  }, [fontes]);
   const obterPerfis = useServerFn(listarPerfis);
   const perfis = useQuery({ queryKey: ["perfis-configuracao"], queryFn: () => obterPerfis(), retry: false });
   // Reconhecimento por assinatura (nome + colunas) dos perfis da aba; só propõe, nunca aplica sozinho.
@@ -648,7 +667,7 @@ function Formatacao() {
           <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Arquivos selecionados ({arquivosLeitura.length})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
           <p role="status" className="my-2 flex items-center gap-2 text-xs text-muted-foreground">
             {lendo && <Loader2 className="h-4 w-4 animate-spin" />}
-            {lendo ? `Lendo arquivos: ${arquivosLeitura.filter((a) => ["Lido", "Ignorado", "Erro"].includes(a.situacao)).length} de ${arquivosLeitura.length} finalizados.` : `Leitura finalizada: ${arquivosLeitura.filter((a) => a.situacao === "Carregado").length} arquivo(s) carregado(s), ${arquivosLeitura.filter((a) => a.situacao === "Ignorado").length} ignorado(s).`}
+            {lendo ? `Lendo arquivos: ${arquivosLeitura.filter((a) => ["Lido", "Ignorado", "Erro"].includes(a.situacao)).length} de ${arquivosLeitura.length} finalizados.` : `Leitura finalizada: ${["Carregado", "Lido", "Ignorado", "Erro", "Não lido"].map((sit) => [sit, arquivosLeitura.filter((a) => a.situacao === sit).length] as const).filter(([, n]) => n > 0).map(([sit, n]) => `${n} ${({ Carregado: "carregado(s)", Lido: "lido(s), aguardando confirmação", Ignorado: "sem registros", Erro: "com erro", "Não lido": "não lido(s)" } as Record<string, string>)[sit]}`).join(", ")}.`}
                       {lendo && <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => { leitura.current?.abort(); leitura.current = null; setLendo(false); setArquivosLeitura((l) => l.map((it) => ["Aguardando", "Lendo", "Lido"].includes(it.situacao) ? { ...it, situacao: "Não lido", detalhe: "Leitura cancelada: nada deste lote foi incluído." } : it)); toast.info("Leitura cancelada. Os arquivos já carregados foram mantidos; envie o lote de novo quando quiser."); }}>Cancelar leitura</Button>}
           </p>
           <ul className="max-h-72 space-y-2 overflow-y-auto" aria-label="Lista de arquivos selecionados">
@@ -662,7 +681,9 @@ function Formatacao() {
               </li>
             ))}
           </ul>
-          {!lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido") && <p className="mt-2 text-xs text-destructive">O lote não foi incluído. Corrija a falha e selecione os arquivos novamente; as extrações anteriores foram preservadas.</p>}
+          {conferenciaRgo && <ConferenciaRgo conf={conferenciaRgo} />}
+          {!lendo && loteIncompleto && <div className="mt-2 grid gap-2 rounded-md border border-destructive/40 p-2 text-xs sm:flex sm:items-center"><p className="min-w-0 text-destructive">Lote incompleto: {arquivosLeitura.filter((a) => a.situacao === "Erro").length} arquivo(s) com erro. Os {loteIncompleto.length} arquivo(s)/origem(ns) lidos ainda não foram incluídos.</p><Button type="button" size="sm" variant="outline" className="shrink-0 sm:ml-auto" onClick={() => { if (window.confirm("Incluir somente os arquivos lidos? O lote está incompleto: os arquivos com erro ficam de fora.")) incluirLido(loteIncompleto); }}>Incluir arquivos lidos</Button></div>}
+          {!lendo && !loteIncompleto && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido") && <p className="mt-2 text-xs text-destructive">Arquivos com erro não foram incluídos. Corrija-os e envie novamente; as extrações anteriores foram preservadas.</p>}
         </details></Card>
       )}
       </div>
