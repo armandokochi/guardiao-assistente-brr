@@ -17,6 +17,7 @@ export function ResultadoCriticasRoa({ resultado, contexto }: { resultado: Resul
   const search = rota.useSearch();
   const navigate = rota.useNavigate();
   const [aberto, setAberto] = useState(false);
+  const [criticasExpandidas, setCriticasExpandidas] = useState(false);
   const [preparando, setPreparando] = useState(false);
   const [arquivo, setArquivo] = useState<Uint8Array | null>(null);
   useEffect(() => { setArquivo(null); }, [resultado, contexto.contexto, contexto.linhas]);
@@ -54,7 +55,10 @@ export function ResultadoCriticasRoa({ resultado, contexto }: { resultado: Resul
       {arquivo && <Button onClick={() => baixarExcelCriticas(arquivo)}>Baixar Excel completo</Button>}
     </div>
     <p className="text-xs text-muted-foreground" role="status">{arquivo ? "Excel completo pronto. Clique em Baixar Excel completo para salvar o arquivo." : "A exportação inclui todos os resultados, sem os filtros da consulta, e não aprova nem salva o processamento."}</p>
-    {!!resultado.naoExecutadas.length && <ul className="space-y-1 text-xs text-warning">{resultado.naoExecutadas.map((n, i) => <li key={i}>{n.codigo}: {n.motivo}</li>)}</ul>}
+    {!!resultado.naoExecutadas.length && <>
+      <Button variant="outline" size="sm" aria-expanded={criticasExpandidas} onClick={() => setCriticasExpandidas(!criticasExpandidas)}>{criticasExpandidas ? "Reduzir críticas" : "Expandir críticas"}</Button>
+      {criticasExpandidas && <ul aria-label="Detalhes das críticas não executadas" className="space-y-1 text-xs text-warning">{resultado.naoExecutadas.map((n, i) => <li key={i}>{n.codigo}: {n.motivo}</li>)}</ul>}
+    </>}
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-6xl flex-col overflow-hidden">
         <DialogHeader><DialogTitle>Críticas completas do ROA</DialogTitle><DialogDescription>{contexto.contexto}. Consulta somente leitura; não aprova nem altera valores.</DialogDescription></DialogHeader>
