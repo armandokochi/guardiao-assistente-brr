@@ -113,9 +113,10 @@ export type ResumoComplemento = {
   chaveDuplicada: { aprovada: number; nova: number; exemplos: string[] }; chaveVazia: { aprovada: number; nova: number };
   sequencia: { coluna: string; inicioNovas: number | null; fim: number | null }[]; problemasSequencia: string[];
 };
-const textoChave = (k: string) => (JSON.parse(k) as string[]).filter((v) => v !== "").join(" · ");
+export const textoChave = (k: string) => (JSON.parse(k) as string[]).filter((v) => v !== "").join(" · ");
 const preenchido = (v: unknown) => v != null && String(v).trim() !== "";
-const celula = (v: unknown): ValorCelula => (v == null ? null : typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? v : String(v));
+export const celulaPreenchida = preenchido;
+export const celula = (v: unknown): ValorCelula => (v == null ? null : typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? v : String(v));
 
 /** Colunas cuja regra é só uma numeração sequencial: valor gerado, nunca critério de conflito. */
 export function camposGerados(mapa: { codigo: string; regra?: { passos: { tipo: string }[] } | null | undefined }[]): string[] {
@@ -124,22 +125,71 @@ export function camposGerados(mapa: { codigo: string; regra?: { passos: { tipo: 
 
 /** Confere se a coluna gerada forma 1..n sem vazios, repetidos ou lacunas. */
 export function validarSequencia(linhas: Linha[], coluna: string): string[] {
-  const vistos = new Set<number>(); let vazios = 0, invalidos = 0; const repetidos: number[] = [];
-  for (const l of linhas) {
-    const v = l[coluna];
-    if (!preenchido(v)) { vazios++; continue; }
+  const seq = new SequenciaGerada(coluna);
+  for (const l of linhas) seq.adicionar(l[coluna]);
+  return seq.problemas();
+}
+
+/** Conferência incremental de 1..n (mesmas mensagens de validarSequencia), sem guardar as linhas. */
+export class SequenciaGerada {
+  private vistos = new Uint8Array(1024); private total = 0; private vazios = 0; private invalidos = 0; private repetidos: number[] = []; private nRepetidos = 0;
+  constructor(readonly coluna: string) {}
+  adicionar(v: unknown) {
+    this.total++;
+    if (!preenchido(v)) { this.vazios++; return; }
     const n = Number(v);
-    if (!Number.isInteger(n) || n < 1) { invalidos++; continue; }
-    if (vistos.has(n)) repetidos.push(n); else vistos.add(n);
+    if (!Number.isInteger(n) || n < 1) { this.invalidos++; return; }
+    if (n >= this.vistos.length) { if (n > 50_000_000) { this.invalidos++; return; } const maior = new Uint8Array(Math.max(n + 1, this.vistos.length * 2)); maior.set(this.vistos); this.vistos = maior; }
+    if (this.vistos[n]) { this.nRepetidos++; if (this.repetidos.length < 1000) this.repetidos.push(n); } else this.vistos[n] = 1;
   }
-  const problemas: string[] = [];
-  if (vazios) problemas.push(`${coluna}: ${vazios} linha(s) sem número.`);
-  if (invalidos) problemas.push(`${coluna}: ${invalidos} valor(es) não são inteiros positivos.`);
-  if (repetidos.length) problemas.push(`${coluna}: ${repetidos.length} número(s) repetido(s), ex.: ${[...new Set(repetidos)].slice(0, 10).join(", ")}.`);
-  const faltantes: number[] = [];
-  for (let i = 1; i <= linhas.length && faltantes.length < 11; i++) if (!vistos.has(i)) faltantes.push(i);
-  if (!vazios && !invalidos && !repetidos.length && faltantes.length) problemas.push(`${coluna}: números faltantes na sequência 1..${linhas.length}, ex.: ${faltantes.slice(0, 10).join(", ")}.`);
-  return problemas;
+  problemas(): string[] {
+    const { coluna, vazios, invalidos } = this; const total = this.total;
+    const vistos = { has: (n: number) => n < this.vistos.length && this.vistos[n] === 1 };
+    const repetidos = { length: this.nRepetidos };
+    const linhas = { length: total };
+    const problemas: string[] = [];
+    if (vazios) problemas.push(`${coluna}: ${vazios} linha(s) sem número.`);
+    if (invalidos) problemas.push(`${coluna}: ${invalidos} valor(es) não são inteiros positivos.`);
+    if (repetidos.length) problemas.push(`${coluna}: ${repetidos.length} número(s) repetido(s), ex.: ${[...new Set(this.repetidos)].slice(0, 10).join(", ")}.`);
+    const faltantes: number[] = [];
+    for (let i = 1; i <= linhas.length && faltantes.length < 11; i++) if (!vistos.has(i)) faltantes.push(i);
+    if (!vazios && !invalidos && !repetidos.length && faltantes.length) problemas.push(`${coluna}: números faltantes na sequência 1..${linhas.length}, ex.: ${faltantes.slice(0, 10).join(", ")}.`);
+    return problemas;
+  }
+}
+
+export const idDecisaoComplemento = (c: { chave: string; coluna: string }) => JSON.stringify([c.chave, c.coluna]);
+/** Chave normalizada da complementação (mesma regra da conferência completa); null quando algum campo está vazio. */
+export function chaveComplemento(l: Linha, chaves: string[]): string | null {
+  const valores = chaves.map((c) => l[c]);
+  if (valores.some((v) => !preenchido(v))) return null;
+  return JSON.stringify(valores.map((v) => String(v).trim().toUpperCase()));
+}
+export function resumoComplementoVazio(chaves: string[], gerados: string[], preservadas: number): ResumoComplemento {
+  return { colunasChave: chaves.filter((c) => !c.startsWith("__")), gerados, preservadas, adicionadas: 0, conflitos: 0, porColuna: {}, amostra: [], pendentes: [], excedeLimite: false, decididos: [], decisoesDesatualizadas: 0, chaveDuplicada: { aprovada: 0, nova: 0, exemplos: [] }, chaveVazia: { aprovada: 0, nova: 0 }, sequencia: [], problemasSequencia: [] };
+}
+export type ContextoMescla = { ger: Set<string>; porDecisao: Map<string, DecisaoComplemento>; usadas: Set<string>; resumo: ResumoComplemento };
+/** Compara uma linha aprovada com a nova da mesma chave, célula a célula; devolve quantas células mudaram. */
+export function mesclarLinhaComplemento(antiga: Linha, nova: Linha, k: string, { ger, porDecisao, usadas, resumo }: ContextoMescla): number {
+  let mudou = 0;
+  for (const [coluna, valor] of Object.entries(nova)) {
+    if (ger.has(coluna) || !preenchido(valor)) continue;
+    const anterior = antiga[coluna];
+    if (preenchido(anterior) && String(anterior) !== String(valor)) {
+      const conflito = { chave: textoChave(k), coluna, aprovado: celula(anterior), novo: celula(valor) };
+      const d = porDecisao.get(idDecisaoComplemento(conflito));
+      if (d && d.decisao === "usar_origem" && d.motivo.trim().length >= 5 && String(d.aprovado) === String(conflito.aprovado) && String(d.novo) === String(conflito.novo)) {
+        usadas.add(idDecisaoComplemento(d)); resumo.decididos.push({ ...conflito, decisao: d.decisao, motivo: d.motivo.trim() }); antiga[coluna] = valor; mudou++; continue;
+      }
+      if (resumo.pendentes.length < LIMITE_CONFLITOS) resumo.pendentes.push(conflito); else resumo.excedeLimite = true;
+      resumo.conflitos++; resumo.porColuna[coluna] = (resumo.porColuna[coluna] ?? 0) + 1;
+      if (resumo.amostra.length < 10) resumo.amostra.push({ chave: textoChave(k), coluna, aprovado: celula(anterior), novo: celula(valor) });
+      continue;
+    }
+    if (antiga[coluna] !== valor) mudou++;
+    antiga[coluna] = valor;
+  }
+  return mudou;
 }
 
 /**
@@ -147,8 +197,7 @@ export function validarSequencia(linhas: Linha[], coluna: string): string[] {
  * e numeração. Linhas aprovadas mantêm o número aprovado; novas continuam a partir do maior aprovado + 1.
  */
 export function analisarComplemento(anteriores: Linha[], novas: Linha[], chaves: string[], gerados: string[] = [], decisoes: DecisaoComplemento[] = []): { linhas: Linha[] | null; resumo: ResumoComplemento } {
-  const idDecisao = (c: { chave: string; coluna: string }) => JSON.stringify([c.chave, c.coluna]);
-  const porDecisao = new Map(decisoes.map((d) => [idDecisao(d), d]));
+  const porDecisao = new Map(decisoes.map((d) => [idDecisaoComplemento(d), d]));
   const usadas = new Set<string>();
   const ger = new Set(gerados);
   const resumo: ResumoComplemento = { colunasChave: chaves.filter((c) => !c.startsWith("__")), gerados, preservadas: anteriores.length, adicionadas: 0, conflitos: 0, porColuna: {}, amostra: [], pendentes: [], excedeLimite: false, decididos: [], decisoesDesatualizadas: 0, chaveDuplicada: { aprovada: 0, nova: 0, exemplos: [] }, chaveVazia: { aprovada: 0, nova: 0 }, sequencia: [], problemasSequencia: [] };
@@ -174,24 +223,9 @@ export function analisarComplemento(anteriores: Linha[], novas: Linha[], chaves:
       for (const c of gerados) nova[c] = ++proximo[c]!;
       out.set(k, nova); resumo.adicionadas++; continue;
     }
-    for (const [coluna, valor] of Object.entries(nova)) {
-      if (ger.has(coluna) || !preenchido(valor)) continue;
-      const anterior = antiga[coluna];
-      if (preenchido(anterior) && String(anterior) !== String(valor)) {
-        const conflito = { chave: textoChave(k), coluna, aprovado: celula(anterior), novo: celula(valor) };
-        const d = porDecisao.get(idDecisao(conflito));
-        if (d && d.decisao === "usar_origem" && d.motivo.trim().length >= 5 && String(d.aprovado) === String(conflito.aprovado) && String(d.novo) === String(conflito.novo)) {
-          usadas.add(idDecisao(d)); resumo.decididos.push({ ...conflito, decisao: d.decisao, motivo: d.motivo.trim() }); antiga[coluna] = valor; continue;
-        }
-        if (resumo.pendentes.length < LIMITE_CONFLITOS) resumo.pendentes.push(conflito); else resumo.excedeLimite = true;
-        resumo.conflitos++; resumo.porColuna[coluna] = (resumo.porColuna[coluna] ?? 0) + 1;
-        if (resumo.amostra.length < 10) resumo.amostra.push({ chave: textoChave(k), coluna, aprovado: celula(anterior), novo: celula(valor) });
-        continue;
-      }
-      antiga[coluna] = valor;
-    }
+    mesclarLinhaComplemento(antiga, nova, k, { ger, porDecisao, usadas, resumo });
   }
-  resumo.decisoesDesatualizadas = decisoes.filter((d) => !usadas.has(idDecisao(d))).length;
+  resumo.decisoesDesatualizadas = decisoes.filter((d) => !usadas.has(idDecisaoComplemento(d))).length;
   const linhas = [...out.values()];
   for (const c of gerados) {
     resumo.sequencia.push({ coluna: c, inicioNovas: resumo.adicionadas ? maior[c]! + 1 : null, fim: proximo[c] || null });

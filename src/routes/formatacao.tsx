@@ -52,7 +52,7 @@ import { conferirRgo, ehRgo } from "@/lib/rgo-roa";
 import { ConferenciaRgo } from "@/components/ConferenciaRgo";
 import { nomeCombina } from "@/lib/perfis";
 import { listarEntregas, prepararCopiaEntrega } from "@/lib/entregas.functions";
-import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, prepararEnvioProcessamento, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
+import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, prepararEnvioProcessamento, salvarProcessamento, prepararComplementoBlocos, salvarComplementoBlocos, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
   validateSearch: (search: Record<string, unknown>): { crBusca?: string; crRegra?: string; crSeveridade?: string; crCampo?: string; crVisao?: string; crPagina?: number } => ({
@@ -77,10 +77,11 @@ export const Route = createFileRoute("/formatacao")({
 });
 
 import { baixarBytesLayout } from "@/lib/preencher-layout";
-import { baixarLinhasFonte, enviarLinhas, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
+import { baixarLinhasFonte, enviarBlocos, enviarLinhas, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
 import { ConferenciaComplemento, type Conferencia } from "@/components/ConferenciaComplemento";
-import { conflitosDecidiveis, verificarChaveUnica, type DecisaoComplemento } from "@/lib/formatacao";
+import { camposGerados, conflitosDecidiveis, mensagemBloqueioComplemento, verificarChaveUnica, type DecisaoComplemento } from "@/lib/formatacao";
+import { composicaoBlocos, conferirEmBlocos, type LinhaBloco } from "@/lib/complemento-blocos";
 
 const SEP = "|||";
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
@@ -96,6 +97,9 @@ function Formatacao() {
   const { confirmar: confirmarIA, dialogo: dialogoIA } = useConfirmarIA();
   const ultimo = useServerFn(ultimoMapeamento);
   const salvar = useServerFn(salvarProcessamento);
+  const prepararBlocos = useServerFn(prepararComplementoBlocos);
+  const salvarBlocos = useServerFn(salvarComplementoBlocos);
+  const blocos = useRef<{ anteriorId: string; nome: string } | null>(null);
   const prepararEnvio = useServerFn(prepararEnvioProcessamento);
   const [progresso, setProgresso] = useState<Progresso | null>(null);
   const listarE = useServerFn(listarEntregas);
@@ -417,6 +421,8 @@ function Formatacao() {
     setOcupado("salvar");
     const nome = `${destino.aba} - ${dist} - ${new Date().toLocaleDateString("pt-BR")}`;
     try {
+      blocos.current = null;
+      if (await conferirBlocos(nome)) return;
       const inicioEnvio = Date.now();
       const envio = await enviarLinhas(saida.linhas as never, (partes) => prepararEnvio({ data: { partes } }), (feitas, total) => setProgresso({ etapa: "Enviando linhas compactadas", feitas, total, inicio: inicioEnvio }));
       setProgresso({ etapa: "Conferindo a complementação", feitas: 0, total: 1, inicio: Date.now() });
@@ -432,6 +438,54 @@ function Formatacao() {
     }
   }
 
+  function contextoBlocos() {
+    const chaves = chavesPorAba[destino!.aba] ?? [];
+    return lote && grupoAtivo != null && entregaId && layout?.id && chaves.length ? { layoutId: layout.id, entregaId, aba: destino!.aba, frente: frentePorAba[destino!.aba] ?? 0, distribuidora: dist, chaves } : null;
+  }
+
+  /** Lê as partes aprovadas uma a uma e confere a complementação no navegador (chave + impressão digital). */
+  async function conferirLocal(ctx: NonNullable<ReturnType<typeof contextoBlocos>>, decisoes: DecisaoComplemento[]) {
+    const prep = await prepararBlocos({ data: ctx });
+    if (!prep.usar) return null;
+    const inicio = Date.now();
+    const { lerParte } = await import("@/lib/processamento-compacto");
+    const r = await conferirEmBlocos({
+      totalPartes: prep.urls.length, frente: prep.frente, frentePadrao: prep.frentePadrao, chaves: ctx.chaves, gerados: camposGerados(mapa), decisoes, novas: saida!.linhas as LinhaBloco[],
+      lerParte: async (i) => { setProgresso({ etapa: "Conferindo as partes aprovadas", feitas: i + 1, total: prep.urls.length, inicio }); const resp = await fetch(prep.urls[i]!); if (!resp.ok) throw new Error(`A parte ${i + 1} do processamento aprovado está indisponível. Nada foi salvo.`); return lerParte(new Uint8Array(await resp.arrayBuffer())) as LinhaBloco[]; },
+    });
+    return r.outrasFrentes ? null : { prep, r };
+  }
+
+  async function conferirBlocos(nome: string): Promise<boolean> {
+    const ctx = contextoBlocos();
+    if (!ctx) return false;
+    const local = await conferirLocal(ctx, []);
+    if (!local) return false;
+    blocos.current = { anteriorId: local.prep.anteriorId, nome };
+    const bloqueio = mensagemBloqueioComplemento(local.r.resumo);
+    const decidivel = !!bloqueio && conflitosDecidiveis(local.r.resumo);
+    setConferencia({ resumo: local.r.resumo, bloqueio, envio: !bloqueio || decidivel ? { id: local.prep.anteriorId, partes: 0 } : null, nome, decidivel });
+    if (bloqueio) avisarErro(bloqueio);
+    return true;
+  }
+
+  async function concluirBlocos(nome: string, decisoes: DecisaoComplemento[]) {
+    const ctx = contextoBlocos(); const atual = blocos.current;
+    if (!ctx || !atual) throw new Error("Refaça a conferência antes de salvar.");
+    const local = await conferirLocal(ctx, decisoes);
+    if (!local || local.prep.anteriorId !== atual.anteriorId) throw new Error("A entrega mudou durante a conferência. Refaça a conferência; nenhum preenchimento anterior foi substituído.");
+    const bloqueio = mensagemBloqueioComplemento(local.r.resumo);
+    if (bloqueio || !local.r.novas) throw new Error(bloqueio || "Complementação bloqueada.");
+    const { composicao, blocos: partes } = composicaoBlocos(local.prep.urls.length, local.r);
+    const inicio = Date.now();
+    const envio = await enviarBlocos(partes as never, (n) => prepararEnvio({ data: { partes: n } }), (feitas, total) => setProgresso({ etapa: "Enviando as partes novas", feitas, total, inicio }));
+    setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
+    const { linhas: _l, ...base } = dadosSalvar(nome);
+    const salvo = await salvarBlocos({ data: { ...base, ...ctx, anteriorId: atual.anteriorId, envio, composicao, decisoes } });
+    blocos.current = null;
+    await aposSalvar(salvo.id, nome);
+  }
+
   function dadosSalvar(nome: string) {
     return { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino!.aba, frente: frentePorAba[destino!.aba] ?? 0, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, chaves: chavesPorAba[destino!.aba] ?? [], linhas: saida!.linhas.length };
   }
@@ -440,7 +494,7 @@ function Formatacao() {
     if (!conferencia?.envio) return;
     const { envio, nome } = conferencia;
     setOcupado("salvar");
-    try { await concluirSalvar(envio, nome, decisoes); setConferencia(null); }
+    try { if (blocos.current) await concluirBlocos(nome, decisoes); else await concluirSalvar(envio, nome, decisoes); setConferencia(null); }
     catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao salvar."); setConferencia(null); if (lote && grupoAtivo != null) void marcarGrupo(grupoAtivo, { status: "erro", erro: e instanceof Error ? e.message : "Falha ao salvar." }).catch(() => {}); }
     finally { setOcupado(""); setProgresso(null); }
   }
@@ -451,6 +505,14 @@ function Formatacao() {
       setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
       const salvo = await salvar({ data: { ...dadosSalvar(nome), envio, decisoes } });
       if (!salvo.id) throw new Error("O processamento não foi salvo.");
+      await aposSalvar(salvo.id, nome);
+    }
+  }
+
+  async function aposSalvar(salvoId: string, nome: string) {
+    if (!destino) return;
+    {
+      const salvo = { id: salvoId };
       if (lote && grupoAtivo != null) await marcarGrupo(grupoAtivo, { status: "aprovado", processamentoId: salvo.id, erro: null, somasC1: /^ROA$/i.test(destino.aba) ? somasC1(saida!.linhas) : null });
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });

@@ -1,4 +1,4 @@
-import { LINHAS_POR_ARQUIVO_EXPORTADO, lerParte, partesCompactadas, partesExportacao, type LinhaSalva } from "./processamento-compacto";
+import { compactar, LINHAS_POR_ARQUIVO_EXPORTADO, lerParte, partesCompactadas, partesExportacao, type LinhaSalva } from "./processamento-compacto";
 import { preencherLayoutAsync } from "./preencher-layout";
 import type { AbaLayout } from "./layout-aneel";
 
@@ -10,6 +10,19 @@ export async function enviarLinhas(linhas: LinhaSalva[], preparar: (n: number) =
   const { id, urls } = await preparar(blocos.length);
   for (let i = 0; i < blocos.length; i++) {
     const r = await fetch(urls[i]!, { method: "PUT", headers: { "content-type": "application/gzip", "x-upsert": "false" }, body: blocos[i] as BlobPart });
+    if (!r.ok) throw new Error("Não foi possível enviar as linhas do processamento. Nada foi salvo.");
+    progresso?.(i + 1, blocos.length);
+  }
+  return { id, partes: blocos.length };
+}
+
+/** Envia blocos já formados (uma parte por bloco, sem redividir), para o complemento em blocos. */
+export async function enviarBlocos(blocos: LinhaSalva[][], preparar: (n: number) => Promise<{ id: string; urls: string[] }>, progresso?: (feitas: number, total: number) => void) {
+  const { gzipSync, strToU8 } = await import("fflate");
+  const { id, urls } = await preparar(blocos.length);
+  for (let i = 0; i < blocos.length; i++) {
+    const corpo = gzipSync(strToU8(JSON.stringify(compactar(blocos[i]!))), { level: 6 });
+    const r = await fetch(urls[i]!, { method: "PUT", headers: { "content-type": "application/gzip", "x-upsert": "false" }, body: corpo as BlobPart });
     if (!r.ok) throw new Error("Não foi possível enviar as linhas do processamento. Nada foi salvo.");
     progresso?.(i + 1, blocos.length);
   }

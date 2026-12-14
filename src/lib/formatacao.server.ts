@@ -44,12 +44,12 @@ export async function lerLinhas(path: string) {
   return lerProcessamentoSalvo(await baixarBytes(path), baixarBytes);
 }
 /** Grava linhas em partes compactadas + manifesto; devolve o caminho do manifesto (dados_path). */
-export async function guardarLinhas(prefixo: string, linhas: import("./processamento-compacto").LinhaSalva[]) {
+export async function guardarLinhas(prefixo: string, linhas: import("./processamento-compacto").LinhaSalva[], extra: Record<string, unknown> = {}) {
   const { partesCompactadas } = await import("./processamento-compacto");
   const partes: string[] = [];
   const blocos = partesCompactadas(linhas);
   for (let i = 0; i < blocos.length; i++) partes.push(await guardar(`${prefixo}/parte-${i + 1}.json.gz`, blocos[i]!, "application/gzip"));
-  return guardar(`${prefixo}.manifest.json`, new TextEncoder().encode(JSON.stringify({ formato: "partes-v1", linhas: linhas.length, partes })), "application/json");
+  return guardar(`${prefixo}.manifest.json`, new TextEncoder().encode(JSON.stringify({ ...extra, formato: "partes-v1", linhas: linhas.length, partes })), "application/json");
 }
 /** Endereços temporários para o navegador enviar as partes de um novo processamento. */
 export async function urlsEnvio(id: string, partes: number) {

@@ -269,7 +269,9 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       if (bloqueio) throw new Error(bloqueio);
     }
     const id = data.envio?.id ?? crypto.randomUUID();
-    const path = await guardarLinhas(`processamentos/${id}`, linhas);
+    const maiorGerado: Record<string, Record<string, number>> = {};
+    for (const linha of linhas) { const f = String(linha["__frente"] ?? nomesFrentes[0]); for (const c of gerados) { const n = Number(linha[c]); if (Number.isFinite(n) && linha[c] != null && String(linha[c]).trim() !== "") (maiorGerado[f] ??= {})[c] = Math.max(maiorGerado[f]?.[c] ?? 0, n); } }
+    const path = await guardarLinhas(`processamentos/${id}`, linhas, { maior: maiorGerado });
     const { configAbaLayout } = await import("./criticas-config.server");
     const cfgCriticas = await configAbaLayout(data.layoutId, data.aba, destino.colunas.map((c) => c.codigo));
     const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
@@ -299,6 +301,34 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     return { simulacao: false as const, resumo: resumoComplemento, bloqueio: "", id };
   });
 
+const contextoBlocos = {
+  layoutId: z.string().uuid(), entregaId: z.string().uuid(), aba: z.string().max(120), frente: z.number().int().min(0).max(199), distribuidora: z.string().max(200), chaves: z.array(z.string().max(120)).min(1).max(10),
+};
+/** Complemento em blocos: devolve só os endereços das partes aprovadas (sem ler linhas no servidor). */
+export const prepararComplementoBlocos = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object(contextoBlocos).parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { prepararBlocos } = await import("./complemento-blocos.server");
+    return prepararBlocos(data);
+  });
+
+const valorCelula = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+/** Grava o complemento conferido em blocos; o servidor confere cada parte reescrita e a numeração das novas. */
+export const salvarComplementoBlocos = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    ...contextoBlocos, nome: z.string().trim().min(1).max(200), arquivos: z.array(z.string().max(300)).max(30), juncao: juncaoSchema, mapa: z.array(itemMapaSchema).max(400),
+    anteriorId: z.string().uuid(), envio: z.object({ id: z.string().uuid(), partes: z.number().int().min(0).max(200) }),
+    composicao: z.array(z.discriminatedUnion("tipo", [z.object({ tipo: z.literal("reaproveitada"), indice: z.number().int().min(0) }), z.object({ tipo: z.literal("reescrita"), indice: z.number().int().min(0) }), z.object({ tipo: z.literal("nova") })])).max(400),
+    decisoes: z.array(z.object({ chave: z.string().max(2000), coluna: z.string().max(120), aprovado: valorCelula, novo: valorCelula, decisao: z.literal("usar_origem"), motivo: z.string().trim().min(5).max(1000) })).max(500).default([]),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const user = await exigirUsuario();
+    const { salvarBlocos } = await import("./complemento-blocos.server");
+    const { medirCobertura } = await import("./entregas");
+    return salvarBlocos(data, user, medirCobertura);
+  });
+
 export const listarProcessamentos = createServerFn({ method: "GET" }).handler(async () => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -310,7 +340,7 @@ export const listarProcessamentos = createServerFn({ method: "GET" }).handler(as
 
 /** Prepara endereços temporários para o navegador enviar as linhas em partes compactadas. */
 export const prepararEnvioProcessamento = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ partes: z.number().int().min(1).max(200) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ partes: z.number().int().min(0).max(200) }).parse(d))
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { urlsEnvio } = await import("./formatacao.server");
