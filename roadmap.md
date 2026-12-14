@@ -303,3 +303,4 @@
 - [x] Suíte completa sem concorrência: 453 testes em 62 arquivos, nenhum pulado/falhou. Gabarito existente 100% (ignora IDE); com IDE 96,8147%, 2.751 diferenças. Data, versão e hashes registrados. Motor: 40.000 linhas; ensaio de fluidez da tela inconclusivo, explicitado no relatório.
 
 - [x] Antes/depois de sequência registrado; lacunas classificadas por impacto; modo real desligado e P12.2 não executado.
+- [x] Complementação ROA: IDE gerado fora do conflito, numeração contínua, conferência antes de salvar. Pendente: conferir contra a cópia aprovada real (Baixar cópia).

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { referenciaExternaSchema } from "./configuracao-de-para";
 import { estruturaSchema, abaLayoutSchema, type AbaLayout } from "./layout-aneel";
-import { itemMapaSchema, juncaoSchema, type ItemMapa, type Juncao, validarMapa, ajustarJuncao, complementarLinhas } from "./formatacao";
+import { itemMapaSchema, juncaoSchema, type ItemMapa, type Juncao, validarMapa, ajustarJuncao, complementarLinhas, analisarComplemento, camposGerados, mensagemBloqueioComplemento, validarSequencia, type ResumoComplemento } from "./formatacao";
 
 async function exigirUsuario() {
   const { getSessionUser } = await import("./auth.server");
@@ -184,6 +184,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       linhas: z.number().int().min(0),
       chaves: z.array(z.string().max(120)).max(10).default([]),
       frente: z.number().int().min(0).max(199).default(0),
+      simular: z.boolean().optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -205,8 +206,10 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     const fixa = l.quadros_fixos.includes(data.aba);
     const chaves = fixa && regioes[0] ? ["__chave_fixa", "__frente"] : data.chaves.length ? [...data.chaves, "__frente"] : [];
     if (data.chaves.some((c) => !destino.colunas.some((col) => col.codigo === c))) throw new Error("Chave de complementação não pertence à aba Aneel.");
-    let linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(data.envio ? await lerEnvio(data.envio.id, data.envio.partes) : JSON.parse(data.dados ?? "[]"));
+    let linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(data.envio ? await lerEnvio(data.envio.id, data.envio.partes, !!data.simular) : JSON.parse(data.dados ?? "[]"));
     linhas = linhas.map((linha) => ({ ...linha, __frente: frente }));
+    const gerados = camposGerados(data.mapa);
+    let resumoComplemento: ResumoComplemento | null = null;
     if (fixa && regioes[0]) {
       const base: Record<string, string | number | boolean | null>[] = regioes.flatMap((f) => f.linhasFixas.map((linha) => ({ ...linha, __frente: f.nome, __chave_fixa: String(linha[f.chave]) })));
       const chave = regioes[data.frente]!.chave;
@@ -215,7 +218,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
         if (!padrao) throw new Error("A conta/atividade precisa corresponder a uma linha fixa da frente selecionada.");
         return { ...linha, ...padrao };
       });
-      linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(base, novas, chaves));
+      linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(base, novas, chaves, gerados));
     }
     let anteriorId: string | null = null;
     let chavesPorFrente: Record<string, string[]> = { [frente]: data.chaves };
@@ -238,9 +241,15 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
         chavesPorFrente = { ...(config.success ? config.data : {}), [frente]: data.chaves };
         if (fixa) {
           const chaveFixa = (linha: Record<string, string | number | boolean | null>) => { const f = regioes.find((r) => r.nome === linha["__frente"]); return { ...linha, __chave_fixa: linha["__chave_fixa"] ?? String(linha[f?.chave ?? ""] ?? "") }; };
-          linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(anteriores.map(chaveFixa), linhas, chaves));
+          linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(anteriores.map(chaveFixa), linhas, chaves, gerados));
         } else {
-          const mesma = complementarLinhas(anterioresDaFrente, linhas, chaves);
+          if (!chaves.length && anterioresDaFrente.length) throw new Error("Selecione a chave Aneel para complementar esta aba sem perder dados aprovados.");
+          const analise = anterioresDaFrente.length ? analisarComplemento(anterioresDaFrente, linhas, chaves, gerados) : null;
+          resumoComplemento = analise?.resumo ?? null;
+          const bloqueio = analise ? mensagemBloqueioComplemento(analise.resumo) : "";
+          if (data.simular) { if (bloqueio && data.envio) await (await import("./formatacao.server")).descartarEnvio(data.envio.id, data.envio.partes); return { simulacao: true as const, resumo: resumoComplemento, bloqueio, id: null }; }
+          if (bloqueio || (analise && !analise.linhas)) throw new Error(bloqueio || "Complementação bloqueada.");
+          const mesma = analise ? analise.linhas! : linhas;
           linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse([...anteriores.filter((linha) => linha["__frente"] !== frente), ...mesma]);
         }
         anteriorId = anterior.id;
@@ -251,6 +260,12 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
           return !m.origem && !m.calculo && antigo && (antigo.origem || antigo.calculo) ? { ...antigo, justificativa: `Preenchimento herdado de ${anterior.id} (${anterior.dados_path}). ${antigo.justificativa ?? ""}`.slice(0, 1000) } : m;
         });
       }
+    }
+    if (!resumoComplemento) {
+      const problemas = gerados.flatMap((c) => validarSequencia(linhas.filter((l) => l["__frente"] === frente), c));
+      const bloqueio = problemas.length ? `Numeração inválida no resultado: ${problemas.join(" ")}` : "";
+      if (data.simular) { if (bloqueio && data.envio) await (await import("./formatacao.server")).descartarEnvio(data.envio.id, data.envio.partes); return { simulacao: true as const, resumo: null, bloqueio, id: null }; }
+      if (bloqueio) throw new Error(bloqueio);
     }
     const id = data.envio?.id ?? crypto.randomUUID();
     const path = await guardarLinhas(`processamentos/${id}`, linhas);
@@ -270,7 +285,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
         throw new Error("A entrega mudou durante o salvamento. Reabra a entrega antes de complementar; nenhum preenchimento anterior foi substituído.");
       }
     }
-    return { id };
+    return { simulacao: false as const, resumo: resumoComplemento, bloqueio: "", id };
   });
 
 export const listarProcessamentos = createServerFn({ method: "GET" }).handler(async () => {

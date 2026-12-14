@@ -72,6 +72,8 @@ export const Route = createFileRoute("/formatacao")({
 import { baixarBytesLayout } from "@/lib/preencher-layout";
 import { baixarLinhasFonte, enviarLinhas, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
+import { ConferenciaComplemento, type Conferencia } from "@/components/ConferenciaComplemento";
+import { verificarChaveUnica } from "@/lib/formatacao";
 
 const SEP = "|||";
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
@@ -94,6 +96,7 @@ function Formatacao() {
   const obterLayout = useServerFn(linkLayout);
   const [chavesPorAba, setChavesPorAba] = useState<Record<string, string[]>>(inicial?.chavesPorAba ?? {});
   const [copiaPronta, setCopiaPronta] = useState<(() => void) | null>(null);
+  const [conferencia, setConferencia] = useState<Conferencia | null>(null);
   const recuperar = useServerFn(carregarProcessamentoAntigo);
   const recuperarConfiguracoes = useServerFn(carregarConfiguracoesProcessamento);
   const [antigo, setAntigo] = useState<Awaited<ReturnType<typeof carregarProcessamentoAntigo>> | null>(null);
@@ -384,14 +387,43 @@ function Formatacao() {
 
   async function aprovar() {
     if (!destino || !saida) return;
-    setCopiaPronta(null);
+    setCopiaPronta(null); setConferencia(null);
     setOcupado("salvar");
     const nome = `${destino.aba} - ${dist} - ${new Date().toLocaleDateString("pt-BR")}`;
     try {
       const inicioEnvio = Date.now();
       const envio = await enviarLinhas(saida.linhas as never, (partes) => prepararEnvio({ data: { partes } }), (feitas, total) => setProgresso({ etapa: "Enviando linhas compactadas", feitas, total, inicio: inicioEnvio }));
+      setProgresso({ etapa: "Conferindo a complementação", feitas: 0, total: 1, inicio: Date.now() });
+      const previa = await salvar({ data: { ...dadosSalvar(nome), envio, simular: true } });
+      if (previa.bloqueio) { setConferencia({ resumo: previa.resumo, bloqueio: previa.bloqueio, envio: null, nome }); avisarErro(previa.bloqueio); return; }
+      if (previa.resumo) { setConferencia({ resumo: previa.resumo, bloqueio: "", envio, nome }); return; }
+      await concluirSalvar(envio, nome);
+    } catch (e) {
+      avisarErro(e instanceof Error ? e.message : "Falha ao salvar.");
+    } finally {
+      setOcupado(""); setProgresso(null);
+    }
+  }
+
+  function dadosSalvar(nome: string) {
+    return { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino!.aba, frente: frentePorAba[destino!.aba] ?? 0, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, chaves: chavesPorAba[destino!.aba] ?? [], linhas: saida!.linhas.length };
+  }
+
+  async function confirmarConferencia() {
+    if (!conferencia?.envio) return;
+    const { envio, nome } = conferencia;
+    setOcupado("salvar");
+    try { await concluirSalvar(envio, nome); setConferencia(null); }
+    catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao salvar."); setConferencia(null); }
+    finally { setOcupado(""); setProgresso(null); }
+  }
+
+  async function concluirSalvar(envio: { id: string; partes: number }, nome: string) {
+    if (!destino) return;
+    {
       setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
-      const salvo = await salvar({ data: { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino.aba, frente: frentePorAba[destino.aba] ?? 0, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, chaves: chavesPorAba[destino.aba] ?? [], linhas: saida.linhas.length, envio } });
+      const salvo = await salvar({ data: { ...dadosSalvar(nome), envio } });
+      if (!salvo.id) throw new Error("O processamento não foi salvo.");
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
       qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
@@ -417,12 +449,14 @@ function Formatacao() {
       qc.invalidateQueries({ queryKey: ["entrega"] });
       qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
       toast.success("Preenchimento aprovado e salvo. A cópia do layout está pronta para baixar e a entrega foi atualizada.");
-    } catch (e) {
-      avisarErro(e instanceof Error ? e.message : "Falha ao salvar.");
-    } finally {
-      setOcupado(""); setProgresso(null);
     }
   }
+
+  useEffect(() => { setConferencia(null); }, [saida]);
+  const duplicidadeChave = useMemo(() => {
+    const chaves = destino ? chavesPorAba[destino.aba] ?? [] : [];
+    return saida && entregaId && chaves.length ? verificarChaveUnica(saida.linhas, chaves) : "";
+  }, [saida, entregaId, destino, chavesPorAba]);
 
   const usadas = useMemo(() => new Set(mapa.flatMap((m) => m.calculo ? m.calculo.operandos.flatMap((o) => "fonte" in o ? [o.fonte] : []) : m.origem ? [m.origem.fonte] : [])), [mapa]);
   const outras = fontes.filter((f) => f.id !== juncao.base);
@@ -706,7 +740,9 @@ function Formatacao() {
             <li>Avisos da prévia: {(saida.avisos?.length ?? 0) + (saida.semLigacao ? 1 : 0)} · Valores sem mapeamento: {saida.semMapeamento?.length ?? 0}{resultadoRoa ? ` · Críticas: ${resultadoRoa.achados.length}` : ""}</li>
           </ul>}
           {entregaId && <label className="m-3 block space-y-2 text-xs"><span>Chaves Aneel para complementar a aba (combinação única)</span><select aria-label="Chaves Aneel para complementar" multiple className={sel} value={chavesPorAba[destino.aba] ?? []} onChange={(e) => setChavesPorAba({ ...chavesPorAba, [destino.aba]: [...e.target.selectedOptions].map((o) => o.value) })}>{destino.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select><p className="text-muted-foreground">Ao complementar uma aba já aprovada, use as mesmas chaves. Valores existentes e linhas anteriores são preservados; conflitos impedem o salvamento.</p></label>}
-          <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado}>
+          {saida && entregaId && duplicidadeChave && <p role="alert" className="mx-3 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs">{duplicidadeChave}</p>}
+          {conferencia && <ConferenciaComplemento conferencia={conferencia} ocupado={!!ocupado} onConfirmar={confirmarConferencia} onCancelar={() => setConferencia(null)} />}
+          <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado || !!duplicidadeChave || !!conferencia?.envio}>
             {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar e salvar
           </Button>
         </div>}

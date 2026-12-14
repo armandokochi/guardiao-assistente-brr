@@ -87,3 +87,6 @@
 - Analysis completion lives in analise_rodadas, published only after all finding batches persist (including zero); UI and partial export use the latest ordered application, not the latest finding, and reject unfinished writes — prevents clean runs and old findings from misidentifying completion.
 
 - ROA excludes C8 entirely; Formatação and Análise share validarDataRoa for one ROA-DATA finding per absent/invalid DT_LCMTO, never compare it to closure. ROS closure checks require documented applicability; absent applicability creates no finding — prevents project milestones from becoming analytical-ledger errors.
+
+# Complementing approved tabs
+- Complementing an approved tab excludes pure-sequence rule fields (`camposGerados`) from conflict checks; approved rows keep their number, new rows continue from max+1, and the result must be 1..n. Save runs a server-side simulation first (`simular`) and shows the summary before confirmation — avoids false conflicts while never overwriting approved values.

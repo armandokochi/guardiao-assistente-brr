@@ -99,33 +99,110 @@ export function filtrarBaseComContagem(linhas: Linha[], filtros: FiltroBase[] = 
 export type ItemMapa = z.infer<typeof itemMapaSchema>;
 export type Juncao = z.infer<typeof juncaoSchema>;
 
-/** Complement by an explicit unique destination key; never replace approved values silently. */
-export function complementarLinhas(anteriores: Linha[], novas: Linha[], chaves: string[]): Linha[] {
-  if (!anteriores.length) return novas;
-  if (!chaves.length) throw new Error("Selecione a chave Aneel para complementar esta aba sem perder dados aprovados.");
-  const indexar = (linhas: Linha[]) => {
+export type ValorCelula = string | number | boolean | null;
+export type ConflitoComplemento = { chave: string; coluna: string; aprovado: ValorCelula; novo: ValorCelula };
+export type ResumoComplemento = {
+  colunasChave: string[]; gerados: string[]; preservadas: number; adicionadas: number; conflitos: number;
+  porColuna: Record<string, number>; amostra: ConflitoComplemento[];
+  chaveDuplicada: { aprovada: number; nova: number; exemplos: string[] }; chaveVazia: { aprovada: number; nova: number };
+  sequencia: { coluna: string; inicioNovas: number | null; fim: number | null }[]; problemasSequencia: string[];
+};
+const textoChave = (k: string) => (JSON.parse(k) as string[]).filter((v) => v !== "").join(" · ");
+const preenchido = (v: unknown) => v != null && String(v).trim() !== "";
+const celula = (v: unknown): ValorCelula => (v == null ? null : typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? v : String(v));
+
+/** Colunas cuja regra é só uma numeração sequencial: valor gerado, nunca critério de conflito. */
+export function camposGerados(mapa: { codigo: string; regra?: { passos: { tipo: string }[] } | null | undefined }[]): string[] {
+  return mapa.filter((m) => m.regra?.passos.length && m.regra.passos.every((p) => p.tipo === "sequencia")).map((m) => m.codigo);
+}
+
+/** Confere se a coluna gerada forma 1..n sem vazios, repetidos ou lacunas. */
+export function validarSequencia(linhas: Linha[], coluna: string): string[] {
+  const vistos = new Set<number>(); let vazios = 0, invalidos = 0; const repetidos: number[] = [];
+  for (const l of linhas) {
+    const v = l[coluna];
+    if (!preenchido(v)) { vazios++; continue; }
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1) { invalidos++; continue; }
+    if (vistos.has(n)) repetidos.push(n); else vistos.add(n);
+  }
+  const problemas: string[] = [];
+  if (vazios) problemas.push(`${coluna}: ${vazios} linha(s) sem número.`);
+  if (invalidos) problemas.push(`${coluna}: ${invalidos} valor(es) não são inteiros positivos.`);
+  if (repetidos.length) problemas.push(`${coluna}: ${repetidos.length} número(s) repetido(s), ex.: ${[...new Set(repetidos)].slice(0, 10).join(", ")}.`);
+  const faltantes: number[] = [];
+  for (let i = 1; i <= linhas.length && faltantes.length < 11; i++) if (!vistos.has(i)) faltantes.push(i);
+  if (!vazios && !invalidos && !repetidos.length && faltantes.length) problemas.push(`${coluna}: números faltantes na sequência 1..${linhas.length}, ex.: ${faltantes.slice(0, 10).join(", ")}.`);
+  return problemas;
+}
+
+/**
+ * Analisa a complementação sem lançar erro: chave, conflitos reais (colunas geradas fora da comparação)
+ * e numeração. Linhas aprovadas mantêm o número aprovado; novas continuam a partir do maior aprovado + 1.
+ */
+export function analisarComplemento(anteriores: Linha[], novas: Linha[], chaves: string[], gerados: string[] = []): { linhas: Linha[] | null; resumo: ResumoComplemento } {
+  const ger = new Set(gerados);
+  const resumo: ResumoComplemento = { colunasChave: chaves.filter((c) => !c.startsWith("__")), gerados, preservadas: anteriores.length, adicionadas: 0, conflitos: 0, porColuna: {}, amostra: [], chaveDuplicada: { aprovada: 0, nova: 0, exemplos: [] }, chaveVazia: { aprovada: 0, nova: 0 }, sequencia: [], problemasSequencia: [] };
+  const indexar = (linhas: Linha[], lado: "aprovada" | "nova") => {
     const idx = new Map<string, Linha>();
     for (const l of linhas) {
       const valores = chaves.map((c) => l[c]);
-      if (valores.some((v) => v == null || String(v).trim() === "")) throw new Error("Chave de complementação vazia. Revise as colunas escolhidas.");
+      if (valores.some((v) => !preenchido(v))) { resumo.chaveVazia[lado]++; continue; }
       const k = JSON.stringify(valores.map((v) => String(v).trim().toUpperCase()));
-      if (idx.has(k)) throw new Error("Chave de complementação duplicada. Escolha uma combinação única de colunas.");
+      if (idx.has(k)) { resumo.chaveDuplicada[lado]++; if (resumo.chaveDuplicada.exemplos.length < 10) resumo.chaveDuplicada.exemplos.push(textoChave(k)); continue; }
       idx.set(k, { ...l });
     }
     return idx;
   };
-  const out = indexar(anteriores);
-  for (const [k, nova] of indexar(novas)) {
+  const out = indexar(anteriores, "aprovada");
+  const novasIdx = indexar(novas, "nova");
+  if (resumo.chaveVazia.aprovada || resumo.chaveVazia.nova || resumo.chaveDuplicada.aprovada || resumo.chaveDuplicada.nova) return { linhas: null, resumo };
+  const maior = Object.fromEntries(gerados.map((c) => [c, anteriores.reduce((m, l) => { const n = Number(l[c]); return preenchido(l[c]) && Number.isFinite(n) ? Math.max(m, n) : m; }, 0)]));
+  const proximo = { ...maior };
+  for (const [k, nova] of novasIdx) {
     const antiga = out.get(k);
-    if (!antiga) { out.set(k, nova); continue; }
+    if (!antiga) {
+      for (const c of gerados) nova[c] = ++proximo[c]!;
+      out.set(k, nova); resumo.adicionadas++; continue;
+    }
     for (const [coluna, valor] of Object.entries(nova)) {
-      if (valor == null || String(valor).trim() === "") continue;
+      if (ger.has(coluna) || !preenchido(valor)) continue;
       const anterior = antiga[coluna];
-      if (anterior != null && String(anterior).trim() !== "" && String(anterior) !== String(valor)) throw new Error(`Conflito em ${coluna} na chave ${k}: o valor aprovado foi preservado. Revise a extração antes de complementar.`);
+      if (preenchido(anterior) && String(anterior) !== String(valor)) {
+        resumo.conflitos++; resumo.porColuna[coluna] = (resumo.porColuna[coluna] ?? 0) + 1;
+        if (resumo.amostra.length < 10) resumo.amostra.push({ chave: textoChave(k), coluna, aprovado: celula(anterior), novo: celula(valor) });
+        continue;
+      }
       antiga[coluna] = valor;
     }
   }
-  return [...out.values()];
+  const linhas = [...out.values()];
+  for (const c of gerados) {
+    resumo.sequencia.push({ coluna: c, inicioNovas: resumo.adicionadas ? maior[c]! + 1 : null, fim: proximo[c] || null });
+    resumo.problemasSequencia.push(...validarSequencia(linhas, c));
+  }
+  return { linhas: resumo.conflitos ? null : linhas, resumo };
+}
+
+const fmt = (v: unknown) => (preenchido(v) ? String(v) : "vazio");
+/** Mensagem completa dos bloqueios de uma complementação; vazia quando pode salvar. */
+export function mensagemBloqueioComplemento(r: ResumoComplemento): string {
+  const chave = r.colunasChave.join(" + ") || "chave fixa";
+  if (r.chaveVazia.aprovada || r.chaveVazia.nova) return `Chave de complementação vazia (${chave}): ${r.chaveVazia.aprovada} linha(s) aprovada(s) e ${r.chaveVazia.nova} da nova extração. Revise as colunas escolhidas.`;
+  if (r.chaveDuplicada.aprovada || r.chaveDuplicada.nova) return `Chave de complementação duplicada (${chave}): ${r.chaveDuplicada.aprovada} repetição(ões) na base aprovada e ${r.chaveDuplicada.nova} na nova extração, ex.: ${r.chaveDuplicada.exemplos.join("; ")}. Escolha uma combinação única de colunas.`;
+  if (r.conflitos) return `Conflito em ${r.conflitos} valor(es) na chave ${chave} (${Object.entries(r.porColuna).map(([c, n]) => `${c}: ${n}`).join(", ")}). Exemplos: ${r.amostra.map((a) => `[${a.chave}] ${a.coluna}: aprovado ${fmt(a.aprovado)} × novo ${fmt(a.novo)}`).join("; ")}. O valor aprovado foi preservado. Revise a extração antes de complementar.`;
+  if (r.problemasSequencia.length) return `Numeração inválida no resultado: ${r.problemasSequencia.join(" ")}`;
+  return "";
+}
+
+/** Complement by an explicit unique destination key; never replace approved values silently. */
+export function complementarLinhas(anteriores: Linha[], novas: Linha[], chaves: string[], gerados: string[] = []): Linha[] {
+  if (!anteriores.length) return novas;
+  if (!chaves.length) throw new Error("Selecione a chave Aneel para complementar esta aba sem perder dados aprovados.");
+  const { linhas, resumo } = analisarComplemento(anteriores, novas, chaves, gerados);
+  const msg = mensagemBloqueioComplemento(resumo);
+  if (msg || !linhas) throw new Error(msg || "Complementação bloqueada.");
+  return linhas;
 }
 
 export const idFonte = (arquivo: string, aba: string) => `${arquivo} › ${aba}`;
@@ -487,4 +564,19 @@ export function resumirFontes(fontes: Fonte[]) {
       const valores = f.linhas.slice(0, 2000).map((l) => chave(l[coluna])).filter(Boolean);
       return { coluna, amostrados: Math.min(f.linhas.length, 2000), preenchidos: valores.length, distintos: new Set(valores).size };
     }) }));
+}
+
+/** Aviso imediato quando a chave escolhida não é única (ou está vazia) na nova extração. */
+export function verificarChaveUnica(linhas: Linha[], chaves: string[]): string {
+  const vistos = new Set<string>(); const repetidas: string[] = []; let vazias = 0;
+  for (const l of linhas) {
+    const valores = chaves.map((c) => l[c]);
+    if (valores.some((v) => !preenchido(v))) { vazias++; continue; }
+    const k = valores.map((v) => String(v).trim().toUpperCase()).join(" · ");
+    if (vistos.has(k)) repetidas.push(k); else vistos.add(k);
+  }
+  const partes: string[] = [];
+  if (vazias) partes.push(`${vazias} linha(s) com a chave vazia`);
+  if (repetidas.length) partes.push(`${repetidas.length} repetição(ões), ex.: ${[...new Set(repetidas)].slice(0, 10).join("; ")}`);
+  return partes.length ? `A chave ${chaves.join(" + ")} não é única na nova extração: ${partes.join(" e ")}. Escolha uma combinação única antes de aprovar.` : "";
 }

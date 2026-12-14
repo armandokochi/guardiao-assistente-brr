@@ -62,13 +62,17 @@ export async function urlsEnvio(id: string, partes: number) {
   return urls;
 }
 /** Lê as partes enviadas pelo navegador e as remove depois. */
-export async function lerEnvio(id: string, partes: number) {
+export async function lerEnvio(id: string, partes: number, manter = false) {
   const { lerParte } = await import("./processamento-compacto");
   const linhas: import("./processamento-compacto").LinhaSalva[] = [];
   const caminhos = Array.from({ length: partes }, (_, i) => `envios/${id}/parte-${i + 1}.json.gz`);
   for (const p of caminhos) for (const l of lerParte(await baixarBytes(p))) linhas.push(l);
-  await supabaseAdmin.storage.from(BUCKET).remove(caminhos);
+  if (!manter) await supabaseAdmin.storage.from(BUCKET).remove(caminhos);
   return linhas;
+}
+/** Remove partes enviadas que não serão salvas. */
+export async function descartarEnvio(id: string, partes: number) {
+  await supabaseAdmin.storage.from(BUCKET).remove(Array.from({ length: partes }, (_, i) => `envios/${id}/parte-${i + 1}.json.gz`));
 }
 /** Para downloads no navegador: endereços das partes quando o caminho é um manifesto. */
 export async function linksLinhas(path: string): Promise<{ url: string; partes?: string[] }> {
