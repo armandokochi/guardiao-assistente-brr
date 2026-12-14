@@ -90,3 +90,14 @@ export function progressoLote(plano: PlanoLote) {
   const total = plano.grupos.reduce((t, g) => t + g.linhas, 0), feitas = plano.grupos.filter((g) => g.status === "aprovado").reduce((t, g) => t + g.linhas, 0);
   return { total, feitas, aprovados: plano.grupos.filter((g) => g.status === "aprovado").length, grupos: plano.grupos.length };
 }
+
+/** Antes de liberar o download: soma de linhas e de VL_TOT das partes igual ao total salvo. */
+export function validarSomaPartes(partes: { linhas: Record<string, unknown>[] }[], esperado: { linhas: number; vlTot?: number }, coluna = "VL_TOT"): string | null {
+  const linhas = partes.reduce((t, p) => t + p.linhas.length, 0);
+  if (linhas !== esperado.linhas) return `as partes somam ${linhas.toLocaleString("pt-BR")} linhas, mas o processamento salvo tem ${esperado.linhas.toLocaleString("pt-BR")}.`;
+  if (esperado.vlTot !== undefined) {
+    let soma = 0; for (const p of partes) for (const l of p.linhas) { const n = Number(l[coluna]); if (Number.isFinite(n)) soma += n; }
+    if (Math.abs(soma - esperado.vlTot) > 0.005 * Math.max(1, partes.length)) return `a soma de ${coluna} das partes (${soma.toFixed(2)}) difere do total (${esperado.vlTot.toFixed(2)}).`;
+  }
+  return null;
+}

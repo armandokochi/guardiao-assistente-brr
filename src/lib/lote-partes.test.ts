@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planejarGrupos, fontesDoGrupo, conferirRetomada, ehUltimoGrupo, somasC1Anteriores, validarIdeContinuo, proximoGrupo, assinaturaArquivo, LINHAS_POR_ARQUIVO_FRACIONADO, type PlanoLote } from "./lote-partes";
+import { validarSomaPartes, planejarGrupos, fontesDoGrupo, conferirRetomada, ehUltimoGrupo, somasC1Anteriores, validarIdeContinuo, proximoGrupo, assinaturaArquivo, LINHAS_POR_ARQUIVO_FRACIONADO, type PlanoLote } from "./lote-partes";
 import { partesExportacao } from "./processamento-compacto";
 import { criticasRoa, somasC1 } from "./criticas-roa";
 import type { Fonte } from "./formatacao";
@@ -63,5 +63,12 @@ describe("Processar em partes", () => {
     expect(validarIdeContinuo(partes)).toBeNull();
     ls[1_200_000] = { IDE_RO_ANALITICO: 5 };
     expect(validarIdeContinuo(partesExportacao(ls, "r", LINHAS_POR_ARQUIVO_FRACIONADO))).toContain("parte 2");
+  });
+  it("download só é liberado com linhas e VL_TOT das partes iguais ao total", () => {
+    const ls = Array.from({ length: 2_500 }, (_, i) => ({ IDE_RO_ANALITICO: i + 1, VL_TOT: 1.25 }));
+    const partes = partesExportacao(ls, "razao-analitico", 1_000);
+    expect(validarSomaPartes(partes, { linhas: 2_500, vlTot: 3_125 })).toBeNull();
+    expect(validarSomaPartes(partes.slice(0, 2), { linhas: 2_500, vlTot: 3_125 })).toContain("linhas");
+    expect(validarSomaPartes(partes, { linhas: 2_500, vlTot: 3_000 })).toContain("VL_TOT");
   });
 });

@@ -1,7 +1,7 @@
 import { ResumoConfiguracao } from "@/components/ResumoConfiguracao";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
 import { ProgressoLote } from "@/components/ProgressoLote";
-import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, LINHAS_POR_ARQUIVO_FRACIONADO, planejarGrupos, somasC1Anteriores, validarIdeContinuo, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
+import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, LINHAS_POR_ARQUIVO_FRACIONADO, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
 import { atualizarGrupoLote, criarLoteFracionado, obterLoteFracionado } from "@/lib/lote-fracionado.functions";
 import { partesExportacao } from "@/lib/processamento-compacto";
 import { autoVincular, avaliarVolumeLote, verificarChavesLigacoes, type RelatorioVinculo } from "@/lib/auto-vinculo";
@@ -81,7 +81,7 @@ import { baixarLinhasFonte, enviarBlocos, enviarLinhas, gerarArquivosLayout, typ
 import { BarraProgresso } from "@/components/BarraProgresso";
 import { ConferenciaComplemento, type Conferencia } from "@/components/ConferenciaComplemento";
 import { camposGerados, conflitosDecidiveis, mensagemBloqueioComplemento, verificarChaveUnica, type DecisaoComplemento } from "@/lib/formatacao";
-import { composicaoBlocos, conferirEmBlocos, type LinhaBloco } from "@/lib/complemento-blocos";
+import { cabeNoNavegador, composicaoBlocos, conferirEmBlocos, type LinhaBloco } from "@/lib/complemento-blocos";
 
 const SEP = "|||";
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
@@ -99,7 +99,7 @@ function Formatacao() {
   const salvar = useServerFn(salvarProcessamento);
   const prepararBlocos = useServerFn(prepararComplementoBlocos);
   const salvarBlocos = useServerFn(salvarComplementoBlocos);
-  const blocos = useRef<{ anteriorId: string; nome: string } | null>(null);
+  const blocos = useRef<{ anteriorId: string | null; nome: string } | null>(null);
   const prepararEnvio = useServerFn(prepararEnvioProcessamento);
   const [progresso, setProgresso] = useState<Progresso | null>(null);
   const listarE = useServerFn(listarEntregas);
@@ -440,7 +440,7 @@ function Formatacao() {
 
   function contextoBlocos() {
     const chaves = chavesPorAba[destino!.aba] ?? [];
-    return lote && grupoAtivo != null && entregaId && layout?.id && chaves.length ? { layoutId: layout.id, entregaId, aba: destino!.aba, frente: frentePorAba[destino!.aba] ?? 0, distribuidora: dist, chaves } : null;
+    return lote && grupoAtivo != null && entregaId && layout?.id ? { layoutId: layout.id, entregaId, aba: destino!.aba, frente: frentePorAba[destino!.aba] ?? 0, distribuidora: dist, chaves } : null;
   }
 
   /** Lê as partes aprovadas uma a uma e confere a complementação no navegador (chave + impressão digital). */
@@ -464,7 +464,9 @@ function Formatacao() {
     blocos.current = { anteriorId: local.prep.anteriorId, nome };
     const bloqueio = mensagemBloqueioComplemento(local.r.resumo);
     const decidivel = !!bloqueio && conflitosDecidiveis(local.r.resumo);
-    setConferencia({ resumo: local.r.resumo, bloqueio, envio: !bloqueio || decidivel ? { id: local.prep.anteriorId, partes: 0 } : null, nome, decidivel });
+    // 1º grupo (sem aprovado anterior): salva direto em blocos, sem conferência de complemento.
+    if (!local.prep.anteriorId && !bloqueio) { await concluirBlocos(nome, []); return true; }
+    setConferencia({ resumo: local.r.resumo, bloqueio, envio: !bloqueio || decidivel ? { id: local.prep.anteriorId ?? "", partes: 0 } : null, nome, decidivel });
     if (bloqueio) avisarErro(bloqueio);
     return true;
   }
@@ -533,7 +535,7 @@ function Formatacao() {
       const inicioGeracao = Date.now();
       const nomeBase = /^ROA$/i.test(destino.aba) ? "razao-analitico" : `${nome.replace(/[^\w-]+/g, "_")}_ANEEL`;
       const fracionado = !!lote && /^ROA$/i.test(destino.aba);
-      if (fracionado) { const erroIde = validarIdeContinuo(partesExportacao(dados[destino.aba] ?? [], nomeBase, LINHAS_POR_ARQUIVO_FRACIONADO)); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde}`); }
+      if (fracionado) { const ls = dados[destino.aba] ?? []; const partes = partesExportacao(ls, nomeBase, LINHAS_POR_ARQUIVO_FRACIONADO); let vl = 0; for (const l of ls) { const n = Number(l["VL_TOT"]); if (Number.isFinite(n)) vl += n; } const erroIde = validarIdeContinuo(partes) ?? validarSomaPartes(partes, { linhas: ls.length, vlTot: vl }); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde} O download não foi liberado.`); }
       const arquivos = await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? LINHAS_POR_ARQUIVO_FRACIONADO : undefined);
       const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
@@ -672,6 +674,13 @@ function Formatacao() {
   }
   async function processarGrupo(indice: number) {
     try {
+      const pl = (lote?.plano ?? (planoSalvo?.plano as PlanoLote | undefined) ?? planoNovo.plano);
+      if (pl) {
+        const g = pl.grupos[indice]; const aprovadas = pl.grupos.filter((x) => x.indice < indice).reduce((t, x) => t + x.linhas, 0);
+        const limite = (performance as Performance & { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit ?? null;
+        const m = cabeNoNavegador((g?.linhas ?? 0) + pl.fixas, aprovadas, limite);
+        if (!m.cabe) throw new Error(`O grupo ${indice + 1} precisa de cerca de ${m.estimadoMB.toLocaleString("pt-BR")} MB e o navegador permite ${m.limiteMB?.toLocaleString("pt-BR")} MB. Feche outras abas ou use um computador com mais memória; nada foi processado.`);
+      }
       let atual = lote;
       if (!atual) {
         if (planoSalvo) atual = { id: planoSalvo.id, revisao: planoSalvo.revisao, plano: planoSalvo.plano as PlanoLote };

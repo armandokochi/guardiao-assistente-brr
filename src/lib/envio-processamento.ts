@@ -17,11 +17,11 @@ export async function enviarLinhas(linhas: LinhaSalva[], preparar: (n: number) =
 }
 
 /** Envia blocos já formados (uma parte por bloco, sem redividir), para o complemento em blocos. */
-export async function enviarBlocos(blocos: LinhaSalva[][], preparar: (n: number) => Promise<{ id: string; urls: string[] }>, progresso?: (feitas: number, total: number) => void) {
+export async function enviarBlocos(blocos: (() => LinhaSalva[])[], preparar: (n: number) => Promise<{ id: string; urls: string[] }>, progresso?: (feitas: number, total: number) => void) {
   const { gzipSync, strToU8 } = await import("fflate");
   const { id, urls } = await preparar(blocos.length);
   for (let i = 0; i < blocos.length; i++) {
-    const corpo = gzipSync(strToU8(JSON.stringify(compactar(blocos[i]!))), { level: 6 });
+    const corpo = gzipSync(strToU8(JSON.stringify(compactar(blocos[i]!()))), { level: 6 });
     const r = await fetch(urls[i]!, { method: "PUT", headers: { "content-type": "application/gzip", "x-upsert": "false" }, body: corpo as BlobPart });
     if (!r.ok) throw new Error("Não foi possível enviar as linhas do processamento. Nada foi salvo.");
     progresso?.(i + 1, blocos.length);

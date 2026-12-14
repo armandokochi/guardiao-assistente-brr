@@ -3,7 +3,7 @@ import { z } from "zod";
 import { estruturaSchema } from "./layout-aneel";
 import { camposGerados, type DecisaoComplemento, type ItemMapa, type Juncao, itemMapaSchema } from "./formatacao";
 import { conferirParteReescrita, somarCobertura, type ItemComposicao, type LinhaBloco } from "./complemento-blocos";
-import { lerParte, type Manifesto } from "./processamento-compacto";
+import { fatiasParte, type Manifesto } from "./processamento-compacto";
 
 const BUCKET = "planilhas";
 type Usuario = { userId: string; displayName?: string | null };
@@ -13,6 +13,9 @@ async function baixar(path: string) {
   if (error || !data) throw new Error("Uma parte do processamento aprovado está indisponível.");
   return new Uint8Array(await data.arrayBuffer());
 }
+const fatias = fatiasParte;
+const lerParte = (bytes: Uint8Array) => { const out: LinhaBloco[] = []; for (const f of fatias(bytes)) out.push(...(f as LinhaBloco[])); return out; };
+
 async function lerManifestoCompleto(path: string): Promise<Manifesto & { maior?: Record<string, Record<string, number>> }> {
   if (!path.endsWith(".manifest.json")) throw new Error("O processamento aprovado usa o formato antigo; use a conferência completa.");
   const m = JSON.parse(new TextDecoder().decode(await baixar(path)));
@@ -52,7 +55,9 @@ async function resolver(d: Contexto) {
 /** Prepara a conferência em blocos: endereços temporários de cada parte aprovada; não lê nenhuma linha. */
 export async function prepararBlocos(d: Contexto) {
   const r = await resolver(d);
-  if (r.fixa || !r.anterior?.dados_path?.endsWith(".manifest.json") || !d.chaves.length) return { usar: false as const };
+  if (r.fixa) return { usar: false as const };
+  if (!r.anterior) return { usar: true as const, anteriorId: null, frente: r.frente, frentePadrao: r.nomesFrentes[0]!, linhas: 0, urls: [] as string[] };
+  if (!r.anterior.dados_path?.endsWith(".manifest.json") || !d.chaves.length) return { usar: false as const };
   const { link } = await import("./formatacao.server");
   const m = await lerManifestoCompleto(r.anterior.dados_path);
   const urls: string[] = [];
@@ -61,7 +66,7 @@ export async function prepararBlocos(d: Contexto) {
 }
 
 export type DadosBlocos = Contexto & {
-  nome: string; arquivos: string[]; juncao: Juncao; mapa: ItemMapa[]; anteriorId: string;
+  nome: string; arquivos: string[]; juncao: Juncao; mapa: ItemMapa[]; anteriorId: string | null;
   envio: { id: string; partes: number }; composicao: ItemComposicao[]; decisoes: DecisaoComplemento[];
 };
 
@@ -72,8 +77,8 @@ export type DadosBlocos = Contexto & {
  */
 export async function salvarBlocos(d: DadosBlocos, user: Usuario, medirCobertura: typeof import("./entregas").medirCobertura) {
   const r = await resolver(d);
-  if (r.fixa || !r.anterior?.dados_path || r.anterior.id !== d.anteriorId) throw new Error("A entrega mudou durante a conferência. Refaça a conferência; nenhum preenchimento anterior foi substituído.");
-  const m = await lerManifestoCompleto(r.anterior.dados_path);
+  if (r.fixa || (r.anterior?.id ?? null) !== d.anteriorId || (r.anterior && !r.anterior.dados_path)) throw new Error("A entrega mudou durante a conferência. Refaça a conferência; nenhum preenchimento anterior foi substituído.");
+  const m: Manifesto & { maior?: Record<string, Record<string, number>> } = r.anterior ? await lerManifestoCompleto(r.anterior.dados_path!) : { formato: "partes-v1", linhas: 0, partes: [], maior: {} };
   const gerados = camposGerados(d.mapa);
   // Composição: cada parte aprovada aparece uma vez, em ordem; as novas vêm depois.
   const aprovadas = d.composicao.filter((c) => c.tipo !== "nova");
@@ -84,18 +89,19 @@ export async function salvarBlocos(d: DadosBlocos, user: Usuario, medirCobertura
   const cfg = await configAbaLayout(d.layoutId, d.aba, r.destino.colunas.map((c) => c.codigo));
   const colunasFrentes = Object.fromEntries(r.regioes.map((f) => [f.nome, f.colunas]));
   const medir = (linhas: LinhaBloco[]) => medirCobertura(r.destino, linhas, r.nomesFrentes, colunasFrentes, cfg.vaziosEsperados);
-  const base = r.anterior.cobertura as ReturnType<typeof medir> | null;
-  const usarDelta = !!base && typeof base.linhas === "number" && base.linhas === m.linhas && base.vaziosChave === medir([]).vaziosChave;
-  let cobertura = usarDelta ? base! : medir([]);
+  const base = (r.anterior?.cobertura ?? null) as ReturnType<typeof medir> | null;
+  const usarDelta = !r.anterior || !!base && typeof base.linhas === "number" && base.linhas === m.linhas && base.vaziosChave === medir([]).vaziosChave;
+  let cobertura = r.anterior && usarDelta ? base! : medir([]);
   // Maior número gerado aprovado: do manifesto ou lendo as partes uma a uma (memória limitada a uma parte).
-  const maior: Record<string, number> = Object.fromEntries(gerados.map((c) => [c, m.maior?.[r.frente]?.[c] ?? NaN]));
+  const maior: Record<string, number> = Object.fromEntries(gerados.map((c) => [c, r.anterior ? m.maior?.[r.frente]?.[c] ?? NaN : 0]));
   const precisaLer = !usarDelta || gerados.some((c) => !Number.isFinite(maior[c]));
   if (precisaLer) {
     for (const c of gerados) maior[c] = 0;
     for (const p of m.partes) {
-      const linhas = lerParte(await baixar(p));
+      for (const linhas of fatias(await baixar(p))) {
       for (const l of linhas) if ((l["__frente"] ?? r.nomesFrentes[0]) === r.frente) for (const c of gerados) { const n = Number(l[c]); if (Number.isFinite(n) && l[c] != null && String(l[c]).trim() !== "") maior[c] = Math.max(maior[c]!, n); }
       if (!usarDelta) cobertura = somarCobertura(cobertura, medir(linhas));
+      }
     }
   }
   const caminho = (n: number) => `envios/${d.envio.id}/parte-${n}.json.gz`;
@@ -106,20 +112,23 @@ export async function salvarBlocos(d: DadosBlocos, user: Usuario, medirCobertura
   for (const [pos, c] of d.composicao.entries()) {
     if (c.tipo === "reaproveitada") { partes.push(m.partes[c.indice]!); continue; }
     enviada++;
-    const linhas = lerParte(await baixar(caminho(enviada)));
+    const bytesEnvio = await baixar(caminho(enviada));
     if (c.tipo === "reescrita") {
+      const linhas = lerParte(bytesEnvio);
       const antigas = lerParte(await baixar(m.partes[c.indice]!));
       const conf = conferirParteReescrita(antigas, linhas, d.chaves, r.frente, r.nomesFrentes[0]!, gerados, d.decisoes);
       if (conf.erro) throw new Error(`${conf.erro} Nada foi salvo; o preenchimento aprovado continua o mesmo.`);
       decididos.push(...conf.decididos);
       if (usarDelta) cobertura = somarCobertura(somarCobertura(cobertura, medir(antigas), -1), medir(linhas));
     } else {
-      for (const l of linhas) {
-        if (l["__frente"] !== r.frente) throw new Error("Uma linha nova não pertence à frente selecionada. Nada foi salvo.");
-        for (const g of gerados) { if (Number(l[g]) !== ++proximo[g]!) throw new Error(`Numeração de ${g} das linhas novas não continua do maior aprovado + 1 (esperado ${proximo[g]}). Nada foi salvo.`); }
+      for (const linhas of fatias(bytesEnvio)) {
+        for (const l of linhas) {
+          if (l["__frente"] !== r.frente) throw new Error("Uma linha nova não pertence à frente selecionada. Nada foi salvo.");
+          for (const g of gerados) { if (Number(l[g]) !== ++proximo[g]!) throw new Error(`Numeração de ${g} das linhas novas não continua do maior aprovado + 1 (esperado ${proximo[g]}). Nada foi salvo.`); }
+        }
+        linhasNovas += linhas.length;
+        cobertura = somarCobertura(cobertura, medir(linhas));
       }
-      linhasNovas += linhas.length;
-      if (usarDelta || precisaLer) cobertura = somarCobertura(cobertura, medir(linhas));
     }
     mover.push([caminho(enviada), `${novaFinal}/parte-${pos + 1}.json.gz`]);
     partes.push(`${novaFinal}/parte-${pos + 1}.json.gz`);
@@ -130,15 +139,15 @@ export async function salvarBlocos(d: DadosBlocos, user: Usuario, medirCobertura
   for (const [de, para] of mover) { const { error } = await supabaseAdmin.storage.from(BUCKET).move(de, para); if (error) throw new Error("Não foi possível gravar as partes do complemento. Nada foi salvo; o preenchimento aprovado continua o mesmo."); }
   const total = m.linhas + linhasNovas;
   const { guardar } = await import("./formatacao.server");
-  const manifesto = { formato: "partes-v1", linhas: total, partes, maior: { ...(m.maior ?? {}), [r.frente]: proximo }, reaproveitadas: d.composicao.filter((c) => c.tipo === "reaproveitada").length, anterior: r.anterior.id };
+  const manifesto = { formato: "partes-v1", linhas: total, partes, maior: { ...(m.maior ?? {}), [r.frente]: proximo }, reaproveitadas: d.composicao.filter((c) => c.tipo === "reaproveitada").length, anterior: r.anterior?.id ?? null };
   const path = await guardar(`${novaFinal}.manifest.json`, new TextEncoder().encode(JSON.stringify(manifesto)), "application/json");
   let mapa = d.mapa;
-  const mapaAnterior = z.array(itemMapaSchema).safeParse(r.anterior.mapeamento);
+  const mapaAnterior = z.array(itemMapaSchema).safeParse(r.anterior?.mapeamento);
   if (mapaAnterior.success) mapa = d.mapa.map((x) => { const antigo = mapaAnterior.data.find((a) => a.codigo === x.codigo); return !x.origem && !x.calculo && antigo && (antigo.origem || antigo.calculo) ? { ...antigo, justificativa: `Preenchimento herdado de ${r.anterior!.id} (${r.anterior!.dados_path}). ${antigo.justificativa ?? ""}`.slice(0, 1000) } : x; });
   const id = d.envio.id;
   const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
-    id, layout_id: d.layoutId, aba: d.aba, distribuidora: d.distribuidora, nome: d.nome, arquivos: [...new Set([...r.anterior.arquivos, ...d.arquivos])],
-    juncao: d.juncao, mapeamento: mapa, linhas: total, dados_path: path, entrega_id: d.entregaId, criado_por: user.displayName ?? user.userId, processamento_anterior_id: r.anterior.id,
+    id, layout_id: d.layoutId, aba: d.aba, distribuidora: d.distribuidora, nome: d.nome, arquivos: [...new Set([...(r.anterior?.arquivos ?? []), ...d.arquivos])],
+    juncao: d.juncao, mapeamento: mapa, linhas: total, dados_path: path, entrega_id: d.entregaId, criado_por: user.displayName ?? user.userId, processamento_anterior_id: r.anterior?.id ?? null,
     cobertura, chaves_complementacao: d.chaves, chaves_por_frente: r.chavesPorFrente,
   });
   if (error) throw new Error("Falha ao salvar o processamento.");

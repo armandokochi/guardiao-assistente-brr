@@ -49,3 +49,14 @@ export function partesExportacao<T>(linhas: T[], nomeBase: string, porArquivo = 
   for (let i = 0; i < linhas.length; i += porArquivo) out.push({ nome: `${base}-pt${out.length + 1}.xlsx`, linhas: linhas.slice(i, i + porArquivo) });
   return out;
 }
+/** Lê uma parte compactada e a entrega em fatias de objetos (5 mil linhas): memória limitada a uma parte compacta. */
+export function* fatiasParte(bytes: Uint8Array, tamanho = 1_000): Generator<LinhaSalva[]> {
+  let texto: string | null = strFromU8(gunzipSync(bytes));
+  const p = JSON.parse(texto) as ParteCompacta; texto = null;
+  if (p?.formato !== "colunar-v1" || !Array.isArray(p.colunas) || !Array.isArray(p.linhas)) throw new Error("Parte do processamento em formato desconhecido.");
+  for (let i = 0; i < p.linhas.length; i += tamanho) {
+    const fatia = p.linhas.slice(i, i + tamanho).map((v) => { const o: LinhaSalva = {}; p.colunas.forEach((c, j) => { if (j < v.length) o[c] = v[j] ?? null; }); return o; });
+    for (let k = i; k < Math.min(i + tamanho, p.linhas.length); k++) (p.linhas as unknown[])[k] = null; // libera a parte compacta conforme avança
+    yield fatia;
+  }
+}

@@ -1,4 +1,4 @@
-import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
+import { unzipSync, zipSync, strFromU8, strToU8, Zip, ZipDeflate } from "fflate";
 import * as XLSX from "xlsx";
 import type { AbaLayout } from "./layout-aneel";
 import { lerEstrutura, frentesLayout, valorFixoModelo } from "./layout-aneel";
@@ -36,6 +36,8 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
   const totalLinhas = layout.reduce((t, a) => t + (dados[a.aba]?.length ?? 0), 0);
   let feitas = 0;
   const zip = unzipSync(modelo);
+  /** Abas com linhas novas: pedaços de texto gravados no ZIP por fluxo, sem montar uma string única (limite ~512 MB). */
+  const fluxos = new Map<string, string[]>();
   const workbook = zip["xl/workbook.xml"], rels = zip["xl/_rels/workbook.xml.rels"];
   if (!workbook || !rels) throw new Error("O layout deve ser um arquivo XLSX válido.");
   const wb = XLSX.read(modelo, { type: "array", cellStyles: true });
@@ -243,17 +245,41 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
       dim.setAttribute("ref", XLSX.utils.encode_range(range));
     }
     if (alterada) {
-      let texto = new XMLSerializer().serializeToString(doc);
+      const texto = new XMLSerializer().serializeToString(doc);
+      const pedacos: string[] = []; let resto = texto;
       for (const [prox, m] of marcadores) {
+        const marca = `<!--${m}-->`; const k = resto.indexOf(marca);
+        if (k < 0) throw new Error("Falha ao montar as linhas novas do layout.");
+        pedacos.push(resto.slice(0, k));
         const grupo = novasPorPosicao.get(prox)!.sort((x, y) => x.numero - y.numero);
-        const partes: string[] = []; for (const g of grupo) partes.push(g.xml);
-        texto = texto.replace(`<!--${m}-->`, () => partes.join(""));
+        for (const g of grupo) pedacos.push(g.xml);
+        resto = resto.slice(k + marca.length);
       }
+      pedacos.push(resto);
       novasPorPosicao.clear();
-      zip[path] = strToU8(texto);
+      fluxos.set(path, pedacos);
     }
   }
-  return zipSync(zip);
+  return fluxos.size ? zipPorFluxo(zip, fluxos) : zipSync(zip);
+}
+
+/** Grava o ZIP com as abas grandes comprimidas por fluxo (blocos de ~4 MB); a saída comprimida é bem menor. */
+function zipPorFluxo(zip: Record<string, Uint8Array>, fluxos: Map<string, string[]>): Uint8Array {
+  const saida: Uint8Array[] = []; let erro: Error | null = null;
+  const z = new Zip((e, dado) => { if (e) erro = e; else saida.push(dado); });
+  for (const [nome, bytes] of Object.entries(zip)) {
+    const f = new ZipDeflate(nome, { level: 6 }); z.add(f);
+    const pedacos = fluxos.get(nome);
+    if (!pedacos) { f.push(bytes, true); continue; }
+    let buf = "";
+    for (const p of pedacos) { buf += p; if (buf.length > 4_000_000) { f.push(strToU8(buf)); buf = ""; } }
+    f.push(strToU8(buf), true);
+  }
+  z.end();
+  if (erro) throw erro;
+  const total = saida.reduce((t, b) => t + b.length, 0); const out = new Uint8Array(total); let o = 0;
+  for (const b of saida) { out.set(b, o); o += b.length; }
+  return out;
 }
 
 export function baixarCopiaLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string) {

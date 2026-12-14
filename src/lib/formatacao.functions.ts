@@ -302,7 +302,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
   });
 
 const contextoBlocos = {
-  layoutId: z.string().uuid(), entregaId: z.string().uuid(), aba: z.string().max(120), frente: z.number().int().min(0).max(199), distribuidora: z.string().max(200), chaves: z.array(z.string().max(120)).min(1).max(10),
+  layoutId: z.string().uuid(), entregaId: z.string().uuid(), aba: z.string().max(120), frente: z.number().int().min(0).max(199), distribuidora: z.string().max(200), chaves: z.array(z.string().max(120)).max(10),
 };
 /** Complemento em blocos: devolve só os endereços das partes aprovadas (sem ler linhas no servidor). */
 export const prepararComplementoBlocos = createServerFn({ method: "POST" })
@@ -318,7 +318,7 @@ const valorCelula = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 export const salvarComplementoBlocos = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
     ...contextoBlocos, nome: z.string().trim().min(1).max(200), arquivos: z.array(z.string().max(300)).max(30), juncao: juncaoSchema, mapa: z.array(itemMapaSchema).max(400),
-    anteriorId: z.string().uuid(), envio: z.object({ id: z.string().uuid(), partes: z.number().int().min(0).max(200) }),
+    anteriorId: z.string().uuid().nullable(), envio: z.object({ id: z.string().uuid(), partes: z.number().int().min(0).max(200) }),
     composicao: z.array(z.discriminatedUnion("tipo", [z.object({ tipo: z.literal("reaproveitada"), indice: z.number().int().min(0) }), z.object({ tipo: z.literal("reescrita"), indice: z.number().int().min(0) }), z.object({ tipo: z.literal("nova") })])).max(400),
     decisoes: z.array(z.object({ chave: z.string().max(2000), coluna: z.string().max(120), aprovado: valorCelula, novo: valorCelula, decisao: z.literal("usar_origem"), motivo: z.string().trim().min(5).max(1000) })).max(500).default([]),
   }).parse(d))

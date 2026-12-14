@@ -33,8 +33,9 @@ export type ResultadoBlocos = {
   resumo: ResumoComplemento;
   /** Partes aprovadas com alguma célula alterada (decisão ou preenchimento de vazio), reescritas inteiras. */
   reescritas: Map<number, LinhaBloco[]>;
-  /** Linhas novas já numeradas, na ordem da extração; null quando a conferência bloqueia. */
+  /** Linhas novas (referências da extração, sem cópia), na ordem; numeradas a partir de maior + 1 ao montar os blocos. null quando bloqueia. */
   novas: LinhaBloco[] | null;
+  frente: string;
   maior: Record<string, number>;
   linhasAnteriores: number;
   /** A base aprovada tem linhas de outras frentes: use a conferência completa. */
@@ -54,7 +55,7 @@ export async function conferirEmBlocos(op: {
 }): Promise<ResultadoBlocos> {
   const ger = new Set(op.gerados);
   const resumo = resumoComplementoVazio(op.chaves.filter((c) => c !== "__frente"), op.gerados, 0);
-  const indice = new Map<string, { parte: number; fp: string }>();
+  const indice = new Map<string, string>(); // chave → "parte|impressão" (sem objeto por linha)
   const maior: Record<string, number> = Object.fromEntries(op.gerados.map((c) => [c, 0]));
   const seqs = op.gerados.map((c) => new SequenciaGerada(c));
   let linhasAnteriores = 0, outrasFrentes = false;
@@ -69,14 +70,18 @@ export async function conferirEmBlocos(op: {
       const k = chaveComFrente(l, op.chaves, op.frente);
       if (!k) { resumo.chaveVazia.aprovada++; continue; }
       if (indice.has(k)) { dup("aprovada", k); continue; }
-      indice.set(k, { parte: i, fp: impressaoDigital(l, ger) });
+      indice.set(k, `${i}|${impressaoDigital(l, ger)}`);
       op.gerados.forEach((c, j) => { seqs[j]!.adicionar(l[c]); const n = Number(l[c]); if (celulaPreenchida(l[c]) && Number.isFinite(n)) maior[c] = Math.max(maior[c]!, n); });
     }
   }
-  const vazio = (): ResultadoBlocos => ({ resumo, reescritas: new Map(), novas: null, maior, linhasAnteriores, outrasFrentes, medidas });
+  const vazio = (): ResultadoBlocos => ({ resumo, reescritas: new Map(), novas: null, frente: op.frente, maior, linhasAnteriores, outrasFrentes, medidas });
   if (outrasFrentes) return vazio();
   const novasIdx = new Map<string, LinhaBloco>();
+  const semChave = !op.chaves.filter((c) => c !== "__frente").length;
+  if (semChave && op.totalPartes) throw new Error("Selecione a chave Aneel para complementar esta aba sem perder dados aprovados.");
+  let seq = 0;
   for (const l of op.novas) {
+    if (semChave) { novasIdx.set(String(seq++), l); continue; }
     const k = chaveComFrente(l, op.chaves, op.frente);
     if (!k) { resumo.chaveVazia.nova++; continue; }
     if (novasIdx.has(k)) { dup("nova", k); continue; }
@@ -88,9 +93,10 @@ export async function conferirEmBlocos(op: {
   const proximo = { ...maior };
   for (const [k, nova] of novasIdx) {
     const e = indice.get(k);
-    if (!e) { const n: LinhaBloco = { ...nova, __frente: op.frente }; for (const c of op.gerados) n[c] = ++proximo[c]!; novas.push(n); resumo.adicionadas++; continue; }
-    if (impressaoDigital(nova, ger) === e.fp) { medidas.iguais++; continue; }
-    let m = tocadas.get(e.parte); if (!m) tocadas.set(e.parte, (m = new Map())); m.set(k, nova);
+    if (!e) { for (const c of op.gerados) ++proximo[c]!; novas.push(nova); resumo.adicionadas++; continue; }
+    const sep = e.indexOf("|"); const parte = Number(e.slice(0, sep));
+    if (impressaoDigital(nova, ger) === e.slice(sep + 1)) { medidas.iguais++; continue; }
+    let m = tocadas.get(parte); if (!m) tocadas.set(parte, (m = new Map())); m.set(k, nova);
   }
   indice.clear();
   const porDecisao = new Map((op.decisoes ?? []).map((d) => [idDecisaoComplemento(d), d]));
@@ -104,21 +110,32 @@ export async function conferirEmBlocos(op: {
   }
   resumo.decisoesDesatualizadas = (op.decisoes ?? []).filter((d) => !usadas.has(idDecisaoComplemento(d))).length;
   op.gerados.forEach((c, j) => {
-    for (const n of novas) seqs[j]!.adicionar(n[c]);
+    for (let n = 1; n <= novas.length; n++) seqs[j]!.adicionar(maior[c]! + n);
     resumo.sequencia.push({ coluna: c, inicioNovas: resumo.adicionadas ? maior[c]! + 1 : null, fim: proximo[c] || null });
     resumo.problemasSequencia.push(...seqs[j]!.problemas());
   });
   const bloqueia = resumo.conflitos || resumo.decisoesDesatualizadas;
-  return { resumo, reescritas: bloqueia ? new Map() : reescritas, novas: bloqueia ? null : novas, maior, linhasAnteriores, outrasFrentes, medidas };
+  return { resumo, reescritas: bloqueia ? new Map() : reescritas, novas: bloqueia ? null : novas, frente: op.frente, maior, linhasAnteriores, outrasFrentes, medidas };
 }
 
-/** Ordem final: partes aprovadas (reaproveitadas ou reescritas) e depois as novas em partes de 50 mil. */
-export function composicaoBlocos(totalPartes: number, r: Pick<ResultadoBlocos, "reescritas" | "novas">, porParte = LINHAS_POR_PARTE): { composicao: ItemComposicao[]; blocos: LinhaBloco[][] } {
-  const composicao: ItemComposicao[] = []; const blocos: LinhaBloco[][] = [];
-  for (let i = 0; i < totalPartes; i++) { const re = r.reescritas.get(i); if (re) { composicao.push({ tipo: "reescrita", indice: i }); blocos.push(re); } else composicao.push({ tipo: "reaproveitada", indice: i }); }
-  const novas = r.novas ?? [];
-  for (let i = 0; i < novas.length; i += porParte) { composicao.push({ tipo: "nova" }); blocos.push(novas.slice(i, i + porParte)); }
+/** Ordem final: partes aprovadas (reaproveitadas ou reescritas) e depois as novas em partes de 50 mil, montadas uma a uma. */
+export function composicaoBlocos(totalPartes: number, r: Pick<ResultadoBlocos, "reescritas" | "novas" | "maior" | "frente">, porParte = LINHAS_POR_PARTE): { composicao: ItemComposicao[]; blocos: (() => LinhaBloco[])[] } {
+  const composicao: ItemComposicao[] = []; const blocos: (() => LinhaBloco[])[] = [];
+  for (let i = 0; i < totalPartes; i++) { const re = r.reescritas.get(i); if (re) { composicao.push({ tipo: "reescrita", indice: i }); blocos.push(() => re); } else composicao.push({ tipo: "reaproveitada", indice: i }); }
+  const novas = r.novas ?? []; const gerados = Object.keys(r.maior);
+  for (let i = 0; i < novas.length; i += porParte) {
+    const ini = i;
+    composicao.push({ tipo: "nova" });
+    blocos.push(() => novas.slice(ini, ini + porParte).map((l, j) => { const n: LinhaBloco = { ...l, __frente: r.frente }; for (const c of gerados) n[c] = r.maior[c]! + ini + j + 1; return n; }));
+  }
   return { composicao, blocos };
+}
+
+/** Estimativa de memória do navegador para um grupo (calibrada pelas medições): avisa antes de iniciar. */
+export function cabeNoNavegador(linhasGrupo: number, linhasAprovadas: number, limiteHeap: number | null): { cabe: boolean; estimadoMB: number; limiteMB: number | null } {
+  const estimado = linhasGrupo * 2_600 + linhasAprovadas * 220 + 300 * 1048576;
+  const mb = (b: number) => Math.round(b / 1048576);
+  return { cabe: !limiteHeap || estimado < limiteHeap * 0.85, estimadoMB: mb(estimado), limiteMB: limiteHeap ? mb(limiteHeap) : null };
 }
 
 /**

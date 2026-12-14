@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { analisarComplemento, mensagemBloqueioComplemento, type DecisaoComplemento } from "./formatacao";
-import { composicaoBlocos, conferirEmBlocos, conferirParteReescrita, impressaoDigital, somarCobertura, type LinhaBloco } from "./complemento-blocos";
+import { cabeNoNavegador, composicaoBlocos, conferirEmBlocos, conferirParteReescrita, impressaoDigital, somarCobertura, type LinhaBloco } from "./complemento-blocos";
 import { medirCobertura } from "./entregas";
 import type { AbaLayout } from "./layout-aneel";
 
@@ -40,7 +40,7 @@ describe("Complemento em blocos", () => {
     expect(lidas).toEqual([0, 1, 2, 0]);
     const { composicao, blocos: env } = composicaoBlocos(3, r, 500);
     expect(composicao.map((c) => c.tipo)).toEqual(["reescrita", "reaproveitada", "reaproveitada", "nova", "nova"]);
-    const final = [...env[0]!, ...emPartes(ap, 1_000)[1]!, ...emPartes(ap, 1_000)[2]!, ...env.slice(1).flat()];
+    const final = [...env[0]!(), ...emPartes(ap, 1_000)[1]!, ...emPartes(ap, 1_000)[2]!, ...env.slice(1).flatMap((b) => b())];
     expect(final.map((l) => ({ ...l, __frente: F }))).toEqual(completo.linhas!.map((l) => ({ ...l, __frente: F })));
     expect(final.map((l) => l["IDE_RO_ANALITICO"])).toEqual(Array.from({ length: 3_200 }, (_, i) => i + 1));
   });
@@ -63,6 +63,23 @@ describe("Complemento em blocos", () => {
     expect(conferirParteReescrita(partes[1]!, re, CH, F, F, G, []).erro).toContain("sem decisão explícita");
     const ideMudado = re.map((l, i) => (i === 3 ? { ...l, IDE_RO_ANALITICO: 9 } : l));
     expect(conferirParteReescrita(partes[1]!, ideMudado, CH, F, F, G, [d]).erro).toContain("IDE_RO_ANALITICO");
+  });
+
+  it("1º grupo sem aprovado anterior numera 1..N em blocos, sem copiar as linhas da extração", async () => {
+    const novas = Array.from({ length: 1_200 }, (_, i) => semIde(linha(i + 1)));
+    const { r } = await blocos([], novas);
+    expect(mensagemBloqueioComplemento(r.resumo)).toBe("");
+    expect(r.novas![0]).toBe(novas[0]); // referência, não cópia
+    const { composicao, blocos: b } = composicaoBlocos(0, r, 500);
+    expect(composicao).toEqual([{ tipo: "nova" }, { tipo: "nova" }, { tipo: "nova" }]);
+    expect(b.flatMap((f) => f()).map((l) => l["IDE_RO_ANALITICO"])).toEqual(Array.from({ length: 1_200 }, (_, i) => i + 1));
+    expect(novas[0]!["IDE_RO_ANALITICO"]).toBeUndefined(); // extração intocada
+  });
+
+  it("avisa antes de iniciar um grupo que não cabe na memória do navegador", () => {
+    expect(cabeNoNavegador(950_000, 2_850_000, 4 * 1024 ** 3).cabe).toBe(true);
+    expect(cabeNoNavegador(1_500_000, 2_850_000, 2 * 1024 ** 3).cabe).toBe(false);
+    expect(cabeNoNavegador(1_500_000, 0, null).cabe).toBe(true);
   });
 
   it("chave repetida na extração nova bloqueia", async () => {

@@ -3,7 +3,7 @@
 - [x] Medido no navegador com 2 grupos simulados (194.269 + 607.205 linhas).
 - [ ] Piloto real com 2 grupos pelo Luis (aprovar e salvar + complementação, com login).
 - [x] Complementação em blocos (chave + impressão digital, partes reaproveitadas) e teste da C1 com obra em dois grupos.
-- [ ] Salvamento do 1º grupo ainda carrega o grupo inteiro no servidor (~3,4 GB medidos para 950 mil linhas) — proposta de levar também ao caminho em blocos aguarda aprovação.
+- [x] 1º grupo salvo em blocos; download por fluxo com partes de 1.000.000; validação de IDE, linhas e VL_TOT antes do download; aviso de memória antes do grupo.
 - [ ] Análise/Risco de glosa paginados por parte — proposta para depois do piloto.
 - [ ] Confirmar com a Contabilidade a regra formal da Aneel para várias partes do ROA.
 

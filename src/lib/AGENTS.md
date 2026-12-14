@@ -105,4 +105,6 @@
 
 # Complement in blocks (lote fracionado)
 - Groups after the first complement via `complemento-blocos.ts`: the browser reads approved 50k-row parts one at a time keeping only key + 128-bit fingerprint (SHA-256 truncated, excluding generated columns and `__frente`), reopens a part only on difference, and reuses unchanged parts by path; the server (`complemento-blocos.server.ts`) checks each rewritten part against the approved one (only filled blanks or explicit decisions) and new-part numbering from the manifest `maior` + 1, one part at a time — keeps memory bounded and rules identical to `analisarComplemento`.
+- The first group of a lote also saves through the block path (no previous processing); the server reads each uploaded part in 1,000-row slices (`fatiasParte`), designed to fit well within 128 MB — never loads a whole group on the server.
+- `preencherLayout` streams sheets with new rows into the ZIP (`zipPorFluxo`, ~4 MB chunks) instead of one string — 1,000,000-row ROA parts exceed the ~512 MB string limit otherwise.
 - Processing parts under `processamentos/` are never removed: manifests may reference parts of earlier processings — keeps previous processings opening.
