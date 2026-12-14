@@ -101,8 +101,8 @@ describe("consolidar com regras, domínio e filtros", () => {
   const r = consolidar([base, o86], juncao, mapa, destino, { dominios: [natureza, unidade], rastrear: 5 });
 
   it("filtro de exclusão conta as linhas removidas", () => { expect(r.linhas).toHaveLength(6); expect(r.excluidasPorFiltro).toEqual([1]); expect(r.filtradas).toBe(1); });
-  it("NG por UC/COM, CA por NAT.18x ou padrão da natureza", () => {
-    expect(r.linhas.map((l) => l["CD_NG"])).toEqual([1, 2, "3", "3", "4", "4"]);
+  it("NG por UC/COM, CA por NAT.18x ou padrão da natureza — contrato de tipo texto do ROA", () => {
+    expect(r.linhas.map((l) => l["CD_NG"])).toEqual(["1", "2", "3", "3", "4", "4"]);
     expect(r.linhas.map((l) => l["CD_CA"])).toEqual([null, null, "3", "5", "5", "5"]);
   });
   it("QTD com sinal só para NG 1/2, unidade com curinga e regra COM", () => {

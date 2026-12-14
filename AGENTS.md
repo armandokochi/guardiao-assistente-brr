@@ -51,4 +51,5 @@
 
 - ROA critiques use signed-net sub-work reconciliation and separate closure balance; native headers resolve declared derivations, complements use unique keys. Aggregates have no cell and only explicit Save persists configuration — avoids false findings/history.
 
-- Pre-approval ROA critique review uses `ResultadoCriticasRoa` with URL filters and bounded pages; `exportar-criticas-roa.ts` exports the complete computed snapshot in header-preserving Excel parts, with an explicit prepared-file download and output-row references — keeps review/export independent of approval, inference and saved data.
+- `ResultadoCriticasRoa` uses URL filters/bounded pages; `exportar-criticas-roa.ts` exports the full snapshot in header-preserving Excel parts, explicit download and output-row references — review/export never approves, infers or saves.
+- ROA acceptance audits inspect the real-path download; CD_NG/CD_CA are real text — prevents false type acceptance.

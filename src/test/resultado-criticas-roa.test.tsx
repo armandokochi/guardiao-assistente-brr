@@ -66,6 +66,7 @@ describe("Consulta completa antes da aprovação", () => {
   it("permite consultar resultados vazios e mantém a indicação de não executada", () => {
     const d = abrir({ achados: [], obras: [], naoExecutadas: resultado.naoExecutadas });
     expect(d.getByText("Nenhum resultado nesta consulta.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Expandir críticas" }));
     expect(screen.getByText("C8: Falta a data da origem-65")).toBeInTheDocument();
   });
 });
