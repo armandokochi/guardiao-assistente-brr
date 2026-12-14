@@ -1,6 +1,6 @@
 # Separação Formatação / Análise — aprovada
 - [x] Painel e reexecução DE retirados da Análise individual/entrega inteira; checagens do arquivo pronto leem configuração salva por aba, legado sem layout mantém padrão.
-- [ ] Suíte completa em execução. 19 testes direcionados verdes; navegador 692x854 e 1280x1800 com histórico/checagens preservados, 3 inferências simuladas, zero IA real/gravações; compilação OK. Formatação e hashes v1–v4 intactos.
+- [x] Suíte completa: 662/662 testes em 77 arquivos, zero falhas/pulados (237,91 s). Navegador 692x854 e 1280x1800 com histórico/checagens preservados, 3 inferências simuladas, zero IA real/gravações; compilação OK. Formatação e hashes v1–v4 intactos.
 
 # Tipos operacionais ROA — aprovado
 - [x] Contrato único da auditoria para CD_NG/CD_CA na consolidação e escrita, sem dependência de perfil; alertas e contraprovas. 48 testes específicos verdes.
