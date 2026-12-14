@@ -2,7 +2,7 @@
 - [x] Migração 0023 aplicada: tabela de histórico e procedimentos; nenhuma chamada de ativação/retorno.
 - [x] Segunda migração 0024 autorizada/aplicada: substitui conferência pela igualdade exata dos 32 registros de tipos/contagens da auditoria v4; nenhuma escrita em linhas existentes.
 - [x] Tela e servidor: confirmação e motivo explícitos, retorno à vigente registrada, evento esperado e fallback T10 somente sem registro. Navegador com respostas simuladas e zero gravações conferido.
-- [ ] Testes simulados, suíte completa e gabarito; relatório e hashes preservados.
+- [x] Suíte completa sequencial: 605 testes em 70 arquivos, zero falhas/pulados; 25 testes dos procedimentos reais em PostgreSQL isolado, 8 de servidor, 8 de tela e 10 T10 verdes. Gabarito 100% nas quatro versões inclusive exportação/releitura; relatório final e hashes preservados.
 - [x] V2 vigente e v4 não ativa; hashes de v1/v2/v3/v4, validações, perfil, processamentos e domínios preservados.
 
 # V4 — somente NR_TUC/COD_ITEM texto e auditoria das 32 colunas
