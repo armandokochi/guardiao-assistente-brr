@@ -47,7 +47,7 @@ export function checagensAutomaticas(linhas: Linha[], colunas: string[], config?
   const total = linhas.length;
   for (const c of colunas) {
     const preenchidos = linhas.filter((l) => !vazio(l[c])).length;
-    if (total >= 5 && preenchidos / total >= 0.9 && preenchidos < total) {
+    if (!(c === "DT_LCMTO" && colunasSaoRoa(colunas)) && total >= 5 && preenchidos / total >= 0.9 && preenchidos < total) {
       linhas.forEach((l, i) => {
         if (vazio(l[c])) out.push({ regra_codigo: "AUTO-VAZIO", linha: i, coluna: c, valor_original: null, valor_sugerido: null, comentario: `Campo vazio, mas preenchido em ${Math.round((preenchidos / total) * 100)}% das linhas. Informe o valor.`, severidade: "Média", origem: "automatica" });
       });

@@ -60,3 +60,10 @@ describe("Referências das críticas: reconhecimento e Salvar explícito", () =>
     expect(salvarConfigCriticas).not.toHaveBeenCalled();
   });
 });
+it("ROA não oferece catálogo ou seletores de encerramento C8", async () => {
+  tela();
+  await screen.findByRole("combobox", { name: "Natureza da origem-65 (saldo C1)" });
+  expect(screen.queryByText(/C8/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: /Data da origem-65/ })).not.toBeInTheDocument();
+  expect(salvarConfigCriticas).not.toHaveBeenCalled();
+});

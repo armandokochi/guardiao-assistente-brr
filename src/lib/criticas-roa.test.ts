@@ -29,10 +29,11 @@ describe("críticas do ROA", () => {
     expect(r2.obras[0]!.diferenca).toBe(90);
   });
 
-  it("C8 acusa lançamento posterior à natureza 9 da mesma obra", () => {
+  it("ROA não compara lançamento posterior com natureza 9", () => {
     const o65 = { arquivo: "o65", colunas: ["codreg_ano", "numobra", "vallct_lct", "codntz_lct", "datlct_lct"], linhas: [{ codreg_ano: "100", numobra: "1", vallct_lct: 0, codntz_lct: "9", datlct_lct: 45300 }] };
     const r = criticasRoa([mat({ DT_LCMTO: 45300 }), mat({ DT_LCMTO: 45301 })], COLS, { origem65: o65 });
-    expect(regras(r, "C8").map((a) => a.linha)).toEqual([1]);
+    expect(regras(r, "C8")).toHaveLength(0);
+    expect(r.naoExecutadas.some(n => n.codigo === "C8")).toBe(false);
   });
 
   it("C4 acusa só naturezas fora da tabela; 93 está na tabela e 2184 removida acusa todas as linhas dela", () => {
@@ -152,15 +153,15 @@ describe("Correção isolada C1/C7/C8/C10", () => {
     const aus = criticasRoa(ls, COLS, { movimento: { ...movimento, linhas: [] } });
     expect(aus.naoExecutadas.filter(n => n.codigo === "C7")).toHaveLength(2);
   });
-  it("C8 usa mesma sub-obra, aceita data composta e recusa conflito/data inválida", () => {
+  it("ROA ignora referências de data ausentes, compostas ou conflitantes na origem-65", () => {
     const ls = [mat({ DT_LCMTO: 45311 }), mat({ CD_SUBODI: "200-1", DT_LCMTO: 45311 })];
     const r = criticasRoa(ls, COLS, { origem65: origem([ref(), ref({ codreg_ano: 200, dataecr: 45312 })]) });
-    expect(regras(r, "C8").map(a => a.linha)).toEqual([0]);
+    expect(regras(r, "C8")).toHaveLength(0);
     const comp = { ...origem([ref({ anoctz_lct: 2024, mesctz_lct: 1, diactz_lct: 1, dataecr: null })]), colunas: ["codreg_ano", "numobra", "vallct_lct", "codntz_lct_lct", "anoctz_lct", "mesctz_lct", "diactz_lct"] };
-    expect(regras(criticasRoa([mat({ DT_LCMTO: 45293 })], COLS, { origem65: comp }), "C8")).toHaveLength(1);
+    expect(regras(criticasRoa([mat({ DT_LCMTO: 45293 })], COLS, { origem65: comp }), "C8")).toHaveLength(0);
     const conflict = { ...comp, colunas: [...comp.colunas, "dataecr"], linhas: [ref({ anoctz_lct: 2024, mesctz_lct: 1, diactz_lct: 1 })] };
-    expect(criticasRoa([mat()], COLS, { origem65: conflict }).naoExecutadas.some(n => n.codigo === "C8" && n.motivo.includes("conflitante"))).toBe(true);
-    expect(criticasRoa([mat()], COLS, { origem65: origem([ref({ dataecr: "inválida" })]) }).naoExecutadas.some(n => n.codigo === "C8")).toBe(true);
+    expect(criticasRoa([mat()], COLS, { origem65: conflict }).naoExecutadas.some(n => n.codigo === "C8" && n.motivo.includes("conflitante"))).toBe(false);
+    expect(criticasRoa([mat()], COLS, { origem65: origem([ref({ dataecr: "inválida" })]) }).naoExecutadas.some(n => n.codigo === "C8")).toBe(false);
   });
   it("C10 resolve derivadas declaradas por fonte; nome parecido nativo continua obrigatório", () => {
     const j = { base: "mov.xlsx › P", derivadas: [{ fonte: "mov.xlsx › P", nome: "chave", partes: [{ coluna: "a" }, { texto: "-" }, { coluna: "b" }] }], ligacoes: [{ fonte: "outro.xlsx › P", chaveBase: "chave", chaveFonte: "chave" }] };

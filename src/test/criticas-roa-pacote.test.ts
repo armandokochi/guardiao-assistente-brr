@@ -47,13 +47,15 @@ describe("Pacote oficial — correção das críticas sem mudar ROA", () => {
     expect(avisos.find(a => a.includes("Premissa de fallback CA 5"))).toContain("11 registro(s) afetado(s); valor conhecido: R$ 11.114,14");
     expect(r.naoExecutadas).toHaveLength(0); expect(r.achados).toHaveLength(13);
   });
-  it("C8 sem achados e contraprova posterior ao encerramento da MESMA sub-obra", () => {
+  it("ROA sem C8 inclusive com lançamento posterior ao encerramento", () => {
     expect(achados("C8")).toHaveLength(0);
     const origem = op.origem65!.linhas.find(l => `${l["codreg_ano"]}-${l["numobra"]}` === linhas[0]?.["CD_SUBODI"])!;
     const fim = origem["dataecr"] instanceof Date ? origem["dataecr"] as Date : new Date(String(origem["dataecr"]));
     const posteriores = linhas.map((l, i) => i === 0 ? { ...l, DT_LCMTO: new Date(fim.getTime() + 86400000) } : l);
     const teste = criticasRoa(posteriores, destino.colunas.map(c => c.codigo), op);
-    expect(teste.achados.filter(a => a.regra_codigo === "ROA-C8").map(a => a.linha)).toEqual([0]);
+    expect(teste.achados.filter(a => a.regra_codigo === "ROA-C8")).toHaveLength(0);
+    expect(teste.naoExecutadas.some(n => n.codigo === "C8")).toBe(false);
+    expect(teste.achados).toEqual(r.achados);
   });
   it("C10 zero; derivadas exigem suas entradas nativas", () => {
     expect(achados("C10")).toHaveLength(0);

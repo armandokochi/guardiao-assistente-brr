@@ -100,7 +100,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
         <p className="text-xs text-muted-foreground">Rodam sobre todas as linhas ao aplicar as regras. Os arquivos ficam só no navegador.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <label className="space-y-1 text-xs">Origem-65 (conciliação C1 e datas C8)
+        <label className="space-y-1 text-xs">Origem-65 (conciliação C1)
           <Input type="file" accept=".xlsx,.xls,.xlsb,.csv" onChange={(e) => abrir(e.target.files, (f) => setO65(f[0]))} />
           {o65 && <span className="text-muted-foreground">{o65.arquivo}: {o65.linhas.length} linhas</span>}
         </label>
@@ -138,11 +138,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
             {seletor("ODI da origem-65 (C1)", "odi65", o65?.colunas ?? [], colunas65.odi)}
             {seletor("Obra da origem-65 (C1)", "obra65", o65?.colunas ?? [], colunas65.obra)}
             {seletor("Valor assinado da origem-65 (C1)", "valor65", o65?.colunas ?? [], colunas65.valor)}
-            {seletor("Natureza da origem-65 (saldo/C8)", "natureza65", o65?.colunas ?? [], colunas65.natureza)}
-            {seletor("Data da origem-65 (C8)", "data65", o65?.colunas ?? [], colunas65.data)}
-            {seletor("Ano da origem-65 (C8)", "ano65", o65?.colunas ?? [], colunas65.ano)}
-            {seletor("Mês da origem-65 (C8)", "mes65", o65?.colunas ?? [], colunas65.mes)}
-            {seletor("Dia da origem-65 (C8)", "dia65", o65?.colunas ?? [], colunas65.dia)}
+            {seletor("Natureza da origem-65 (saldo C1)", "natureza65", o65?.colunas ?? [], colunas65.natureza)}
             {seletor("Arquivo do movimento (C7)", "movimento", [...new Set(fontesLocais.map(f => f.arquivo))], movimento?.arquivo)}
             {seletor("Chave do movimento (C7)", "chaveMovimento", movimento?.colunas ?? [], movimento?.colunas.includes(chaveMovimento) ? chaveMovimento : undefined)}
             {seletor("Chave do resultado ROA (C7)", "chaveRoa", colunas, colunas.includes(chaveRoa) ? chaveRoa : undefined)}

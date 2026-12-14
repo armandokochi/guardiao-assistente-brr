@@ -1,7 +1,7 @@
 import type { AchadoNovo } from "./analise-aneel";
 import type { Linha } from "./planilha";
 import { normalizarNumero } from "./planilha";
-import { paraSerialData } from "./tipos-saida";
+import { validarDataRoa } from "./roa";
 
 /** Catálogo das críticas determinísticas do ROA. Nada aqui executa código livre. */
 export const CATALOGO_ROA: { codigo: string; titulo: string; severidade: AchadoNovo["severidade"]; oficial?: string; situacao: "Automática" | "Não verificável"; motivo?: string }[] = [
@@ -10,7 +10,6 @@ export const CATALOGO_ROA: { codigo: string; titulo: string; severidade: AchadoN
   { codigo: "C5", titulo: "Material (NG 1/2) com QTD, NR_TUC, UNIDADE e COD_ITEM preenchidos e COD_ITEM no cadastro", severidade: "Média", oficial: "62", situacao: "Automática" },
   { codigo: "C6", titulo: "NG diferente de 1/2 sem COD_ITEM, NR_TUC e UNIDADE", severidade: "Média", situacao: "Automática" },
   { codigo: "C7", titulo: "NG 3/4 sem CA, ou natureza 62 sem NAT.18x (CA padrão 5 = Montagem aplicado)", severidade: "Média", situacao: "Automática" },
-  { codigo: "C8", titulo: "Lançamento com data posterior à natureza 9 da obra", severidade: "Alta", oficial: "61", situacao: "Automática" },
   { codigo: "C9", titulo: "Obra sem saldo de UC/UAR (NG 1)", severidade: "Média", oficial: "63", situacao: "Automática" },
   { codigo: "C10", titulo: "Arquivos DE obrigatórios presentes e com cabeçalho igual ao modelo", severidade: "Alta", situacao: "Automática" },
   { codigo: "C11", titulo: "Saldo negativo por obra e NG (natureza virada)", severidade: "Média", oficial: "64", situacao: "Automática" },
@@ -50,9 +49,9 @@ const valorAchado = (v: unknown) => (v === undefined ? null : typeof v === "obje
 
 export const COL_NATUREZA_ROA = "CodigodaNaturezadosGasto";
 
-/** Executa C1, C4–C11 sobre todas as linhas do ROA. Fontes ausentes deixam a crítica em "não executada", nunca aprovada. */
+/** Executa C1, C4–C7, C9–C11 e ROA-DATA sobre todas as linhas do ROA. Fontes ausentes deixam a crítica em "não executada", nunca aprovada. */
 export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCriticasRoa = {}): ResultadoCriticasRoa {
-  const achados: AchadoCritica[] = [];
+  const achados: AchadoCritica[] = validarDataRoa(linhas, colunas);
   const naoExecutadas: ResultadoCriticasRoa["naoExecutadas"] = [];
   const add = (regra: string, linha: number, coluna: string, comentario: string, severidade: AchadoNovo["severidade"], sugerido: AchadoNovo["valor_sugerido"] = null) =>
     achados.push({ regra_codigo: `ROA-${regra}`, regra_texto: CATALOGO_ROA.find((c) => c.codigo === regra)?.titulo, linha, coluna, valor_original: valorAchado(linhas[linha]?.[coluna]), valor_sugerido: sugerido, comentario, severidade, origem: "automatica" });
@@ -125,18 +124,15 @@ export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCritic
   const somaC1 = new Map<string, number>();
   for (const l of linhas) { const o = chaveSubobra(l["CD_SUBODI"]); somaC1.set(o, (somaC1.get(o) ?? 0) + numero(l["VL_TOT"])); }
   if (o65 && c65?.odi && c65.valor && c65.obra) {
-    const origem = new Map<string, { assinado: number; nat9: number; temNat9: boolean; positivo: boolean; negativo: boolean; fimNat9: number | null; dataInvalida: boolean }>();
+    const origem = new Map<string, { assinado: number; nat9: number; temNat9: boolean; positivo: boolean; negativo: boolean }>();
     for (const r of o65.linhas) {
       const odi = chaveSubobra(r[c65.odi]), sub = chaveSubobra(r[c65.obra]);
       if (!odi || !sub) { registrosSemObra++; continue; }
       const o = `${odi}-${sub}`, v = numero(r[c65.valor]), n = c65.natureza ? codigo(r[c65.natureza]) : "";
-      const g = origem.get(o) ?? { assinado: 0, nat9: 0, temNat9: false, positivo: false, negativo: false, fimNat9: null, dataInvalida: false };
+      const g = origem.get(o) ?? { assinado: 0, nat9: 0, temNat9: false, positivo: false, negativo: false };
       g.assinado += v; g.positivo ||= v > 0; g.negativo ||= v < 0;
       if (n === "9") {
         g.nat9 += v; g.temNat9 = true;
-        const d = dataReferencia65(r, c65);
-        if (d === null) g.dataInvalida = true;
-        else if (g.fimNat9 === null || d > g.fimNat9) g.fimNat9 = d;
       }
       origem.set(o, g);
     }
@@ -150,16 +146,8 @@ export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCritic
       if (!fechada || (saldo !== null && Math.abs(saldo) > TOL)) agregado("C1", "obra", o || "Sem ODI identificável", `Sub-obra ${o || "(vazia)"}: ROA ${brl(roa)} × absoluto do líquido da origem-65 ${brl(orig)}; diferença ${brl(diferenca)}; referência assinada ${brl(referenciaAssinada)}; saldo com natureza 9 ${saldo === null ? "não verificável" : brl(saldo)}.${!presenteRoa ? " Presente somente na origem-65." : !presenteOrigem ? " Presente somente no ROA." : ""}`);
       if (saldo === null) naoExecutadas.push({ codigo: "C1", motivo: `Sub-obra ${o || "(vazia)"}: saldo com natureza 9 não verificável (natureza 9 ausente ou coluna não reconhecida).` });
     }
-    if (c65.natureza && (c65.data || (c65.ano && c65.mes && c65.dia)) && colunas.includes("DT_LCMTO")) {
-      linhas.forEach((l, i) => {
-        const o = chaveSubobra(l["CD_SUBODI"]), g = origem.get(o), d = paraSerialData(l["DT_LCMTO"]);
-        if (!g || g.fimNat9 === null || g.dataInvalida || d === null) naoExecutadas.push({ codigo: "C8", motivo: `Linha ROA ${i + 1}, sub-obra ${o || "(vazia)"}: data de lançamento/encerramento ausente, inválida ou conflitante; não verificável.` });
-        else if (d > g.fimNat9) add("C8", i, "DT_LCMTO", `Lançamento posterior ao encerramento (natureza 9) da sub-obra ${o}.`, "Alta");
-      });
-    } else naoExecutadas.push({ codigo: "C8", motivo: "Coluna de data ou natureza da origem-65 não encontrada." });
   } else {
     naoExecutadas.push({ codigo: "C1", motivo: o65 ? "Colunas ODI (codreg_ano), obra (numobra) e valor (vallct_lct) não encontradas na origem-65." : "Envie a origem-65." });
-    naoExecutadas.push({ codigo: "C8", motivo: "Depende da origem-65." });
   }
 
   // C10 — arquivos DE obrigatórios.
@@ -224,20 +212,6 @@ export function reconhecerColunas65(colunas: string[], op: OpcoesCriticasRoa["co
     data: achar(colunas, op.data, /^(dataecr|(dat|dt)[a-z_]*lct)$/i),
     ano: achar(colunas, op.ano, /^anoctz_lct$/i), mes: achar(colunas, op.mes, /^mesctz_lct$/i), dia: achar(colunas, op.dia, /^diactz_lct$/i),
   };
-}
-function dataReferencia65(l: Linha, c: ReturnType<typeof reconhecerColunas65>) {
-  const direta = c.data ? paraSerialData(l[c.data]) : null;
-  let composta: number | null = null;
-  if (c.ano && c.mes && c.dia) {
-    const a = normalizarNumero(l[c.ano]), m = normalizarNumero(l[c.mes]), d = normalizarNumero(l[c.dia]);
-    if (a !== null && m !== null && d !== null && Number.isInteger(a) && Number.isInteger(m) && Number.isInteger(d)) {
-      const dt = new Date(Date.UTC(a, m - 1, d));
-      if (dt.getUTCFullYear() === a && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d) composta = paraSerialData(dt);
-    }
-  }
-  if (direta !== null && composta !== null && direta !== composta) return null;
-  if (c.data && !vazio(l[c.data]) && direta === null) return null;
-  return direta ?? composta;
 }
 export function achadosDeCelula(r: ResultadoCriticasRoa): AchadoNovo[] {
   return r.achados.flatMap(a => a.linha !== null && (!a.escopo || a.escopo === "linha") ? [{ ...a, linha: a.linha }] : []);

@@ -85,3 +85,5 @@
 # Analysis applications
 
 - Analysis completion lives in analise_rodadas, published only after all finding batches persist (including zero); UI and partial export use the latest ordered application, not the latest finding, and reject unfinished writes — prevents clean runs and old findings from misidentifying completion.
+
+- ROA excludes C8 entirely; Formatação and Análise share validarDataRoa for one ROA-DATA finding per absent/invalid DT_LCMTO, never compare it to closure. ROS closure checks require documented applicability; absent applicability creates no finding — prevents project milestones from becoming analytical-ledger errors.

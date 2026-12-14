@@ -15,7 +15,7 @@ let atualizar: (() => void) | undefined;
 const resultado: Resultado = {
   achados: Array.from({ length: 65 }, (_, i) => ({ regra_codigo: i === 64 ? "ROA-C5" : "ROA-C1", severidade: i === 64 ? "Média" : "Alta", linha: i, coluna: i === 64 ? "COD_ITEM" : "VL_TOT", valor_original: null, valor_sugerido: null, comentario: `Comentário completo ${i + 1}`, origem: "automatica" })),
   obras: Array.from({ length: 61 }, (_, i) => ({ obra: `OBRA-${i + 1}`, roa: 12.34, origem: 0, diferenca: 12.34, saldo: null, fechada: false })),
-  naoExecutadas: [{ codigo: "C8", motivo: "Falta a data da origem-65" }],
+  naoExecutadas: [{ codigo: "C7", motivo: "Falta a coluna de complemento do movimento" }],
 };
 const contexto = { contexto: "Teste ROA", linhas: Array.from({ length: 65 }, (_, i) => ({ TXT_DOC: `DOC-${i + 1}` })) };
 function Tela({ valor = resultado }: { valor?: Resultado }) { const [, atualizarEstado] = useState(0); atualizar = () => atualizarEstado(n => n + 1); return <ResultadoCriticasRoa resultado={valor} contexto={contexto} />; }
@@ -52,7 +52,7 @@ describe("Consulta completa antes da aprovação", () => {
     fireEvent.click(d.getByRole("button", { name: "Próxima página" }));
     expect(d.getByText("OBRA-61")).toBeInTheDocument();
     fireEvent.change(d.getByLabelText("Consulta"), { target: { value: "naoExecutadas" } });
-    expect(d.getByRole("cell", { name: "Falta a data da origem-65" })).toBeInTheDocument();
+    expect(d.getByRole("cell", { name: "Falta a coluna de complemento do movimento" })).toBeInTheDocument();
   });
   it("prepara o Excel integral mesmo com filtros ativos; baixar é ação explícita e não aprovação", async () => {
     search = { crRegra: "ROA-C5", crPagina: 2 };
@@ -66,7 +66,7 @@ describe("Consulta completa antes da aprovação", () => {
   it("permite consultar resultados vazios e mantém a indicação de não executada", () => {
     render(<Tela valor={{ achados: [], obras: [], naoExecutadas: resultado.naoExecutadas }} />);
     fireEvent.click(screen.getByRole("button", { name: "Expandir críticas" }));
-    expect(screen.getByText("C8: Falta a data da origem-65")).toBeInTheDocument();
+    expect(screen.getByText("C7: Falta a coluna de complemento do movimento")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ver críticas completas" }));
     const d = within(screen.getByRole("dialog"));
     expect(d.getByText("Nenhum resultado nesta consulta.")).toBeInTheDocument();
@@ -81,4 +81,16 @@ it("achado agregado não usa linha 1/TXT_DOC/valor fictício e ODI expande sub-o
   fireEvent.change(d.getByLabelText("Consulta"), { target: { value: "odis" } });
   expect(d.getByText(/ODI 001 · 0\/1 sub-obras/)).toBeInTheDocument();
   expect(d.getByRole("cell", { name: "001-02" })).toBeInTheDocument();
+});
+it("consulta o resultado real sem C8 e filtra somente as datas inválidas sem mudar os totais", async () => {
+  const { criticasRoa } = await import("@/lib/criticas-roa");
+  const linhas = [45300, null, "inválida"].map((d, i) => ({ IDE_RO_ANALITICO: i + 1, CD_ODI: "926", CD_SUBODI: "926-399", VL_TOT: 10, DT_LCMTO: d }));
+  const antes = JSON.stringify(linhas);
+  const r = criticasRoa(linhas, ["IDE_RO_ANALITICO", "CD_ODI", "CD_SUBODI", "VL_TOT", "DT_LCMTO"]);
+  const d = abrir(r);
+  expect(d.queryByRole("option", { name: "ROA-C8" })).not.toBeInTheDocument();
+  fireEvent.change(d.getByLabelText("Regra", { exact: true }), { target: { value: "ROA-DATA" } });
+  expect(d.getAllByRole("row")).toHaveLength(3);
+  expect(d.getAllByRole("cell", { name: "ROA: DT_LCMTO ausente ou inválida." })).toHaveLength(2);
+  expect(JSON.stringify(linhas)).toBe(antes);
 });

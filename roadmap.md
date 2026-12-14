@@ -1,3 +1,8 @@
+# C8 e data do ROA — aprovado
+- [x] Retirar C8 do motor, catálogo e controles ROA; validar DT_LCMTO uma única vez.
+- [x] Testes e navegador 1280x1800/692x854 confirmaram 926-399 sem C8; data válida sem achado, ausente/inválida somente ROA-DATA, filtros e Excel com totais iguais. ROS sem aplicabilidade documentada não gera pendência (teste); não existe avaliação C8 própria do ROS para validar estado não verificável. Dados e históricos não regravados.
+- [x] 728/728 testes em 83 arquivos passaram; compilação OK. Pacote preserva 13 achados (2 C5 + 11 C7), gabarito 100%, 32/32 tipos e fontes sem mutação. Navegador sem IA/salvamentos reais; aviso preexistente de sincronização de estilos permanece.
+
 # Download sem críticas — aprovado
 - [x] Registrar aplicações no Cloud inclusive com zero achados, preservando histórico.
 - [x] Usar aplicação registrada na tela e no servidor; atualizar análise individual e entrega inteira.

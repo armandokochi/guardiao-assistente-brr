@@ -6,7 +6,7 @@ import type { ResultadoCriticasRoa } from "@/lib/criticas-roa";
 const resultado: ResultadoCriticasRoa = {
   achados: Array.from({ length: 65 }, (_, i) => ({ regra_codigo: "ROA-C1", severidade: "Alta", linha: i, coluna: "VL_TOT", valor_original: i === 0 ? null : -12.34, valor_sugerido: null, comentario: `Comentário integral ${i + 1}\nSegunda linha`, origem: "automatica" })),
   obras: Array.from({ length: 61 }, (_, i) => ({ obra: `001-${i + 1}`, roa: 12.34, origem: 0, diferenca: 12.34, saldo: null, fechada: false })),
-  naoExecutadas: [{ codigo: "C8", motivo: "Sem coluna de data; não conferido." }],
+  naoExecutadas: [{ codigo: "C7", motivo: "Sem coluna de complemento; não conferido." }],
 };
 const contexto = { contexto: "Distribuidora · 12/2026 · ROA", linhas: Array.from({ length: 65 }, (_, i) => ({ TXT_DOC: `000${i + 1}` })) };
 const ler = (bytes: Uint8Array) => XLSX.read(bytes, { type: "array" });
@@ -23,7 +23,7 @@ describe("Excel integral das críticas", () => {
     expect(achados[1]?.[5]).toBeNull();
     expect(obras).toHaveLength(62);
     expect(obras[61]).toEqual(["001-61", 12.34, 0, 12.34, null, "Diferença", null, "Não", null, null, null]);
-    expect(tabela(wb, "Não executadas")[1]).toEqual(["C8", "Sem coluna de data; não conferido."]);
+    expect(tabela(wb, "Não executadas")[1]).toEqual(["C7", "Sem coluna de complemento; não conferido."]);
     expect(tabela(wb, "Resumo")).toContainEqual(["Achados", 65]);
     expect(JSON.stringify({ resultado, contexto })).toBe(antes);
   });
@@ -46,4 +46,17 @@ it("agregados têm linha/TXT_DOC/valor vazios e subtotais não ocultam diferenç
   expect(tabela(wb, "Achados")[1]?.slice(2, 6)).toEqual([null, null, null, null]);
   expect(tabela(wb, "Achados")[1]?.slice(7)).toEqual(["arquivo", "origem-86.xlsx"]);
   expect(tabela(wb, "Subtotais ODI")[1]).toEqual(["001", 2, 0, 200, 200, 0, -200, 0, "Diferença nas sub-obras"]);
+});
+it("exporta resultado real sem C8 e com uma crítica por data inválida, mantendo fontes e totais", async () => {
+  const { criticasRoa } = await import("@/lib/criticas-roa");
+  const cols = ["IDE_RO_ANALITICO", "CD_ODI", "CD_SUBODI", "VL_TOT", "DT_LCMTO"];
+  const linhas = [45300, null, "inválida"].map((d, i) => ({ IDE_RO_ANALITICO: i + 1, CD_ODI: "926", CD_SUBODI: "926-399", VL_TOT: 10, DT_LCMTO: d, TXT_DOC: `D${i}` }));
+  const antes = JSON.stringify(linhas), r = criticasRoa(linhas, cols);
+  const wb = ler(await prepararExcelCriticas(r, { contexto: "ROA 926-399", linhas }));
+  expect(tabela(wb, "Achados").filter(row => row[4] === "DT_LCMTO")).toHaveLength(2);
+  expect(tabela(wb, "Resumo")).toContainEqual(["Achados", r.achados.length]);
+  expect(tabela(wb, "Resumo")).toContainEqual(["Críticas não executadas", r.naoExecutadas.length]);
+  expect(tabela(wb, "Não executadas").slice(1).every(row => row[0] !== "C8")).toBe(true);
+  for (const sheet of wb.SheetNames) expect(JSON.stringify(tabela(wb, sheet))).not.toContain("C8");
+  expect(JSON.stringify(linhas)).toBe(antes);
 });

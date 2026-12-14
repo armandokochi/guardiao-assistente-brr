@@ -16,13 +16,22 @@ const valor = (v: unknown) => (v === undefined ? null : typeof v === "object" &&
 
 function dataValida(v: unknown): boolean {
   if (v instanceof Date) return !isNaN(v.getTime());
-  if (typeof v === "number") return v > 0;
+  if (typeof v === "number") return Number.isFinite(v) && v > 0 && v < 2_958_466;
   const s = String(v).trim();
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!m) return false;
   const [a, b, c] = m[1]!.length === 4 ? [+m[1]!, +m[2]!, +m[3]!] : [+m[3]!, +m[2]!, +m[1]!];
   const d = new Date(Date.UTC(a, b - 1, c));
   return d.getUTCFullYear() === a && d.getUTCMonth() === b - 1 && d.getUTCDate() === c;
+}
+
+/** Shared date-only rule: no project-closure comparison, exactly one finding per invalid cell. */
+export function validarDataRoa(linhas: Linha[], colunas: string[]): AchadoNovo[] {
+  if (!colunas.includes("DT_LCMTO")) return [];
+  return linhas.flatMap((l, i) => vazio(l["DT_LCMTO"]) || !dataValida(l["DT_LCMTO"]) ? [{
+    regra_codigo: "ROA-DATA", linha: i, coluna: "DT_LCMTO", valor_original: valor(l["DT_LCMTO"]), valor_sugerido: null,
+    comentario: "ROA: DT_LCMTO ausente ou inválida.", severidade: "Alta" as const, origem: "automatica" as const,
+  }] : []);
 }
 
 export function cnpjValido(v: unknown): boolean {
@@ -34,16 +43,15 @@ export function cnpjValido(v: unknown): boolean {
 
 /** Conferências determinísticas do ROA sobre todas as linhas. Só sugerem; mudanças exigem aceite humano. */
 export function validarRoa(linhas: Linha[], colunas: string[]): AchadoNovo[] {
-  const out: AchadoNovo[] = [];
+  const out: AchadoNovo[] = validarDataRoa(linhas, colunas);
   const tem = (c: string) => colunas.includes(c);
   const add = (regra: string, i: number, c: string, original: unknown, comentario: string, severidade: AchadoNovo["severidade"], sugerido: AchadoNovo["valor_sugerido"] = null) =>
     out.push({ regra_codigo: regra, linha: i, coluna: c, valor_original: valor(original), valor_sugerido: sugerido, comentario, severidade, origem: "automatica" });
   const ides = new Map<string, number>();
   linhas.forEach((l, i) => {
-    for (const c of OBRIGATORIAS_ROA) if (tem(c) && vazio(l[c])) add("ROA-OBRIGATORIO", i, c, l[c], `Campo obrigatório do ROA (${c}) vazio no lançamento.`, "Alta");
+    for (const c of OBRIGATORIAS_ROA) if (c !== "DT_LCMTO" && tem(c) && vazio(l[c])) add("ROA-OBRIGATORIO", i, c, l[c], `Campo obrigatório do ROA (${c}) vazio no lançamento.`, "Alta");
     for (const c of NUMERICAS_ROA) if (tem(c) && !vazio(l[c]) && typeof l[c] !== "number") add("ROA-NUMERO", i, c, l[c], `${c} deve ser numérico.`, "Alta");
     if (tem("VL_TOT") && l["VL_TOT"] === 0) add("ROA-VALOR-ZERO", i, "VL_TOT", 0, "Lançamento com valor zero. Confirme se deve constar no razão.", "Baixa");
-    if (tem("DT_LCMTO") && !vazio(l["DT_LCMTO"]) && !dataValida(l["DT_LCMTO"])) add("ROA-DATA", i, "DT_LCMTO", l["DT_LCMTO"], "Data de lançamento inválida.", "Alta");
     for (const c of FLAGS_ROA) if (tem(c) && !vazio(l[c]) && !["0", "1"].includes(String(l[c]).trim())) add("ROA-FLAG", i, c, l[c], `${c} aceita somente 1 (Sim) ou 0 (Não).`, "Média");
     if (tem("CNPJ_FORN") && !vazio(l["CNPJ_FORN"]) && !cnpjValido(l["CNPJ_FORN"])) add("ROA-CNPJ", i, "CNPJ_FORN", l["CNPJ_FORN"], "CNPJ do fornecedor inválido (dígitos verificadores).", "Média");
     if (tem("IDE_RO_ANALITICO") && !vazio(l["IDE_RO_ANALITICO"])) {
