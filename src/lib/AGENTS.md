@@ -102,3 +102,7 @@
 
 # Processar em partes
 - `lote-partes.ts` groups movement parts in order without splitting a part (fixed sources count in every group, 1.5M limit, warns before starting); `lotes_fracionados` (service-role only, revision CAS, approved groups immutable) stores parts with name/size/SHA-256 signature for resume; group 1 approves normally and later groups reuse the existing complement flow; C1 is "aguardando demais grupos" until the last group, which reconciles accumulated per-sub-obra sums; fractioned ROA exports use 1,000,000-row files with IDE continuity validated before download — keeps one approval path and no false C1 results.
+
+# Complement in blocks (lote fracionado)
+- Groups after the first complement via `complemento-blocos.ts`: the browser reads approved 50k-row parts one at a time keeping only key + 128-bit fingerprint (SHA-256 truncated, excluding generated columns and `__frente`), reopens a part only on difference, and reuses unchanged parts by path; the server (`complemento-blocos.server.ts`) checks each rewritten part against the approved one (only filled blanks or explicit decisions) and new-part numbering from the manifest `maior` + 1, one part at a time — keeps memory bounded and rules identical to `analisarComplemento`.
+- Processing parts under `processamentos/` are never removed: manifests may reference parts of earlier processings — keeps previous processings opening.

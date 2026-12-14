@@ -30,7 +30,7 @@ describe("Complemento em blocos", () => {
     const novas = [...ap.slice(0, 2_000).map(semIde), ...Array.from({ length: 700 }, (_, i) => semIde(linha(10_000 + i)))];
     novas[13] = { ...novas[13]!, OBS: "preenchido" }; // linha 14 tinha OBS vazio (14 % 7 = 0)
     const { r, lidas } = await blocos(emPartes(ap, 1_000), novas);
-    const completo = analisarComplemento(ap, novas, [...CH, "__frente"], G);
+    const completo = analisarComplemento(ap, novas.map((l) => ({ ...l, __frente: F })), [...CH, "__frente"], G);
     expect(mensagemBloqueioComplemento(r.resumo)).toBe("");
     expect(r.resumo.preservadas).toBe(completo.resumo.preservadas);
     expect(r.resumo.adicionadas).toBe(700);

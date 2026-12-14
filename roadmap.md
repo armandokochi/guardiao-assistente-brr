@@ -2,7 +2,9 @@
 - [x] Agrupamento sem dividir parte, plano no Cloud com assinatura para retomada, status por grupo, C1 aguardando até o último grupo e conciliação acumulada, saída ROA em partes de 1.000.000 com IDE validado.
 - [x] Medido no navegador com 2 grupos simulados (194.269 + 607.205 linhas).
 - [ ] Piloto real com 2 grupos pelo Luis (aprovar e salvar + complementação, com login).
-- [ ] Lote completo (3,25 milhões): complementação por blocos sem carregar todas as linhas aprovadas; Análise/Risco de glosa paginados por parte — aguardam o piloto.
+- [x] Complementação em blocos (chave + impressão digital, partes reaproveitadas) e teste da C1 com obra em dois grupos.
+- [ ] Salvamento do 1º grupo ainda carrega o grupo inteiro no servidor (~3,4 GB medidos para 950 mil linhas) — proposta de levar também ao caminho em blocos aguarda aprovação.
+- [ ] Análise/Risco de glosa paginados por parte — proposta para depois do piloto.
 - [ ] Confirmar com a Contabilidade a regra formal da Aneel para várias partes do ROA.
 
 # C8 e data do ROA — aprovado
