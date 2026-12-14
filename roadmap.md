@@ -1,7 +1,7 @@
 # Correção das críticas ROA — aprovada
-- [ ] C1 assinado/sub-obra/ODI/saldo; C10 nativo; referências C7/C8 e escopos sem células fictícias.
-- [ ] Configuração somente em Salvar; consulta/Excel completos e somente leitura.
-- [ ] Pacote antes/depois, contraprovas, 40 mil linhas, suíte, gabarito/tipos, navegador e hashes; relatório final.
+- [x] C1 assinado/sub-obra/ODI/saldo; C10 nativo; referências C7/C8 e escopos sem células fictícias.
+- [x] Configuração somente em Salvar; consulta/Excel completos e somente leitura.
+- [x] Pacote antes/depois, contraprovas, 40 mil linhas, suíte, gabarito/tipos, navegador e hashes; relatório final. 648 testes/75 arquivos verdes; gabarito 100%, tipos 32/32, 50 → 13 achados, 29/29 sub-obras e 17/17 ODIs, saldo zero. V4 intacta; zero gravações.
 
 # Consulta e exportação das críticas — aprovado
 - [x] Consulta completa paginada antes de aprovar, filtros na URL e TXT_DOC; conciliação única na Formatação, Análise preservada.
