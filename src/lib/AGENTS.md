@@ -36,6 +36,7 @@
 # Large processings
 - `preencherLayout` indexes rows/cells once and writes rows absent from the model as XML text spliced after serialization (DOM only for model rows, protections unchanged); `preencherLayoutAsync` yields every 2,000 rows with progress — 41,728 ROA rows without freezing.
 - Processings are stored as gzip column-vector parts (50k rows) plus a `.manifest.json` dados_path; the browser uploads parts through signed URLs after identity check; every reader goes through `lerLinhas`/`linksLinhas`/`baixarLinhasFonte`, which also read legacy single-JSON paths — removes the 40M-char ceiling without breaking old records.
+- Análise opens a processing via `obterProcessamento` returning metadata + signed part URLs only; the browser reads lines with `carregar-processamento.ts` (row-count checked, explicit missing/unreadable messages) — avoids the single-response size/memory limit (41,728 ROA rows).
 - Exports above 400,000 rows per tab split into `<base>-ptN.xlsx` copies of the same layout (`partesExportacao`); ROA base name is `razao-analitico`.
 
 # ROA critiques and coverage

@@ -13,15 +13,18 @@ async function exigirUsuario() {
 }
 const idSchema = z.object({ id: z.string().uuid() });
 
-async function carregar(id: string) {
+async function carregarDados(id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { lerLinhas } = await import("./formatacao.server");
   const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento,cobertura").eq("id", id).single();
   if (error || !p?.dados_path) throw new Error("Processamento não encontrado.");
   const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
   if (!(await lerAbasAtivas(p.layout_id)).some(a => a.aba === p.aba)) throw new Error("Aba desabilitada no painel administrativo.");
-  const linhas = (await lerLinhas(p.dados_path)) as Linha[];
-  let colunas: { nome: string; codigo: string }[] = Object.keys(linhas[0] ?? {}).map((c) => ({ nome: c, codigo: c }));
+  return p;
+}
+
+async function colunasDe(p: Awaited<ReturnType<typeof carregarDados>>, primeira: Record<string, unknown> | undefined) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  let colunas: { nome: string; codigo: string }[] = Object.keys(primeira ?? {}).map((c) => ({ nome: c, codigo: c }));
   if (p.layout_id) {
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura").eq("id", p.layout_id).single();
     const aba = (l?.estrutura as unknown as AbaLayout[] | undefined)?.find((a) => a.aba === p.aba);
@@ -29,17 +32,37 @@ async function carregar(id: string) {
   }
   const cobertura = p.cobertura as unknown as import("./entregas").Cobertura | null;
   if (cobertura?.colunasPorFrente && Object.keys(cobertura.colunasPorFrente).length) colunas = [...new Map(Object.values(cobertura.colunasPorFrente).flat().map((c) => [c.codigo, c])).values()];
-  return { proc: p, linhas, colunas };
+  return colunas;
+}
+
+async function carregar(id: string) {
+  const { lerLinhas } = await import("./formatacao.server");
+  const p = await carregarDados(id);
+  const linhas = (await lerLinhas(p.dados_path!)) as Linha[];
+  return { proc: p, linhas, colunas: await colunasDe(p, linhas[0]) };
 }
 
 export const obterProcessamento = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data }) => {
     await exigirUsuario();
-    const { proc, linhas, colunas } = await carregar(data.id);
+    // Só leitura: devolve endereços temporários do arquivo salvo; o navegador baixa as linhas.
+    const proc = await carregarDados(data.id);
+    const { linksLinhas, lerManifesto } = await import("./formatacao.server");
+    let fonte: { url: string; partes?: string[]; linhas?: number };
+    let primeira: Record<string, unknown> | undefined;
+    try {
+      fonte = await linksLinhas(proc.dados_path!);
+      const m = await lerManifesto(proc.dados_path!);
+      if (m) { fonte.linhas = m.linhas; primeira = m.primeira; }
+    } catch (e) {
+      console.error("obterProcessamento: arquivo salvo indisponível", data.id, e);
+      throw new Error("O arquivo salvo deste processamento não foi encontrado ou está ilegível no armazenamento. Nenhum dado foi alterado.");
+    }
+    const colunas = await colunasDe(proc, primeira);
     const { ultimaAplicacaoAnalise } = await import("./analise-rodadas.server");
     const ultimaAplicacao = await ultimaAplicacaoAnalise(data.id);
-    return { ultimaAplicacao, proc: { id: proc.id, layout_id: proc.layout_id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
+    return { ultimaAplicacao, proc: { id: proc.id, layout_id: proc.layout_id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, fonte, colunas };
   });
 
 export const prepararCopiaAnalise = createServerFn({ method: "POST" })

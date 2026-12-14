@@ -15,6 +15,7 @@ import { baixarPlanilha } from "@/lib/planilha";
 import { baixarRelatorioDocx, gerarRelatorioDocx } from "@/lib/relatorio-docx";
 import { listarProcessamentos } from "@/lib/formatacao.functions";
 import { listarAchados, obterProcessamento, registrarComparacao } from "@/lib/analise.functions";
+import { abrirProcessamento } from "@/lib/carregar-processamento";
 import { ajustarJuncao, consolidar, lerFontes, reaproveitarMapa } from "@/lib/formatacao";
 import { compararExtracao, type Comparacao } from "@/lib/analise-aneel";
 import { Input } from "@/components/ui/input";
@@ -69,7 +70,7 @@ function Relatorios() {
   const [chave, setChave] = useState("");
   const [comparando, setComparando] = useState(false);
   const [comp, setComp] = useState<Comparacao | null>(null);
-  const detalhe = useQuery({ queryKey: ["processamento", procId], queryFn: () => obter({ data: { id: procId } }), enabled: !!procId, retry: false });
+  const detalhe = useQuery({ queryKey: ["processamento", procId], queryFn: async () => abrirProcessamento(await obter({ data: { id: procId } })), enabled: !!procId, retry: false });
   const colunasProc = detalhe.data?.colunas ?? [];
   useEffect(() => {
     if (!colunasProc.some((c) => c.codigo === chave)) setChave(colunasProc.find((c) => /odi/i.test(c.codigo))?.codigo ?? colunasProc[0]?.codigo ?? "");

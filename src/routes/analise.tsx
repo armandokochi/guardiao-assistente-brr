@@ -22,6 +22,7 @@ import { listarProcessamentos } from "@/lib/formatacao.functions";
 import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento, prepararCopiaAnalise } from "@/lib/analise.functions";
 import { baixarBytesLayout } from "@/lib/preencher-layout";
 import { baixarLinhasFonte, gerarArquivosLayout } from "@/lib/envio-processamento";
+import { abrirProcessamento } from "@/lib/carregar-processamento";
 import { revisarRegra } from "@/lib/analise-aneel";
 import { colunasSaoRoa } from "@/lib/roa";
 import { obterConfigCriticas } from "@/lib/criticas.functions";
@@ -62,7 +63,7 @@ function Analise() {
   useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) { const c = lerContexto(); const l = processamentos.data; setProcId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [processamentos.data]);
   const escolhido = processamentos.data?.find((p) => p.id === procId);
   useEspelharContexto(escolhido ? { aba: escolhido.aba, ...(escolhido.distribuidora ? { distribuidora: escolhido.distribuidora } : {}) } : {}, !!escolhido);
-  const proc = useQuery({ queryKey: ["processamento", procId], queryFn: () => obter({ data: { id: procId } }), enabled: !!procId, retry: false });
+  const proc = useQuery({ queryKey: ["processamento", procId], queryFn: async () => abrirProcessamento(await obter({ data: { id: procId } })), enabled: !!procId, retry: false });
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
 
   const aprendizado = useQuery({ queryKey: ["aprendizado", procId, proc.data?.proc.aba], queryFn: () => historico({ data: { aba: proc.data!.proc.aba, excluir: procId } }), enabled: !!proc.data, retry: false });
@@ -157,7 +158,7 @@ function Analise() {
     let total = 0;
     try {
       for (const p of ultimaPorAba) {
-        const dp = await obter({ data: { id: p.id } });
+        const dp = await abrirProcessamento(await obter({ data: { id: p.id } }));
         const auto = await automaticas(dp);
         const r = await executar({ data: { id: p.id, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
         total += r.total;
@@ -238,7 +239,7 @@ function Analise() {
       </section>
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}
-      {proc.isError && <p className="mt-6 text-sm text-destructive">Não foi possível abrir o processamento.</p>}
+      {proc.isError && <p className="mt-6 text-sm text-destructive">Não foi possível abrir o processamento: {proc.error instanceof Error && proc.error.message ? proc.error.message : "motivo não informado"}</p>}
 
       {d && (
         <Card className="mt-6 p-2">

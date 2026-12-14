@@ -80,3 +80,12 @@ export async function linksLinhas(path: string): Promise<{ url: string; partes?:
   const m = JSON.parse(new TextDecoder().decode(await baixarBytes(path))) as { partes: string[] };
   return { url: await link(path), partes: await Promise.all(m.partes.map(link)) };
 }
+/** Lê só o manifesto (contagem de linhas) e a primeira linha da primeira parte; null para JSON antigo. */
+export async function lerManifesto(path: string): Promise<{ linhas: number; primeira?: Record<string, unknown> } | null> {
+  if (!path.endsWith(".manifest.json")) return null;
+  const m = JSON.parse(new TextDecoder().decode(await baixarBytes(path))) as { linhas: number; partes: string[] };
+  if (!m.partes[0]) return { linhas: m.linhas };
+  const { strFromU8, gunzipSync } = await import("fflate");
+  const p = JSON.parse(strFromU8(gunzipSync(await baixarBytes(m.partes[0])))) as { colunas: string[] };
+  return { linhas: m.linhas, primeira: Object.fromEntries(p.colunas.map((c) => [c, null])) };
+}
