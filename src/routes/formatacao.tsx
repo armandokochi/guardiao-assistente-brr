@@ -1,6 +1,6 @@
 import { ResumoConfiguracao } from "@/components/ResumoConfiguracao";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
-import { autoVincular, type RelatorioVinculo } from "@/lib/auto-vinculo";
+import { autoVincular, avaliarVolumeLote, verificarChavesLigacoes, type RelatorioVinculo } from "@/lib/auto-vinculo";
 import { RelatorioAutoVinculo } from "@/components/RelatorioAutoVinculo";
 import { CartaoPerfilReconhecido } from "@/components/CartaoPerfilReconhecido";
 import { aplicarPerfil, reconhecer } from "@/lib/perfis";
@@ -151,7 +151,7 @@ function Formatacao() {
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const [ocupado, setOcupado] = useState<"" | "ia" | "salvar">("");
   const dominios = useTabelasDominio();
-  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number; semMapeamento?: SemMapeamento[]; resumoLigacoes?: ResumoLigacao[] } | null>(inicial?.saida ?? null);
+  const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number; semMapeamento?: SemMapeamento[]; resumoLigacoes?: ResumoLigacao[]; chavesLigacao?: ReturnType<typeof verificarChavesLigacoes> } | null>(inicial?.saida ?? null);
 
   type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null };
   const [estados, setEstados] = useState<Record<string, Estado>>(inicial?.estados ?? {});
@@ -397,7 +397,7 @@ function Formatacao() {
 
   function gerar() {
     if (!destino) return;
-    try { const { rastros: _r, ...r } = consolidar(fontes, juncao, mapa, destino, { dominios: dominios.data ?? [] }); setSaida(r); } catch (e) { avisarErro(e instanceof Error ? e.message : "Falha na junção."); }
+    try { const { rastros: _r, ...r } = consolidar(fontes, juncao, mapa, destino, { dominios: dominios.data ?? [] }); setSaida({ ...r, chavesLigacao: verificarChavesLigacoes(fontes, juncao) }); } catch (e) { avisarErro(e instanceof Error ? e.message : "Falha na junção."); }
   }
 
   async function aprovar() {
@@ -573,15 +573,18 @@ function Formatacao() {
     setEstados(x=>({...x,[abaNome]:e})); setEstadosFrentes(x=>({...x,[chave]:e})); setRelatoriosVinculo(x=>({...x,[chave]:r.relatorio}));
   }
   // O memo acima reconhece os perfis antes deste vínculo. Espera os perfis para não inverter a ordem.
-  const preparacaoLocal = useRef<{fontes:Fonte[]; assinatura:string; perfis:unknown} | null>(null);
+  const volumeLote = useMemo(() => avaliarVolumeLote(fontes), [fontes]);
+  const assinaturaPerfis = (perfis.data ?? []).map((p) => `${p.id}:${p.versao}`).join('|');
+  // Uma vez por lote: só refaz quando mudam os arquivos, a aba/frente ou a versão dos perfis (não a cada passo ou nova busca).
+  const preparacaoLocal = useRef<{fontes:Fonte[]; assinatura:string; perfis:string} | null>(null);
   useEffect(()=>{
-    if (!fontes.length || !selecionadas.length || !destino || perfis.isPending || lendo) return;
+    if (!fontes.length || !selecionadas.length || !destino || perfis.isPending || lendo || volumeLote.excede) return;
     const assinatura = `${layout?.id}/${selecionadas.join('|')}/${abaNome}/${JSON.stringify(frentePorAba)}/${destino.colunas.map(c=>c.codigo).join('|')}`;
     const anterior = preparacaoLocal.current;
-    if (anterior?.fontes===fontes && anterior.assinatura===assinatura && anterior.perfis===perfis.data) return;
-    preparacaoLocal.current = {fontes,assinatura,perfis:perfis.data};
+    if (anterior?.fontes===fontes && anterior.assinatura===assinatura && anterior.perfis===assinaturaPerfis) return;
+    preparacaoLocal.current = {fontes,assinatura,perfis:assinaturaPerfis};
     vincularAbas(fontes);
-  },[fontes,selecionadas,abaNome,frentePorAba,layout?.id,destino?.colunas,perfis.isPending,perfis.data,lendo]);
+  },[fontes,selecionadas,abaNome,frentePorAba,layout?.id,destino?.colunas,perfis.isPending,assinaturaPerfis,lendo,volumeLote.excede]);
   const situacoes = situacoesPassos({
     destino: !!destino && !!dist, lendo, arquivos: fontes.length, falhaLeitura: !lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido"),
     configuracaoPronta: resumoPasso3?.pronto ?? false, configurados: preenchidas, totalCampos: destino?.colunas.length ?? 0, iaEmAndamento: ocupado === "ia", previa: !!saida,
@@ -593,7 +596,7 @@ function Formatacao() {
   const visivel = passoVisivel(situacoes, passo);
   useEffect(() => { if (passo !== visivel) setPasso(visivel); }, [passo, visivel]);
   useEffect(() => { mudarContexto({ passo: visivel }); }, [visivel]);
-  const podeAvancar = visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1);
+  const podeAvancar = visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1) && !(visivel === 1 && volumeLote.excede);
   const titulo = (n: number, texto: string) => <div className="mb-3"><h2 className="text-sm font-semibold">Passo {n + 1} · {PASSOS[n]}</h2><p className="mt-1 text-xs text-muted-foreground">{texto}</p><p className="mt-1 text-xs">Situação: <strong>{situacoes[n]}</strong></p></div>;
 
   return (
@@ -726,6 +729,7 @@ function Formatacao() {
             {!!saida.filtradas && <span className="text-muted-foreground"> {saida.filtradas} linhas da base excluídas pelos filtros.</span>}
           </p>
           {saida.resumoLigacoes?.map((r) => <p key={r.fonte} className={`px-3 pb-1 text-xs ${r.naoCasadas ? "text-destructive" : "text-muted-foreground"}`}>Ligação {r.fonte} ({r.colunasFonte.join(" + ")} → {r.colunasBase.join(" + ")}): {r.casadas} casaram, {r.naoCasadas} não casaram.</p>)}
+          {saida.chavesLigacao?.map((c) => <p key={`chave-${c.fonte}`} className={`px-3 pb-1 text-xs ${c.repetidas || c.vazias ? "text-destructive" : "text-muted-foreground"}`}>Verificação completa da chave {c.chave} em {c.fonte} ({c.linhas.toLocaleString("pt-BR")} linhas): {c.repetidas || c.vazias ? `${c.repetidas} repetição(ões)${c.exemplos.length ? `, ex.: ${c.exemplos.join("; ")}` : ""}; ${c.vazias} vazia(s)` : "única em todas as linhas"}.</p>)}
           {saida.avisos?.map((aviso) => <p key={aviso} className="px-3 pb-2 text-xs text-destructive">{aviso}</p>)}
           {!!saida.semMapeamento?.length && <div className="px-3 pb-3"><AlertaSemMapeamento itens={saida.semMapeamento} tabelas={dominios.data ?? []} /></div>}
           <Table>
@@ -780,6 +784,7 @@ function Formatacao() {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <Button variant="outline" disabled={visivel === 0} onClick={() => setPasso(visivel - 1)}>Voltar</Button>
         {visivel < PASSOS.length - 1 && <Button disabled={!podeAvancar} onClick={() => { setPasso(visivel + 1); }} title={podeAvancar ? undefined : "Conclua este passo para liberar o seguinte"}>{visivel===2 ? "Continuar para a Prévia" : `Avançar: ${PASSOS[visivel + 1]}`}</Button>}
+        {visivel===1 && volumeLote.excede && <p role="alert" className="max-w-xl text-xs text-destructive">{volumeLote.mensagem}</p>}
         {visivel===2 && !resumoPasso3?.pronto && <p role="status" className="max-w-xl text-xs text-muted-foreground">{!resumoPasso3?.baseValida ? "Falta selecionar uma base com registros. " : ""}{!!resumoPasso3?.faltam.length && `Vincule ou justifique o vazio de: ${resumoPasso3.faltam.map(c=>c.codigo).join(', ')}.`}</p>}
       </div>
       </Card>

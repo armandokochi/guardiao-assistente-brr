@@ -96,3 +96,6 @@
 # Large extractions
 - Extraction batches use one browser worker sequentially (`carregar-fontes.ts`); sheets/shared strings above 96 MB (and CSV/TXT) stream via `xlsx-fluxo.ts`/`delimitado-fluxo.ts` in row batches, smaller files keep the standard reader; a failed file never stops the batch nor shows as "sem registros", and read files enter only after explicit confirmation when the batch is incomplete — avoids the ~512 MB browser string limit and silent empty sheets.
 - Files sent in parts ("x 1 e 2", "x 3"; hyphens are not parts) merge into one source in `partes-origem.ts` only with identical headers and no chave_primaria repeated across parts; RGO (`rgo-roa.ts`) is an optional check by codreg_ano + codobra, never overwriting CD_ODI — keeps parts auditable and the approved profile unchanged.
+
+# Auto-link volume
+- `auto-vinculo.ts` measures coverage/uniqueness on a spread sample of up to 50k rows per file (coverage against full distinct-value sets, never per-row text lists); sampled keys read "única na amostra; verificação completa na Prévia" and the Prévia runs `verificarChavesLigacoes` over all rows; lots above `LIMITE_LINHAS_LOTE` block advancing with a warning and skip auto-link — prevents the tab from running out of memory while small files keep the full measurement.
