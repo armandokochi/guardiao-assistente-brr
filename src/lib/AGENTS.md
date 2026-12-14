@@ -81,3 +81,7 @@
 
 - T10 tracing is opt-in on domain steps (`rastrearPremissa`); aggregate only matched-table premissas and known no-NG nature rows with row count/value, preserving fallback CA 5 and the existing base filter — separates domain evidence from later rule corrections.
 - `criarDefinicaoT10` derives only CD_NG/CD_CA/UNIDADE from the selected origin; test-produced definition hashes bind draft evidence, and history metadata plus a service-only confirmed CAS RPC control activation/rollback — no silent profile replacement or reprocessing.
+
+# Analysis applications
+
+- Analysis completion lives in analise_rodadas, published only after all finding batches persist (including zero); UI and partial export use the latest ordered application, not the latest finding, and reject unfinished writes — prevents clean runs and old findings from misidentifying completion.

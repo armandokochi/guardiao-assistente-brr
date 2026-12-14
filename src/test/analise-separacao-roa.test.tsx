@@ -33,7 +33,7 @@ const colunas = ["IDE_RO_ANALITICO", "CD_ODI", "CD_CLS_CUSTO", "VL_TOT", "QTD", 
 const linhas = [{ IDE_RO_ANALITICO: 1, CD_ODI: null, CD_CLS_CUSTO: 1, VL_TOT: -10, QTD: -1, DT_LCMTO: 46000, TXT_DOC: "DOC-1" }];
 const proc = (id: string, aba = "ROA") => ({ id, aba, layout_id: layout, nome: `Resultado ${aba}`, linhas: 1, entrega_id: "entrega-local" });
 const config = { negativosPermitidos: ["VL_TOT", "QTD"] };
-const dados = (id: string, aba = "ROA") => ({ proc: proc(id, aba), linhas, colunas });
+const dados = (id: string, aba = "ROA") => ({ proc: proc(id, aba), linhas, colunas, ultimaAplicacao: { rodada: "rodada-antiga", status: "concluida", total: 1 } });
 const historico = { id: "antigo", rodada: "rodada-antiga", status: "pendente", regra_codigo: "ROA-C7", linha: 0, coluna: "VL_TOT", valor_original: -10, valor_sugerido: null, comentario: "Achado ROA histórico preservado", severidade: "Média", origem: "automatica", created_at: "2026-12-14T00:00:00Z" };
 
 function abrir(todaEntrega = false, layoutId: string | null = layout) {

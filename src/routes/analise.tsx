@@ -118,7 +118,8 @@ function Analise() {
   useEffect(() => { setPagina(0); setCelula(null); }, [procId]);
 
   // Só a rodada mais recente vale para a tela; as anteriores ficam na auditoria.
-  const rodada = achados.data?.[0]?.rodada;
+  const aplicacao = proc.data?.ultimaAplicacao;
+  const rodada = aplicacao?.rodada;
   const atuais = useMemo(() => (achados.data ?? []).filter((a) => a.rodada === rodada), [achados.data, rodada]);
   const porCelula = useMemo(() => {
     const m = new Map<string, Achado[]>();
@@ -140,6 +141,7 @@ function Analise() {
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha na análise.");
     } finally {
+      await Promise.all([qc.invalidateQueries({ queryKey: ["processamento", procId] }), qc.invalidateQueries({ queryKey: ["achados", procId] })]);
       setRodando(false);
     }
   }
@@ -159,12 +161,13 @@ function Analise() {
         const auto = await automaticas(dp);
         const r = await executar({ data: { id: p.id, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
         total += r.total;
-        qc.invalidateQueries({ queryKey: ["achados", p.id] });
+        await Promise.all([qc.invalidateQueries({ queryKey: ["achados", p.id] }), qc.invalidateQueries({ queryKey: ["processamento", p.id] })]);
       }
       toast.success(`${ultimaPorAba.length} abas analisadas, ${total} achados. Escolha cada aba na lista para decidir.`);
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha na análise da entrega.");
     } finally {
+      await Promise.all([qc.invalidateQueries({ queryKey: ["processamento", procId] }), qc.invalidateQueries({ queryKey: ["achados", procId] })]);
       setRodando(false);
     }
   }
@@ -205,8 +208,8 @@ function Analise() {
   const d = processamentos.data?.some(p => p.id === procId) ? proc.data : undefined;
   const totalPaginas = d ? Math.max(1, Math.ceil(d.linhas.length / POR_PAGINA)) : 1;
   const pend = atuais.filter((a) => a.status === "pendente").length;
-  const podeBaixar = !!d?.proc.layout_id && atuais.length > 0 && pend === 0 && !rodando && !decidindo && !decidindoMassa && !proc.isFetching && !achados.isFetching && !achados.isError && !proc.isError && !download.isPending;
-  const motivoDownload = !d?.proc.layout_id ? "Selecione um processamento com layout original vinculado." : !atuais.length ? "Aplique as regras e trate as críticas antes de baixar." : pend ? `Trate as ${pend} críticas pendentes da última aplicação, inclusive as ocultas pelos filtros.` : "Aguarde a conclusão das operações e o carregamento dos dados.";
+  const podeBaixar = !!d?.proc.layout_id && aplicacao?.status === "concluida" && pend === 0 && !rodando && !decidindo && !decidindoMassa && !proc.isFetching && !achados.isFetching && !achados.isError && !proc.isError && !download.isPending;
+  const motivoDownload = !d?.proc.layout_id ? "Selecione um processamento com layout original vinculado." : !aplicacao ? "Aplique as regras e trate as críticas antes de baixar." : aplicacao.status !== "concluida" ? "A última aplicação não foi concluída. Reaplique as regras antes de baixar." : pend ? `Trate as ${pend} críticas pendentes da última aplicação, inclusive as ocultas pelos filtros.` : "Aguarde a conclusão das operações e o carregamento dos dados.";
 
   return (
     <div className="workspace-page">
@@ -231,7 +234,7 @@ function Analise() {
         <Button variant="outline" onClick={() => { setArquivoPronto(null); download.mutate(procId); }} disabled={!podeBaixar} title={podeBaixar ? "Preparar uma cópia do layout com a aba selecionada e as correções gravadas." : motivoDownload}>{download.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar parcial</Button>
         {arquivoPronto?.id === procId && podeBaixar && <Button variant="outline" onClick={() => { for (const a of arquivoPronto.arquivos) baixarBytesLayout(a.bytes, a.nome); }}><Download className="h-4 w-4" />{arquivoPronto.arquivos.length > 1 ? `Baixar ${arquivoPronto.arquivos.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
         </div>
-        <p role="status" className="text-xs text-muted-foreground">{arquivoPronto?.id === procId && podeBaixar ? "Cópia pronta. Clique em Baixar arquivo preparado para salvar." : podeBaixar ? "Todas as críticas foram tratadas. Baixe uma cópia parcial com a aba selecionada; as demais abas do modelo ficam preservadas." : motivoDownload}</p>
+        <p role="status" className="text-xs text-muted-foreground">{arquivoPronto?.id === procId && podeBaixar ? "Cópia pronta. Clique em Baixar arquivo preparado para salvar." : podeBaixar ? (atuais.length ? "Todas as críticas foram tratadas. Baixe uma cópia parcial com a aba selecionada; as demais abas do modelo ficam preservadas." : "Aplicação concluída sem críticas. Baixe uma cópia parcial com a aba selecionada; as demais abas do modelo ficam preservadas.") : motivoDownload}</p>
       </section>
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}
@@ -309,7 +312,7 @@ function Analise() {
             </select>
             <span className="text-xs text-muted-foreground">{lista.length} itens</span>
           </div>
-          {!atuais.length && <p className="text-sm text-muted-foreground">Nenhuma crítica ainda. Clique em "Aplicar regras".</p>}
+          {!atuais.length && <p className="text-sm text-muted-foreground">{aplicacao?.status === "concluida" ? "Aplicação concluída sem críticas." : "Nenhuma crítica ainda. Clique em Aplicar regras."}</p>}
           <div className="space-y-2">
             {lista.slice(0, 200).map((a) => (
               <div key={a.id} className="grid gap-2 rounded border p-3 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">

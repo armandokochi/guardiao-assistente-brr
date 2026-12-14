@@ -37,7 +37,9 @@ export const obterProcessamento = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { proc, linhas, colunas } = await carregar(data.id);
-    return { proc: { id: proc.id, layout_id: proc.layout_id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
+    const { ultimaAplicacaoAnalise } = await import("./analise-rodadas.server");
+    const ultimaAplicacao = await ultimaAplicacaoAnalise(data.id);
+    return { ultimaAplicacao, proc: { id: proc.id, layout_id: proc.layout_id, nome: proc.nome, aba: proc.aba, distribuidora: proc.distribuidora, arquivos: proc.arquivos, criado_por: proc.criado_por, created_at: proc.created_at, juncao: proc.juncao as unknown as Juncao, mapa: proc.mapeamento as unknown as ItemMapa[] }, linhas: JSON.parse(JSON.stringify(linhas)) as Record<string, string | number | boolean | null>[], colunas };
   });
 
 export const prepararCopiaAnalise = createServerFn({ method: "POST" })
@@ -101,12 +103,10 @@ Responda SOMENTE com JSON: {"achados":[{"regra":"RN-xx","linha":<índice>,"colun
     const regrasTexto = new Map(data.regras.split("\n").map((l) => [l.match(/RN-\d+/)?.[0] ?? "", l.slice(0, 2000)]));
     const rodada = crypto.randomUUID();
     const todos = [...data.automaticos.filter((a) => codigos.includes(a.coluna) && a.linha < linhas.length), ...ia].map((a) => ({
-      ...a, regra_texto: a.regra_texto ?? regrasTexto.get(a.regra_codigo) ?? null, processamento_id: proc.id, rodada, criado_por: user.displayName ?? user.userId,
+      ...a, regra_texto: a.regra_texto ?? regrasTexto.get(a.regra_codigo) ?? null,
     }));
-    for (let i = 0; i < todos.length; i += 500) {
-      const { error } = await supabaseAdmin.from("analise_achados").insert(todos.slice(i, i + 500));
-      if (error) throw new Error("Falha ao salvar os achados.");
-    }
+    const { registrarAplicacaoAnalise } = await import("./analise-rodadas.server");
+    await registrarAplicacaoAnalise(proc.id, rodada, user.displayName ?? user.userId, todos);
     return { rodada, total: todos.length, ia: ia.length, linhasVistasIA: vistas, totalLinhas: linhas.length };
   });
 

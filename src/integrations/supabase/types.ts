@@ -95,6 +95,45 @@ export type Database = {
           },
         ]
       }
+      analise_rodadas: {
+        Row: {
+          created_at: string
+          criado_por: string | null
+          ordem: number
+          processamento_id: string
+          rodada: string
+          status: string
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          criado_por?: string | null
+          ordem?: never
+          processamento_id: string
+          rodada?: string
+          status?: string
+          total?: number
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string | null
+          ordem?: never
+          processamento_id?: string
+          rodada?: string
+          status?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "analise_rodadas_processamento_id_fkey"
+            columns: ["processamento_id"]
+            isOneToOne: false
+            referencedRelation: "processamentos_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assistente_conversas: {
         Row: {
           documentos: string[]

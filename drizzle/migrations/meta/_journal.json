@@ -176,6 +176,13 @@
       "when": 1797207756629,
       "tag": "0024_corrigir_conferencia_auditoria_v4",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797258936940,
+      "tag": "0025_registrar_rodadas_analise",
+      "breakpoints": true
     }
   ]
 }

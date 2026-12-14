@@ -19,7 +19,7 @@ import { prepararCopiaAnalise } from "./analise.functions";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const aba = { aba: "AIS", titulo: "AIS", colunas: [{ nome: "Identificador", codigo: "ID" }, { nome: "Valor", codigo: "VALOR" }] };
-let rodada: { rodada: string } | null;
+let rodada: { rodada: string; status: string; total: number } | null;
 let pendentes: number | null;
 let erroPendentes: { message: string } | null;
 let proc: { id: string; nome: string; aba: string; layout_id: string | null; dados_path: string } | null;
@@ -29,7 +29,7 @@ let filtros: [string, unknown][];
 beforeEach(() => {
   vi.clearAllMocks();
   usuario.mockResolvedValue({ userId: id });
-  rodada = { rodada: "ultima-rodada" }; pendentes = 0; erroPendentes = null; filtros = [];
+  rodada = { rodada: "ultima-rodada", status: "concluida", total: 2 }; pendentes = 0; erroPendentes = null; filtros = [];
   proc = { id, nome: "Resultado revisado", aba: "AIS", layout_id: id, dados_path: "processamentos/revisao-aceita.manifest.json" };
   modelo = { arquivo_path: "layout-vinculado.xlsx", quadros_fixos: ["5A"] };
   ativas.mockResolvedValue([aba, { ...aba, aba: "ROD" }]);
@@ -42,7 +42,7 @@ beforeEach(() => {
     q["select"] = vi.fn((_cols: string, options?: { head?: boolean }) => { head = !!options?.head; return q; });
     q["eq"] = vi.fn((key: string, value: unknown) => { filtros.push([key, value]); return q; });
     for (const method of ["order", "limit"]) q[method] = vi.fn(() => q);
-    const resultado = () => tabela === "analise_achados" ? head ? { data: null, count: pendentes, error: erroPendentes } : { data: rodada, error: null } : { data: tabela === "processamentos_aneel" ? proc : modelo, error: null };
+    const resultado = () => tabela === "analise_rodadas" ? { data: rodada, error: null } : tabela === "analise_achados" ? head ? { data: null, count: pendentes, error: erroPendentes } : { data: rodada, error: null } : { data: tabela === "processamentos_aneel" ? proc : modelo, error: null };
     q["single"] = q["maybeSingle"] = async () => resultado();
     q["then"] = (resolve: (v: unknown) => unknown) => Promise.resolve(resultado()).then(resolve);
     return q;
@@ -58,6 +58,17 @@ describe("download parcial da Análise protegido e somente leitura", () => {
   it("bloqueia antes da aplicação das regras", async () => {
     rodada = null;
     await expect(prepararCopiaAnalise({ data: { id } })).rejects.toThrow("Aplique as regras");
+    expect(link).not.toHaveBeenCalled();
+  });
+  it("libera aplicação concluída com zero críticas sem usar achados antigos", async () => {
+    rodada = { rodada: "limpa", status: "concluida", total: 0 };
+    await prepararCopiaAnalise({ data: { id } });
+    expect(filtros).toContainEqual(["rodada", "limpa"]);
+    expect(link).toHaveBeenCalledWith("layout-vinculado.xlsx");
+  });
+  it("bloqueia uma aplicação cuja gravação não foi concluída", async () => {
+    rodada!.status = "em_andamento";
+    await expect(prepararCopiaAnalise({ data: { id } })).rejects.toThrow("não foi concluída");
     expect(link).not.toHaveBeenCalled();
   });
   it("bloqueia uma única crítica pendente, mesmo fora da lista exibida", async () => {
@@ -80,7 +91,7 @@ describe("download parcial da Análise protegido e somente leitura", () => {
     expect(r).toMatchObject({ layout: [aba], fonte: { aba: "AIS", partes: ["https://example.org/parte1"] }, quadrosFixos: ["5A"] });
     expect(linksLinhas).toHaveBeenCalledWith("processamentos/revisao-aceita.manifest.json");
     expect(link).toHaveBeenCalledWith("layout-vinculado.xlsx");
-    expect(from.mock.calls.every(([tabela]) => ["analise_achados", "processamentos_aneel", "layouts_aneel"].includes(tabela))).toBe(true);
+    expect(from.mock.calls.every(([tabela]) => ["analise_rodadas", "analise_achados", "processamentos_aneel", "layouts_aneel"].includes(tabela))).toBe(true);
     expect(frentes).toHaveBeenCalledWith("layout-vinculado.xlsx", [aba]);
   });
   it("mantém compatibilidade com arquivos JSON antigos", async () => {

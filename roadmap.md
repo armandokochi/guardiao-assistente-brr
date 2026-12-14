@@ -1,3 +1,8 @@
+# Download sem críticas — aprovado
+- [x] Registrar aplicações no Cloud inclusive com zero achados, preservando histórico.
+- [x] Usar aplicação registrada na tela e no servidor; atualizar análise individual e entrega inteira.
+- [x] 708/708 testes em 82 arquivos passaram; compilação OK. Navegador 1280x1800 e 692x854 confirmou bloqueio inicial, aplicação limpa simulada, download/releitura Excel e reabertura liberada; zero IA/gravações reais. Oito aplicações históricas preservadas sem divergências; RLS ativa sem políticas públicas. Aviso preexistente de sincronização dos estilos permanece.
+
 # Formatação — DE reutilizados e navegação sequencial — aprovado
 - [x] C10 reutiliza fontes do passo 2, sem novo envio; vazios ignorados e demais auxiliares preservados.
 - [x] Cartões informativos; Voltar/Avançar sequenciais, preservando dados e bloqueios; etapa concluída não avança sozinha.

@@ -1,13 +1,13 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { ultimaAplicacaoAnalise } from "./analise-rodadas.server";
 import { lerAbasAtivas } from "./configuracao-administrativa.server";
 import { lerFrentesModelo, link, linksLinhas } from "./formatacao.server";
 
 /** Read-only snapshot of the selected processing, never the delivery's other tabs. */
 export async function prepararDownloadAnalise(id: string) {
-  const { data: rodada, error: erroRodada } = await supabaseAdmin.from("analise_achados")
-    .select("rodada").eq("processamento_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (erroRodada) throw new Error("Não foi possível conferir a última aplicação das regras.");
+  const rodada = await ultimaAplicacaoAnalise(id);
   if (!rodada) throw new Error("Aplique as regras e trate as críticas antes de baixar.");
+  if (rodada.status !== "concluida") throw new Error("A última aplicação não foi concluída. Reaplique as regras antes de baixar.");
   // Exact count in Cloud, not the UI's bounded or filtered list of findings.
   const { count, error: erroPendentes } = await supabaseAdmin.from("analise_achados")
     .select("id", { count: "exact", head: true }).eq("processamento_id", id).eq("rodada", rodada.rodada).eq("status", "pendente");

@@ -5,16 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { unzipSync } from "fflate";
 
-const chamadas = vi.hoisted(() => ({ preparar: vi.fn(), decidir: vi.fn(), baixar: vi.fn(), obter: vi.fn(), achados: vi.fn() }));
+const chamadas = vi.hoisted(() => ({ preparar: vi.fn(), decidir: vi.fn(), baixar: vi.fn(), obter: vi.fn(), achados: vi.fn(), executar: vi.fn(), confirmar: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarProcessamentos: vi.fn(async () => []) }));
 vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn() }));
-vi.mock("@/lib/analise.functions", () => ({ prepararCopiaAnalise: chamadas.preparar, decidirAchado: chamadas.decidir, executarAnalise: vi.fn(), historicoAprendizado: vi.fn(async () => []), listarAchados: chamadas.achados, obterProcessamento: chamadas.obter }));
+vi.mock("@/lib/analise.functions", () => ({ prepararCopiaAnalise: chamadas.preparar, decidirAchado: chamadas.decidir, executarAnalise: chamadas.executar, historicoAprendizado: vi.fn(async () => []), listarAchados: chamadas.achados, obterProcessamento: chamadas.obter }));
 vi.mock("@/lib/store", () => ({ useRegras: () => [[]], regrasParaTexto: () => "" }));
 vi.mock("@/lib/contexto-trabalho", () => ({ lerContexto: () => ({}), useEspelharContexto: () => {} }));
-vi.mock("@/components/ConfirmarIA", () => ({ useConfirmarIA: () => ({ confirmar: vi.fn(async () => false), dialogo: null }) }));
+vi.mock("@/components/ConfirmarIA", () => ({ useConfirmarIA: () => ({ confirmar: chamadas.confirmar, dialogo: null }) }));
 vi.mock("@/lib/preencher-layout", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/preencher-layout")>(), baixarBytesLayout: chamadas.baixar }));
 import { Route } from "@/routes/analise";
 
@@ -26,10 +26,10 @@ const critica = (id: string, status = "pendente", rodada = "atual") => ({ id, ro
 let modelo: Uint8Array;
 let client: QueryClient;
 
-function abrir(achados = [critica("1")], layoutId: string | null = "layout-1") {
+function abrir(achados = [critica("1")], layoutId: string | null = "layout-1", ultimaAplicacao: { rodada: string; status: string; total: number } | null = achados.length ? { rodada: achados[0]!.rodada, status: "concluida", total: achados.length } : null) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(["processamentos-aneel"], [p]);
-  client.setQueryData(["processamento", "p1"], { ...dados, proc: { ...p, layout_id: layoutId } });
+  client.setQueryData(["processamento", "p1"], { ...dados, ultimaAplicacao, proc: { ...p, layout_id: layoutId } });
   client.setQueryData(["achados", "p1"], achados);
   client.setQueryData(["documentos"], []);
   render(<QueryClientProvider client={client}><Analise /></QueryClientProvider>);
@@ -37,12 +37,14 @@ function abrir(achados = [critica("1")], layoutId: string | null = "layout-1") {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  chamadas.confirmar.mockResolvedValue(false);
+  chamadas.executar.mockResolvedValue({ rodada: "limpa", total: 0, ia: 0, linhasVistasIA: 2, totalLinhas: 2 });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Título oficial"], [], ["Identificador", "Valor"], ["ID", "VALOR"], ["exemplo", 99]]), "AIS");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Outra aba intacta"], [123]]), "ROD");
   modelo = new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" }));
   chamadas.preparar.mockResolvedValue({ layout, url: "/modelo-teste", fonte: { aba: "AIS", url: "/dados-teste" }, quadrosFixos: ["5A"], nome: "AIS_ANEEL_PARCIAL" });
-  chamadas.obter.mockResolvedValue(dados);
+  chamadas.obter.mockResolvedValue({ ...dados, ultimaAplicacao: { rodada: "atual", status: "concluida", total: 1 } });
   chamadas.achados.mockResolvedValue([critica("1", "aceito")]);
   chamadas.decidir.mockResolvedValue({ ok: true });
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url === "/modelo-teste" ? new Response(modelo as BlobPart) : new Response(JSON.stringify(dados.linhas))));
@@ -64,6 +66,31 @@ describe("Baixar parcial após revisão na Análise", () => {
   });
   it("bloqueia quando não há aplicação registrada", () => {
     abrir([]);
+    expect(screen.getByRole("button", { name: "Baixar parcial" })).toBeDisabled();
+  });
+  it("libera ao reabrir uma aplicação limpa, mesmo com pendências históricas", async () => {
+    abrir([critica("antiga", "pendente", "anterior")], "layout-1", { rodada: "limpa", status: "concluida", total: 0 });
+    expect(screen.getByRole("button", { name: "Baixar parcial" })).toBeEnabled();
+    expect(screen.queryByText("Crítica antiga")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Baixar parcial" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Baixar arquivo preparado" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Baixar arquivo preparado" }));
+    expect(chamadas.baixar).toHaveBeenCalledOnce();
+  });
+  it("libera após aplicar regras com zero críticas e reler a conclusão", async () => {
+    chamadas.confirmar.mockResolvedValue(true);
+    chamadas.obter.mockResolvedValue({ ...dados, ultimaAplicacao: { rodada: "limpa", status: "concluida", total: 0 } });
+    chamadas.achados.mockResolvedValue([]);
+    abrir([]);
+    expect(screen.getByRole("button", { name: "Baixar parcial" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar regras nesta aba" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Baixar parcial" })).toBeEnabled());
+    expect(chamadas.executar).toHaveBeenCalledOnce();
+    expect(chamadas.obter).toHaveBeenCalledWith({ data: { id: "p1" } });
+    expect(chamadas.decidir).not.toHaveBeenCalled();
+  });
+  it("bloqueia uma aplicação incompleta mesmo sem pendências", () => {
+    abrir([], "layout-1", { rodada: "incompleta", status: "em_andamento", total: 0 });
     expect(screen.getByRole("button", { name: "Baixar parcial" })).toBeDisabled();
   });
   it("bloqueia processamento legado sem layout original", () => {
@@ -104,7 +131,7 @@ describe("Baixar parcial após revisão na Análise", () => {
     abrir([critica("1", "aceito")]);
     fireEvent.click(screen.getByRole("button", { name: "Baixar parcial" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Baixar arquivo preparado" })).toBeEnabled());
-    await act(async () => { client.setQueryData(["achados", "p1"], [critica("nova", "pendente", "nova")]); });
+    await act(async () => { client.setQueryData(["achados", "p1"], [critica("nova", "pendente", "nova")]); client.setQueryData(["processamento", "p1"], { ...dados, ultimaAplicacao: { rodada: "nova", status: "concluida", total: 1 } }); });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Baixar arquivo preparado" })).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Baixar parcial" })).toBeDisabled();
   });
