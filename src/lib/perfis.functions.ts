@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { criarT10Schema, salvarPerfilSchema, selecionarT10Schema } from "./perfis";
+import { selecionarRegistradaSchema } from "./perfis-ativacao";
 
 export const listarPerfis = createServerFn({ method: "GET" }).handler(async () => {
   const { lerPerfis } = await import("./perfis.server");
@@ -19,3 +20,10 @@ export const criarVersaoT10 = createServerFn({ method: "POST" })
 export const selecionarVersaoPerfilT10 = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => selecionarT10Schema.parse(d))
   .handler(async ({ data }) => { const { selecionarVersaoT10 } = await import("./perfis.server"); return selecionarVersaoT10(data); });
+
+export const listarAtivacoesPerfil = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => z.object({ perfilId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => { const { lerAtivacoesPerfil } = await import("./perfis.server"); return lerAtivacoesPerfil(data.perfilId); });
+export const selecionarVersaoPerfilRegistrada = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => selecionarRegistradaSchema.parse(d))
+  .handler(async ({ data }) => { const { selecionarVersaoRegistrada } = await import("./perfis.server"); return selecionarVersaoRegistrada(data); });

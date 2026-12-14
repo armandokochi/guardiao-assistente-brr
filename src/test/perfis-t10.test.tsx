@@ -15,7 +15,7 @@ vi.mock('@/lib/configuracao-de-para.server',()=>({exigirEquipe:vi.fn(async()=>{i
 vi.mock('@/test/fixtures/conformidade-roa-relatorio-t10.json',()=>({get default(){return estado.report;}}));
 vi.mock('@/integrations/supabase/client.server',()=>({supabaseAdmin:{rpc:estado.rpc,from:(tabela:string)=>{
   let single=false;
-  const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,single:()=>{single=true;return q;},maybeSingle:()=>{single=true;return q;},insert:(r:unknown)=>{estado.insercoes.push({tabela,r});return Promise.resolve({error:null});},update:estado.updates,then:(resolve:(x:unknown)=>void)=>resolve({data:tabela==='perfis_configuracao'&&single?estado.origem:estado.historico,error:null})};return q;
+  const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,single:()=>{single=true;return q;},maybeSingle:()=>{single=true;return q;},insert:(r:unknown)=>{estado.insercoes.push({tabela,r});return Promise.resolve({error:null});},update:estado.updates,then:(resolve:(x:unknown)=>void)=>resolve({data:tabela==='perfis_configuracao_ativacoes'?[]:tabela==='perfis_configuracao'&&single?estado.origem:estado.historico,error:null})};return q;
 }}}));
 vi.mock('@tanstack/react-start',()=>({useServerFn:(f:unknown)=>f}));
 vi.mock('@/lib/perfis.functions',()=>({listarPerfis:vi.fn(),listarVersoesPerfil:vi.fn(),salvarPerfil:vi.fn(),criarVersaoT10:estado.criar,selecionarVersaoPerfilT10:estado.selecionar}));

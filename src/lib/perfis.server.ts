@@ -1,6 +1,7 @@
 import { ativacaoT10Permitida, criarT10Schema, definicaoPerfilSchema, salvarPerfilSchema, selecionarT10Schema, validacaoT10Schema, validacaoT13Schema, type Perfil, type VersaoPerfil } from "./perfis";
 import { criarDefinicaoT10, NOME_PERFIL_ROA, PERFIL_ROA_PADRAO } from "./perfil-roa-padrao";
 import evidenciaT10 from "@/test/fixtures/conformidade-roa-relatorio-t10.json";
+import { destinoRetornoRegistrado, eventoPerfilSchema, selecionarRegistradaSchema, validacaoTiposPerfilSchema } from "./perfis-ativacao";
 
 async function acesso() {
   const { exigirEquipe } = await import("./configuracao-de-para.server");
@@ -37,7 +38,7 @@ export async function lerVersoesPerfil(perfilId: string) {
   const { db } = await acesso();
   const { data, error } = await db.from("perfis_configuracao_versoes").select("versao,criado_por,motivo,created_at,definicao,estado,origem_versao,validacao").eq("perfil_id", perfilId).order("versao", { ascending: false }).limit(50);
   if (error) throw new Error("Não foi possível carregar o histórico do perfil.");
-  return (data ?? []).flatMap((v): VersaoPerfil[] => { const d = definicaoPerfilSchema.safeParse(v.definicao); const validacao = validacaoT10Schema.safeParse(v.validacao); const t13 = validacaoT13Schema.safeParse(v.validacao); return d.success ? [{ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, definicao: d.data, estado: v.estado, origemVersao: v.origem_versao, validacao: validacao.success ? validacao.data : null, ...(t13.success ? { validacaoT13: t13.data } : {}) }] : []; });
+  return (data ?? []).flatMap((v): VersaoPerfil[] => { const d = definicaoPerfilSchema.safeParse(v.definicao); const validacao = validacaoT10Schema.safeParse(v.validacao); const t13 = validacaoT13Schema.safeParse(v.validacao); const tipos = validacaoTiposPerfilSchema.safeParse(v.validacao); return d.success ? [{ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, definicao: d.data, estado: v.estado, origemVersao: v.origem_versao, validacao: validacao.success ? validacao.data : null, ...(t13.success ? { validacaoT13: t13.data } : {}), ...(tipos.success ? { validacaoTipos: tipos.data } : {}) }] : []; });
 }
 
 /** Nova versão por compare-and-swap; versões anteriores ficam no histórico. */
@@ -97,6 +98,8 @@ export async function criarRascunhoT10(input: unknown) {
 /** Único caminho de ativação/retorno T10: autorização existente + confirmação + CAS atômico. */
 export async function selecionarVersaoT10(input: unknown) {
   const d = selecionarT10Schema.parse(input); const { db, quem } = await acesso();
+  const eventos = await lerEventosComDb(db, d.perfilId);
+  if (eventos.length) throw new Error("Este perfil possui histórico de ativação. Use o retorno à vigente anterior registrada, não a origem T10.");
   const versoes = await lerVersoesComDb(db, d.perfilId);
   const alvo = versoes.find(v => v.versao === d.destino);
   const ativa = versoes.find(v => v.versao === d.versaoAnterior);
@@ -104,6 +107,36 @@ export async function selecionarVersaoT10(input: unknown) {
   const { data, error } = await db.rpc("selecionar_versao_perfil_t10", { p_perfil: d.perfilId, p_esperada: d.versaoAnterior, p_destino: d.destino, p_confirmado: d.confirmado, p_quem: quem, p_retorno: d.retorno });
   if (error || data !== true) throw new Error("A versão vigente mudou ou a confirmação não pôde ser gravada. Recarregue; nenhum processamento foi alterado.");
   return { versao: d.destino };
+}
+
+async function lerEventosComDb(db: Awaited<ReturnType<typeof acesso>>["db"], perfilId: string) {
+  const { data, error } = await db.from("perfis_configuracao_ativacoes").select("id,versao_ativada,versao_anterior,tipo,autor,created_at,motivo,hash_definicao").eq("perfil_id", perfilId).order("ordem", { ascending: false }).limit(50);
+  if (error) throw new Error("Não foi possível conferir o histórico de ativações. Nenhuma mudança realizada.");
+  return (data ?? []).map(v => eventoPerfilSchema.parse(v));
+}
+
+export async function lerAtivacoesPerfil(perfilId: string) {
+  const { db } = await acesso();
+  return lerEventosComDb(db, perfilId);
+}
+
+/** The database rechecks evidence under the profile row lock; never write versions here. */
+export async function selecionarVersaoRegistrada(input: unknown) {
+  const d = selecionarRegistradaSchema.parse(input); const { db, quem } = await acesso();
+  let destino: number;
+  let resultado;
+  if (d.acao === "ativar") {
+    destino = d.destino;
+    resultado = await db.rpc("ativar_versao_perfil_registrada", { p_perfil: d.perfilId, p_esperada: d.versaoAnterior, p_destino: destino, p_confirmado: d.confirmado, p_quem: quem, p_motivo: d.motivo });
+  } else {
+    const evento = (await lerEventosComDb(db, d.perfilId))[0];
+    const anterior = destinoRetornoRegistrado(d.versaoAnterior, evento);
+    if (!evento || evento.id !== d.eventoId || anterior === null) throw new Error("A vigente ou o evento de ativação mudou. Recarregue; nenhuma versão foi alterada.");
+    destino = anterior;
+    resultado = await db.rpc("retornar_versao_perfil_registrada", { p_perfil: d.perfilId, p_esperada: d.versaoAnterior, p_evento: evento.id, p_confirmado: d.confirmado, p_quem: quem, p_motivo: d.motivo });
+  }
+  if (resultado.error || resultado.data !== true) throw new Error("A vigente mudou ou as evidências de hash, gabarito e tipos não conferem. Nenhuma mudança foi concluída; recarregue antes de confirmar novamente.");
+  return { versao: destino };
 }
 
 async function lerVersoesComDb(db: Awaited<ReturnType<typeof acesso>>["db"], perfilId: string) {

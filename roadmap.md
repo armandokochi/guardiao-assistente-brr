@@ -1,7 +1,7 @@
 # Ativação e retorno aprovados — não executar
 - [x] Migração 0023 aplicada: tabela de histórico e procedimentos; nenhuma chamada de ativação/retorno.
-- [ ] BLOQUEADO — aprovação para segunda migração corretiva: índices de contagem da evidência usam chave textual em vez de posição; validar também classificação exata por coluna. Não ligar o novo procedimento à tela antes da correção.
-- [ ] Tela e servidor: confirmação explícita, retorno à vigente registrada e fallback T10 sem registro.
+- [x] Segunda migração 0024 autorizada/aplicada: substitui conferência pela igualdade exata dos 32 registros de tipos/contagens da auditoria v4; nenhuma escrita em linhas existentes.
+- [x] Tela e servidor: confirmação e motivo explícitos, retorno à vigente registrada, evento esperado e fallback T10 somente sem registro. Navegador com respostas simuladas e zero gravações conferido.
 - [ ] Testes simulados, suíte completa e gabarito; relatório e hashes preservados.
 - [x] V2 vigente e v4 não ativa; hashes de v1/v2/v3/v4, validações, perfil, processamentos e domínios preservados.
 

@@ -1014,6 +1014,10 @@ export type Database = {
           similaridade: number
         }[]
       }
+      conferir_auditoria_tipos_v4: {
+        Args: { p_evidencia: Json }
+        Returns: boolean
+      }
       confirmar_correcao_aneel: {
         Args: {
           p_aceitar: boolean

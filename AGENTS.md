@@ -39,10 +39,10 @@
 - See src/lib/AGENTS.md.
 - UI navigation/wizard rules: see src/lib/AGENTS.md.
 
-- T10 profiles add draft metadata only to version history; the active profile is unchanged until the dedicated confirmed CAS action, and rollback selects its origin — protects existing processings and prevents activation by saving another configuration.
+- T10 drafts are history-only until confirmed CAS activation; rollback uses origin only without registered activation events — preserves legacy behavior without bypassing registered rollback.
 
 - T13 derives application guards only from an explicitly selected profile; its draft is history-only and compared read-only, with separate validation. Preserve prior definitions and activation until separately confirmed — prevents unrelated rule fixes and historical reprocessing.
 
-- Output-type drafts derive from the exact saved origin and change only selected tipoSaida values; audit all ROA columns separately from value comparison, halt on unsupported source codes and never wire draft activation — preserves immutable history and prevents silent coercion.
+- Output-type drafts derive from the saved origin and change only selected tipoSaida values; audit all ROA columns separately and halt on unsupported source codes. Activation requires an explicit confirmed event — preserves immutable history and prevents silent coercion.
 
-- Registered profile activation/return belongs to service-only CAS procedures and an append-only event table; legacy origin fallback applies only without events. Do not expose the new procedures in UI until the pending evidence-validation correction is approved and tested — prevents accepting malformed evidence.
+- Registered activation/return uses service-only CAS procedures and append-only events; return uses the latest activation's prior current version. V4 evidence must match all 32 audited column types/counts and definition hashes; tests run the actual migrations in isolated PostgreSQL — prevents origin-based rollback and malformed evidence.

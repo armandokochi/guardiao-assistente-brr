@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { avisarErro } from "@/lib/erros-ui";
 import { ativacaoT10Permitida, compararPerfis, ROTULOS_PAPEL, type DefinicaoPerfil, type Perfil, type VersaoPerfil } from "@/lib/perfis";
-import { criarVersaoT10, listarPerfis, listarVersoesPerfil, salvarPerfil, selecionarVersaoPerfilT10 } from "@/lib/perfis.functions";
+import { criarVersaoT10, listarPerfis, listarVersoesPerfil, salvarPerfil, selecionarVersaoPerfilT10, listarAtivacoesPerfil, selecionarVersaoPerfilRegistrada } from "@/lib/perfis.functions";
+import { destinoRetornoRegistrado, type EventoPerfil } from "@/lib/perfis-ativacao";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { descreverRegra } from "@/lib/regras-campo";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
@@ -26,6 +27,8 @@ export function PerfisConfiguracao() {
   const atual = perfis.data?.find((p) => p.id === id) ?? perfis.data?.[0];
   const listarV = useServerFn(listarVersoesPerfil);
   const versoes = useQuery({ queryKey: ["perfis-versoes", atual?.id], queryFn: () => listarV({ data: { perfilId: atual!.id } }), enabled: !!atual, retry: false });
+  const listarEventos = useServerFn(listarAtivacoesPerfil);
+  const eventos = useQuery({ queryKey: ["perfis-ativacoes", atual?.id], queryFn: () => listarEventos({ data: { perfilId: atual!.id } }), enabled: !!atual, retry: false });
   const [a, setA] = useState<number | null>(null), [b, setB] = useState<number | null>(null);
   if (perfis.isPending) return <p className="text-sm text-muted-foreground" role="status">Carregando perfis…</p>;
   if (perfis.isError) return <p className="text-sm text-destructive" role="alert">Não foi possível carregar os perfis. Recarregue a página; nenhuma configuração foi alterada.</p>;
@@ -38,10 +41,16 @@ export function PerfisConfiguracao() {
       <p className="text-muted-foreground">Perfis reúnem assinatura dos arquivos, papéis, base, ligações, filtros, regras dos campos, tabelas de domínio e sinônimos. Ao ler arquivos compatíveis na Formatação, o perfil é sugerido; nada é aplicado sem confirmação e os campos chegam como "Proposta do perfil".</p>
       <label className="block">Perfil<select aria-label="Perfil" className={`${sel} ml-2`} value={atual.id} onChange={(e) => { setId(e.target.value); setA(null); setB(null); }}>{perfis.data!.map((p) => <option key={p.id} value={p.id}>{p.nome} · {nomeAba(p.aba)} · v{p.versao}</option>)}</select></label>
       <ResumoPerfil perfil={atual} />
-      {atual.nome === "ROA · padrão" && <><ControleVersaoT10 perfil={atual} versoes={lista} /><ControleVersaoT13 perfil={atual} versoes={lista} /></>}
+      {atual.nome === "ROA · padrão" && <>
+        {eventos.isPending ? <p role="status">Conferindo histórico de ativações…</p> : eventos.isError ? <p role="alert">Não foi possível conferir as ativações. Controles indisponíveis; recarregue antes de confirmar.</p> : <>
+          {!eventos.data.length && <ControleVersaoT10 perfil={atual} versoes={lista} />}
+          <ControleVersaoRegistrada key={atual.id} perfil={atual} versoes={lista} eventos={eventos.data} />
+        </>}
+        <ControleVersaoT13 perfil={atual} versoes={lista} />
+      </>}
       <section aria-label="Histórico de versões"><h3 className="mb-1 font-semibold">Versões</h3>
         {versoes.isPending ? <p role="status">Carregando histórico…</p> : versoes.isError ? <p role="alert" className="text-destructive">Não foi possível ler o histórico.</p> :
-          <ul className="space-y-1">{lista.map((v) => <li key={v.versao}>v{v.versao} · {v.versao === atual.versao ? "Ativa" : v.estado === "rascunho_t10" ? "Não ativa (rascunho T10)" : v.estado === "rascunho_t13" ? "Não ativa (rascunho T13)" : "Histórica"}{v.origemVersao ? ` · origem v${v.origemVersao}` : ""} · {v.criadoPor} · {new Date(v.criadoEm).toLocaleString("pt-BR")} · {v.motivo}</li>)}</ul>}
+          <ul className="space-y-1">{lista.map((v) => <li key={v.versao}>v{v.versao} · {v.versao === atual.versao ? "Ativa" : v.estado === "rascunho_t10" ? "Não ativa (rascunho T10)" : v.estado === "rascunho_t13" ? "Não ativa (rascunho T13)" : v.estado === "rascunho_tipos" ? "Não ativa (rascunho de tipos)" : "Histórica"}{v.origemVersao ? ` · origem v${v.origemVersao}` : ""} · {v.criadoPor} · {new Date(v.criadoEm).toLocaleString("pt-BR")} · {v.motivo}</li>)}</ul>}
       </section>
       {lista.length > 1 && <section aria-label="Comparar versões"><h3 className="mb-1 font-semibold">Comparar versões</h3>
         <div className="flex gap-2"><select aria-label="Versão de origem" className={sel} value={va?.versao} onChange={(e) => setA(Number(e.target.value))}>{lista.map((v) => <option key={v.versao} value={v.versao}>v{v.versao}</option>)}</select><span className="self-center">→</span><select aria-label="Versão de destino" className={sel} value={vb?.versao} onChange={(e) => setB(Number(e.target.value))}>{lista.map((v) => <option key={v.versao} value={v.versao}>v{v.versao}</option>)}</select></div>
@@ -49,6 +58,46 @@ export function PerfisConfiguracao() {
       </section>}
     </div>
   );
+}
+
+/** Registered events determine rollback; draft lineage never determines its target. */
+export function ControleVersaoRegistrada({ perfil, versoes, eventos }: { perfil: Perfil; versoes: VersaoPerfil[]; eventos: EventoPerfil[] }) {
+  const qc = useQueryClient();
+  const selecionar = useServerFn(selecionarVersaoPerfilRegistrada);
+  const [acao, setAcao] = useState<{ tipo: "ativar" | "retornar"; esperada: number; destino: number; eventoId?: string } | null>(null);
+  const [confirmado, setConfirmado] = useState(false), [motivo, setMotivo] = useState("");
+  const ultimo = eventos[0], anterior = destinoRetornoRegistrado(perfil.versao, ultimo);
+  const alvo = versoes.find(v => v.versao === 4 && v.versao !== perfil.versao);
+  const evid = alvo?.validacaoTipos;
+  const evidenciaDisponivel = !!evid?.suiteVerde && evid.celulasV4.length === 32 && evid.gabaritos.some(g => g.versao === alvo?.versao && g.antes === 100 && g.relido === 100 && g.linhas === 2786);
+  const mudanca = useMutation({ mutationFn: () => {
+    if (!acao || !confirmado || motivo.trim().length < 3) throw new Error("Confirmação e motivo obrigatórios.");
+    const base = { perfilId: perfil.id, versaoAnterior: acao.esperada, confirmado: true as const, motivo };
+    return selecionar({ data: acao.tipo === "ativar" ? { ...base, acao: "ativar", destino: acao.destino } : { ...base, acao: "retornar", eventoId: acao.eventoId! } });
+  }, onSuccess: () => {
+    qc.invalidateQueries({ queryKey: CHAVE_PERFIS }); qc.invalidateQueries({ queryKey: ["perfis-versoes"] }); qc.invalidateQueries({ queryKey: ["perfis-ativacoes"] });
+    setAcao(null); setConfirmado(false); setMotivo(""); toast.success("Mudança registrada somente para próximas gerações. Trabalhos existentes preservados.");
+  }, onError: e => avisarErro(e instanceof Error ? e.message : "Não foi possível confirmar a versão.") });
+  function abrir(tipo: "ativar" | "retornar", destino: number) {
+    setConfirmado(false); setMotivo(""); setAcao({ tipo, esperada: perfil.versao, destino, ...(tipo === "retornar" && ultimo ? { eventoId: ultimo.id } : {}) });
+  }
+  return <section aria-label="Ativação e retorno registrados" className="space-y-3 rounded border border-border p-3">
+    <h3 className="font-semibold">Ativação e retorno · versão vigente v{perfil.versao}</h3>
+    <p>A origem do rascunho é sua linhagem. O retorno usa a versão vigente anterior registrada na ativação. Nenhum trabalho salvo será reprocessado.</p>
+    {alvo && <><p>v{alvo.versao} · Não ativa · origem v{alvo.origemVersao}.</p><Button disabled={mudanca.isPending || !evidenciaDisponivel} onClick={() => abrir("ativar", alvo.versao)}>Ativar versão v{alvo.versao}</Button><p>O servidor confere hash, gabarito 100% e o contrato exato das 32 colunas antes de qualquer mudança.</p></>}
+    {anterior !== null && <Button variant="outline" disabled={mudanca.isPending} onClick={() => abrir("retornar", anterior)}>Voltar para a versão anterior</Button>}
+    <section aria-label="Histórico de ativações"><h4 className="font-semibold">Histórico de ativações e retornos</h4>
+      {!eventos.length ? <p>Nenhuma ativação registrada neste histórico. O retorno T10 antigo continua disponível pela origem.</p> : <ul>{eventos.map(e => <li key={e.id}>v{e.versao_anterior} → v{e.versao_ativada} · {e.tipo === "ativacao" ? "Ativação" : "Retorno"} · {e.autor} · {new Date(e.created_at).toLocaleString("pt-BR")} · {e.motivo} · hash {e.hash_definicao}</li>)}</ul>}
+    </section>
+    <AlertDialog open={acao !== null} onOpenChange={aberto => { if (!aberto && !mudanca.isPending) { setAcao(null); setConfirmado(false); } }}>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{acao?.tipo === "retornar" ? `Retornar à v${acao.destino}, vigente antes da ativação da v${acao.esperada}` : `Confirmar ativação da v${acao?.destino}`}</AlertDialogTitle>
+        <AlertDialogDescription>A versão vigente v{acao?.esperada} será substituída pela v{acao?.destino} somente nas próximas gerações. Autor, data e motivo serão registrados. Definições, validações e trabalhos anteriores permanecem intactos. Se a vigente mudar, a operação será recusada.</AlertDialogDescription></AlertDialogHeader>
+        <label className="space-y-1 text-sm">Motivo da mudança<Input aria-label="Motivo da mudança" value={motivo} disabled={mudanca.isPending} onChange={e => setMotivo(e.target.value)} /></label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={confirmado} onChange={e => setConfirmado(e.target.checked)} />Confirmo explicitamente esta ativação ou retorno</label>
+        <AlertDialogFooter><AlertDialogCancel disabled={mudanca.isPending}>Cancelar</AlertDialogCancel><Button disabled={!confirmado || motivo.trim().length < 3 || mudanca.isPending} onClick={() => mudanca.mutate()}>Confirmar mudança registrada</Button></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </section>;
 }
 
 /** Read-only T13 draft comparison: no activation or mutation control. */

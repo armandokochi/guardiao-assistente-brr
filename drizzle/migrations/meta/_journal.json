@@ -169,6 +169,13 @@
       "when": 1797207586062,
       "tag": "0023_historico_ativacao_retorno_perfis",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797207756629,
+      "tag": "0024_corrigir_conferencia_auditoria_v4",
+      "breakpoints": true
     }
   ]
 }
