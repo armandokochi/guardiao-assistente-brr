@@ -11,7 +11,7 @@ async function exigirUsuario() {
   return user;
 }
 
-export type LayoutResumo = { id: string; nome: string; arquivo_nome: string | null; atual: boolean; criado_por: string | null; created_at: string; estrutura: AbaLayout[]; quadros_fixos?: string[]; abas_habilitadas?: string[] | null; versao_configuracao?: number };
+export type LayoutResumo = { id: string; nome: string; arquivo_nome: string | null; atual: boolean; criado_por: string | null; created_at: string; estrutura: AbaLayout[]; quadros_fixos?: string[]; abas_habilitadas?: string[] | null; versao_configuracao?: number; criticas_config?: import("@/integrations/supabase/types").Json | null };
 
 export const carregarProcessamentoAntigo = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
@@ -50,7 +50,7 @@ export const carregarConfiguracoesProcessamento = createServerFn({ method: "POST
 export const listarLayouts = createServerFn({ method: "GET" }).handler(async (): Promise<LayoutResumo[]> => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("layouts_aneel").select("id,nome,arquivo_nome,atual,criado_por,created_at,estrutura,quadros_fixos,abas_habilitadas,versao_configuracao").order("created_at", { ascending: false });
+  const { data, error } = await supabaseAdmin.from("layouts_aneel").select("id,nome,arquivo_nome,atual,criado_por,created_at,estrutura,quadros_fixos,abas_habilitadas,versao_configuracao,criticas_config").order("created_at", { ascending: false });
   if (error) throw new Error("Não foi possível listar os layouts.");
   return (data ?? []).map((l) => ({ ...l, estrutura: l.estrutura as unknown as AbaLayout[] }));
 });

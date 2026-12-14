@@ -139,3 +139,20 @@ export function criarDefinicaoTiposSaida(origem: DefinicaoPerfil): DefinicaoPerf
     campos: origem.campos.map(m => m.codigo === "NR_TUC" || m.codigo === "COD_ITEM" ? { ...m, tipoSaida: "texto" } : m),
   };
 }
+
+
+/** Formatos aceitos para o código do material no complemento (dsccpm_his_lct), em ordem: 2/NNN (já existente), 2-NNN e número puro.
+ * AAAA-NNNNN e data/hora não casam com nenhum padrão e ficam vazios (alerta C5). Código fora da tabela de materiais é mantido, com alerta C5 "conferir". */
+export const PADROES_COD_ITEM = ["^2/(\\d+)", "^2-(\\d+)$", "^(\\d+)$"] as const;
+/** Deriva somente a extração do COD_ITEM da versão explicitamente escolhida; demais campos e condições ficam idênticos. Nunca ativa. */
+export function criarDefinicaoCodItem(origem: DefinicaoPerfil): DefinicaoPerfil {
+  return {
+    ...origem,
+    campos: origem.campos.map((m) => {
+      if (m.codigo !== "COD_ITEM" || !m.regra) return m;
+      const base = m.regra.passos.filter((p) => !(p.tipo === "regex" && p.de?.tipo === "coluna" && p.de.coluna === "dsccpm_his_lct"));
+      const regexes: Passo[] = PADROES_COD_ITEM.map((padrao) => ({ tipo: "regex", de: col("dsccpm_his_lct"), padrao, grupo: 1, seVazio: true }));
+      return { ...m, regra: { ...m.regra, passos: [...base, ...regexes] }, justificativa: `coalesce(cod_material, número em dsccpm_his_lct nos formatos 2/NNN, 2-NNN ou número puro); AAAA-NNNNN e data/hora não são aceitos. ${m.justificativa ?? ""}`.slice(0, 1000) };
+    }),
+  };
+}

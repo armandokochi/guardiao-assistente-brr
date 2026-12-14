@@ -108,3 +108,7 @@
 - The first group of a lote also saves through the block path (no previous processing); the server reads each uploaded part in 1,000-row slices (`fatiasParte`), designed to fit well within 128 MB — never loads a whole group on the server.
 - `preencherLayout` streams sheets with new rows into the ZIP (`zipPorFluxo`, ~4 MB chunks) instead of one string — 1,000,000-row ROA parts exceed the ~512 MB string limit otherwise.
 - Processing parts under `processamentos/` are never removed: manifests may reference parts of earlier processings — keeps previous processings opening.
+
+# ROA date format and COD_ITEM extraction
+- DT_LCMTO stays a real Excel date; the exporter clones the column style with the configured number format (`formatoDataLancamento` in criticas_config, default aaaa/mm/dd) via `formatosDataExportacao`; comparisons parse aaaa-mm-dd and aaaa/mm/dd by value — format changes never alter values.
+- `criarDefinicaoCodItem` derives only COD_ITEM (2/NNN, 2-NNN, pure number; rejects AAAA-NNNNN and date/time); codes absent from materials stay filled with a C5 "conferir" alert. It is never activated without an explicit confirmed event.

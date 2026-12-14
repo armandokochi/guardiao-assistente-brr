@@ -25,6 +25,8 @@ export const configAbaSchema = z.object({
   /** Coluna do indicador D/C: com ela, só alerta quando o sinal contraria o indicador. */
   colunaDC: z.string().max(120).optional(),
   vaziosEsperados: z.array(vazioEsperadoSchema).max(100).optional(),
+  /** Formato de exibição da data de lançamento (DT_LCMTO) no Excel; a célula continua sendo data real. Opcional: ausente = padrão aaaa/mm/dd. */
+  formatoDataLancamento: z.enum(["aaaa/mm/dd", "aaaa-mm-dd", "dd/mm/aaaa"]).optional(),
 });
 export type ConfigCriticasAba = z.infer<typeof configAbaSchema>;
 export const configCriticasSchema = z.record(z.string().max(120), configAbaSchema);
@@ -40,6 +42,21 @@ export const PADRAO_ROA: Required<Pick<ConfigCriticasAba, "negativosPermitidos" 
     { campos: ["TXT_NOM_FORN", "CNPJ_FORN", "NR_SERIENF"], quando: { coluna: "TXT_NF", operador: "vazio" }, motivo: "Sem nota fiscal não há fornecedor." },
   ],
 };
+
+export const FORMATOS_DATA = { "aaaa/mm/dd": "yyyy\\/mm\\/dd", "aaaa-mm-dd": "yyyy\\-mm\\-dd", "dd/mm/aaaa": "dd/mm/yyyy" } as const;
+export type FormatoData = keyof typeof FORMATOS_DATA;
+export const FORMATO_DATA_ROA_PADRAO: FormatoData = "aaaa/mm/dd";
+/** Formatos de data aplicados na exportação: no ROA, DT_LCMTO usa o formato configurado ou o padrão aaaa/mm/dd. */
+export function formatosDataExportacao(config: unknown, layout: { aba: string; colunas: { codigo: string }[] }[]): Record<string, Record<string, string>> {
+  const r = configCriticasSchema.safeParse(config ?? {});
+  const out: Record<string, Record<string, string>> = {};
+  for (const a of layout) {
+    if (!ehColunasRoa(a.colunas.map((c) => c.codigo))) continue;
+    const f = (r.success ? r.data[a.aba]?.formatoDataLancamento : undefined) ?? FORMATO_DATA_ROA_PADRAO;
+    out[a.aba] = { DT_LCMTO: FORMATOS_DATA[f] };
+  }
+  return out;
+}
 
 const ROA_COLS = ["IDE_RO_ANALITICO", "CD_ODI", "VL_TOT", "DT_LCMTO"];
 export const ehColunasRoa = (colunas: string[]) => ROA_COLS.every((c) => colunas.includes(c));

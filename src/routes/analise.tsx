@@ -97,7 +97,7 @@ function Analise() {
       if (!resposta.ok) throw new Error("Não foi possível baixar o arquivo de layout original.");
       const modelo = new Uint8Array(await resposta.arrayBuffer());
       const linhas = await baixarLinhasFonte(copia.fonte);
-      const arquivos = await gerarArquivosLayout(modelo, copia.layout, { [copia.fonte.aba]: linhas }, copia.nome, copia.quadrosFixos);
+      const arquivos = await gerarArquivosLayout(modelo, copia.layout, { [copia.fonte.aba]: linhas }, copia.nome, copia.quadrosFixos, undefined, undefined, copia.formatosData);
       return { id, arquivos, revisao };
     },
     onSuccess: (resultado) => { if (resultado.revisao === revisaoDownload.current) setArquivoPronto(resultado); },

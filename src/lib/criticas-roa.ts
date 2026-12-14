@@ -93,7 +93,7 @@ export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCritic
     const g = ng(l);
     if (g === "1" || g === "2") {
       for (const c of ["QTD", "NR_TUC", "UNIDADE", "COD_ITEM"]) if (colunas.includes(c) && vazio(l[c])) add("C5", i, c, `Material (NG ${g}) sem ${c}.`, "Média");
-      if (cadastro && !vazio(l["COD_ITEM"]) && !cadastro.has(codigo(l["COD_ITEM"]))) add("C5", i, "COD_ITEM", `COD_ITEM ${txt(l["COD_ITEM"])} não está no cadastro de materiais.`, "Média");
+      if (cadastro && !vazio(l["COD_ITEM"]) && !cadastro.has(codigo(l["COD_ITEM"]))) add("C5", i, "COD_ITEM", `COD_ITEM ${txt(l["COD_ITEM"])}: código não encontrado em materiais; conferir.`, "Média");
     } else if (g) {
       for (const c of ["COD_ITEM", "NR_TUC", "UNIDADE"]) if (colunas.includes(c) && !vazio(l[c])) add("C6", i, c, `NG ${g} não é material: ${c} deveria estar vazio.`, "Média", null);
     }

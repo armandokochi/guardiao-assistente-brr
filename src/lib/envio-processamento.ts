@@ -1,5 +1,5 @@
 import { compactar, LINHAS_POR_ARQUIVO_EXPORTADO, lerParte, partesCompactadas, partesExportacao, type LinhaSalva } from "./processamento-compacto";
-import { preencherLayoutAsync } from "./preencher-layout";
+import { preencherLayoutAsync, type FormatosData } from "./preencher-layout";
 import type { AbaLayout } from "./layout-aneel";
 
 export type Progresso = { etapa: string; feitas: number; total: number; inicio: number };
@@ -37,7 +37,7 @@ export async function baixarLinhasFonte(f: { url: string; partes?: string[] }): 
 }
 
 /** Gera um ou mais arquivos (até 400 mil linhas por aba em cada parte), com progresso. */
-export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string, quadrosFixos: string[], progresso?: (feitas: number, total: number) => void, porArquivo?: number) {
+export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string, quadrosFixos: string[], progresso?: (feitas: number, total: number) => void, porArquivo?: number, formatosData?: FormatosData) {
   const maior = Math.max(0, ...Object.values(dados).map((l) => l.length));
   const fatias = partesExportacao(Array.from({ length: Math.max(1, maior) }, (_, i) => i), nome, porArquivo);
   const total = Object.values(dados).reduce((t, l) => t + l.length, 0);
@@ -47,7 +47,7 @@ export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[
     const ini = k * (porArquivo ?? LINHAS_POR_ARQUIVO_EXPORTADO), fim = ini + f.linhas.length;
     const parte = Object.fromEntries(Object.entries(dados).map(([aba, l]) => [aba, l.slice(ini, fim)]));
     const linhasParte = Object.values(parte).reduce((t, l) => t + l.length, 0);
-    const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, progresso: (p) => progresso?.(base + p.feitas, total) });
+    const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, formatosData, progresso: (p) => progresso?.(base + p.feitas, total) });
     base += linhasParte;
     arquivos.push({ nome: f.nome, bytes });
   }

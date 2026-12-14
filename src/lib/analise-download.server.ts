@@ -1,3 +1,4 @@
+import { formatosDataExportacao } from "./criticas-config";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ultimaAplicacaoAnalise } from "./analise-rodadas.server";
 import { lerAbasAtivas } from "./configuracao-administrativa.server";
@@ -21,7 +22,7 @@ export async function prepararDownloadAnalise(id: string) {
   const ativa = (await lerAbasAtivas(proc.layout_id)).find(a => a.aba === proc.aba);
   if (!ativa) throw new Error("Aba desabilitada no painel administrativo.");
   const { data: modelo, error: erroModelo } = await supabaseAdmin.from("layouts_aneel")
-    .select("arquivo_path,quadros_fixos").eq("id", proc.layout_id).single();
+    .select("arquivo_path,quadros_fixos,criticas_config").eq("id", proc.layout_id).single();
   if (erroModelo || !modelo?.arquivo_path) throw new Error("O arquivo de layout original não está disponível.");
   const frentes = await lerFrentesModelo(modelo.arquivo_path, [ativa]);
   const layout = [{ ...ativa, colunas: frentes[proc.aba]?.[0]?.colunas ?? ativa.colunas }];
@@ -31,5 +32,6 @@ export async function prepararDownloadAnalise(id: string) {
     fonte: { aba: proc.aba, ...(await linksLinhas(proc.dados_path)) },
     nome: `${proc.nome}_ANEEL_PARCIAL`.replace(/[^\w-]+/g, "_"),
     quadrosFixos: modelo.quadros_fixos ?? ["5A"],
+    formatosData: formatosDataExportacao(modelo.criticas_config, layout),
   };
 }

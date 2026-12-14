@@ -77,6 +77,7 @@ export const Route = createFileRoute("/formatacao")({
 });
 
 import { baixarBytesLayout } from "@/lib/preencher-layout";
+import { formatosDataExportacao } from "@/lib/criticas-config";
 import { baixarLinhasFonte, enviarBlocos, enviarLinhas, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
 import { ConferenciaComplemento, type Conferencia } from "@/components/ConferenciaComplemento";
@@ -536,7 +537,7 @@ function Formatacao() {
       const nomeBase = /^ROA$/i.test(destino.aba) ? "razao-analitico" : `${nome.replace(/[^\w-]+/g, "_")}_ANEEL`;
       const fracionado = !!lote && /^ROA$/i.test(destino.aba);
       if (fracionado) { const ls = dados[destino.aba] ?? []; const partes = partesExportacao(ls, nomeBase, LINHAS_POR_ARQUIVO_FRACIONADO); let vl = 0; for (const l of ls) { const n = Number(l["VL_TOT"]); if (Number.isFinite(n)) vl += n; } const erroIde = validarIdeContinuo(partes) ?? validarSomaPartes(partes, { linhas: ls.length, vlTot: vl }); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde} O download não foi liberado.`); }
-      const arquivos = await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? LINHAS_POR_ARQUIVO_FRACIONADO : undefined);
+      const arquivos = await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? LINHAS_POR_ARQUIVO_FRACIONADO : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo));
       const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
@@ -624,7 +625,7 @@ function Formatacao() {
       }
       const base = `${entregaSelecionada.distribuidora}_${entregaSelecionada.referencia}_${entregaSelecionada.tipo_laudo}`.replace(/[^\w-]+/g, "_");
       const inicio = Date.now();
-      const arquivos = await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }));
+      const arquivos = await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), undefined, copia.formatosData);
       for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome);
       setBaixado(true);
     } catch (e) {

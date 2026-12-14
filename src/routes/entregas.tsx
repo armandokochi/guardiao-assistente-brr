@@ -101,7 +101,7 @@ function Entregas() {
       }
       const base = `${d.entrega.distribuidora}_${d.entrega.referencia}_${d.entrega.tipo_laudo}`.replace(/[^\w-]+/g, "_");
       const inicio = Date.now();
-      setArquivoPronto(await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio })));
+      setArquivoPronto(await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), undefined, copia.formatosData));
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
     } finally {

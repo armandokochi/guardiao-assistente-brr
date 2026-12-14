@@ -22,8 +22,8 @@ export function paraSerialData(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) && v > 0 ? v : null;
   if (typeof v !== "string") return null;
   const s = v.trim();
-  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
-  if (iso) return serialExcel(+iso[1]!, +iso[2]!, +iso[3]!);
+  const iso = s.match(/^(\d{4})([-/])(\d{2})\2(\d{2})(?:$|[T ])/);
+  if (iso) return serialExcel(+iso[1]!, +iso[3]!, +iso[4]!);
   const br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (br) return serialExcel(+br[3]!, +br[2]!, +br[1]!);
   return null;

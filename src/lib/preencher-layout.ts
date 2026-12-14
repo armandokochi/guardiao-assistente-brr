@@ -4,6 +4,7 @@ import type { AbaLayout } from "./layout-aneel";
 import { lerEstrutura, frentesLayout, valorFixoModelo } from "./layout-aneel";
 import { paraSerialData, tipoDeFormato } from "./tipos-saida";
 import { valorEscritaROA } from "./tipos-saida-roa";
+import { formatosDataExportacao } from "./criticas-config";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const norm = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, "").toUpperCase();
@@ -17,13 +18,15 @@ const elems = (doc: Document | Element, nome: string) => [...doc.getElementsByTa
 
 export type ProgressoLayout = { feitas: number; total: number };
 /** Patch only worksheet XML inside a copy of the original XLSX; keep every other ZIP part intact. Browser event only. */
-export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[] = ["5A"]) {
-  const it = gerarLayout(modelo, layout, dados, quadrosFixos);
+/** Formatos de data por aba e coluna (código de formato do Excel); a célula continua sendo data real. */
+export type FormatosData = Record<string, Record<string, string>>;
+export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[] = ["5A"], formatosData?: FormatosData) {
+  const it = gerarLayout(modelo, layout, dados, quadrosFixos, formatosData ?? formatosDataPadrao(layout));
   for (;;) { const r = it.next(); if (r.done) return r.value; }
 }
 /** Mesma gravação, em fatias: devolve o controle à tela entre fatias e informa o progresso. */
-export async function preencherLayoutAsync(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, opcoes: { quadrosFixos?: string[]; progresso?: (p: ProgressoLayout) => void } = {}) {
-  const it = gerarLayout(modelo, layout, dados, opcoes.quadrosFixos ?? ["5A"]);
+export async function preencherLayoutAsync(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, opcoes: { quadrosFixos?: string[]; progresso?: (p: ProgressoLayout) => void; formatosData?: FormatosData | undefined } = {}) {
+  const it = gerarLayout(modelo, layout, dados, opcoes.quadrosFixos ?? ["5A"], opcoes.formatosData ?? formatosDataPadrao(layout));
   for (;;) {
     const r = it.next();
     if (r.done) { const total = Object.values(dados).reduce((t, l) => t + l.length, 0); opcoes.progresso?.({ feitas: total, total }); return r.value; }
@@ -32,7 +35,9 @@ export async function preencherLayoutAsync(modelo: Uint8Array, layout: AbaLayout
   }
 }
 const FATIA = 2000;
-function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[]): Generator<ProgressoLayout, Uint8Array> {
+/** Sem configuração informada: padrão do ROA (DT_LCMTO em aaaa/mm/dd). */
+const formatosDataPadrao = (layout: AbaLayout[]) => formatosDataExportacao(null, layout);
+function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[], formatosData: FormatosData = {}): Generator<ProgressoLayout, Uint8Array> {
   const totalLinhas = layout.reduce((t, a) => t + (dados[a.aba]?.length ?? 0), 0);
   let feitas = 0;
   const zip = unzipSync(modelo);
@@ -48,6 +53,35 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
   const DATAS_NATIVAS = new Set(["14", "15", "16", "17", "18", "19", "20", "21", "22", "45", "46", "47"]);
   /** Estilo com formato de data (nativo ou personalizado, ex.: yyyy-mm-dd). */
   const estiloData = new Set(xfs.flatMap((xf, i) => { const id = xf.getAttribute("numFmtId") ?? "0"; return DATAS_NATIVAS.has(id) || tipoDeFormato(formatos.get(id)) === "data" ? [String(i)] : []; }));
+  /** Estilo derivado (cópia do estilo da coluna) com o formato de data pedido; criado uma vez por par estilo+formato. */
+  let stylesAlterado = false;
+  let proximoFmt = Math.max(163, ...[...formatos.keys()].map((k) => Number(k) || 0)) + 1;
+  const xfDerivado = new Map<string, string>();
+  const estiloComFormato = (base: string | undefined, codigo: string): string | undefined => {
+    const chave = `${base ?? "0"}|${codigo}`;
+    const pronto = xfDerivado.get(chave); if (pronto) return pronto;
+    const cellXfs = styles ? elems(styles, "cellXfs")[0] : undefined;
+    if (!styles || !cellXfs) return base;
+    let id = [...formatos.entries()].find(([, c]) => c === codigo)?.[0] ?? null;
+    if (!id) {
+      id = String(proximoFmt++);
+      const raiz = styles.documentElement;
+      let nf = elems(styles, "numFmts")[0];
+      if (!nf) { nf = styles.createElementNS(NS, "numFmts"); raiz.insertBefore(nf, raiz.firstElementChild); }
+      const e = styles.createElementNS(NS, "numFmt"); e.setAttribute("numFmtId", id); e.setAttribute("formatCode", codigo); nf.appendChild(e);
+      nf.setAttribute("count", String(elems(nf, "numFmt").length));
+      formatos.set(id, codigo);
+    }
+    const orig = xfs[Number(base ?? "0")];
+    const novo = orig ? orig.cloneNode(true) as Element : styles.createElementNS(NS, "xf");
+    if (!orig) for (const at of ["fontId", "fillId", "borderId", "xfId"]) novo.setAttribute(at, "0");
+    novo.setAttribute("numFmtId", id); novo.setAttribute("applyNumberFormat", "1");
+    cellXfs.appendChild(novo); xfs.push(novo);
+    const idx = String(xfs.length - 1);
+    cellXfs.setAttribute("count", String(xfs.length));
+    estiloData.add(idx); xfDerivado.set(chave, idx); stylesAlterado = true;
+    return idx;
+  };
   const negrito = new Set(xfs.flatMap((xf, i) => { const f = fonts[Number(xf.getAttribute("fontId"))]; return f && elems(f, "b").some((b) => b.getAttribute("val") !== "0") ? [String(i)] : []; }));
   const relacionamentos = new Map(elems(xml(rels), "Relationship").map((r) => [r.getAttribute("Id"), r.getAttribute("Target") ?? ""]));
   const sheets = elems(xml(workbook), "sheet");
@@ -135,6 +169,14 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
     // Índices construídos uma única vez: estilo-modelo por coluna, linhas originais ordenadas e células por linha.
     const estiloColuna = new Map<number, string>();
     if (modeloEstilos) for (const e of elems(modeloEstilos, "c")) { const ref = e.getAttribute("r"); if (ref && e.hasAttribute("s")) estiloColuna.set(XLSX.utils.decode_cell(ref).c, e.getAttribute("s")!); }
+    // Formato de data configurado (ex.: DT_LCMTO em aaaa/mm/dd): troca só o estilo da coluna, preservando fonte, borda e preenchimento.
+    const formatoColuna = new Map<number, string>();
+    for (const [codigo, fmt] of Object.entries(formatosData[a.aba] ?? {})) {
+      const idxs = new Set<number>();
+      const j = campos.colunas.findIndex((c) => c.codigo === codigo); if (j >= 0 && cols[j] !== undefined) idxs.add(cols[j]!);
+      for (const ar of areas) { const k = ar.colunas.findIndex((c) => c.codigo === codigo); if (k >= 0 && ar.indices[k] !== undefined) idxs.add(ar.indices[k]!); }
+      for (const col of idxs) { formatoColuna.set(col, fmt); const e = estiloComFormato(estiloColuna.get(col), fmt); if (e) estiloColuna.set(col, e); }
+    }
     const numerosOriginais = originais.map(([n]) => n);
     const proximaOriginal = (numero: number) => { let lo = 0, hi = numerosOriginais.length; while (lo < hi) { const m = (lo + hi) >> 1; if (numerosOriginais[m]! > numero) hi = m; else lo = m + 1; } return lo < originais.length ? originais[lo]![1] : null; };
     const celulasPorLinha = new Map<Element, { cols: number[]; els: Element[] }>();
@@ -221,6 +263,8 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
           indiceCelulas.cols.splice(pos, 0, col); indiceCelulas.els.splice(pos, 0, cell);
         }
         while (cell.firstChild) cell.removeChild(cell.firstChild);
+        const fmtCol = formatoColuna.get(col);
+        if (fmtCol) { const e = estiloComFormato(cell.getAttribute("s") ?? undefined, fmtCol); if (e) cell.setAttribute("s", e); }
         valor = valorEscritaROA(a.aba, c.codigo, valor, ref);
         // Datas: gravadas como serial numérico no formato de data da célula do modelo.
         if (valor instanceof Date || typeof valor === "string" && estiloData.has(cell.getAttribute("s") ?? "")) {
@@ -260,6 +304,7 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
       fluxos.set(path, pedacos);
     }
   }
+  if (stylesAlterado && styles) zip["xl/styles.xml"] = strToU8(new XMLSerializer().serializeToString(styles));
   return fluxos.size ? zipPorFluxo(zip, fluxos) : zipSync(zip);
 }
 

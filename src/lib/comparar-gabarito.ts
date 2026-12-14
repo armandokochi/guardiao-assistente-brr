@@ -19,8 +19,8 @@ const vazio = (v: unknown) => texto(v) === "";
 export function celulasIguais(a: unknown, b: unknown, tolerancia = 0.01): boolean {
   if (vazio(a) && vazio(b)) return true;
   if (vazio(a) || vazio(b)) return false;
-  const da = a instanceof Date || (typeof a === "string" && /^\d{4}-\d{2}-\d{2}|^\d{2}\/\d{2}\/\d{4}$/.test(a.trim())) ? paraSerialData(a) : null;
-  const db = b instanceof Date || (typeof b === "string" && /^\d{4}-\d{2}-\d{2}|^\d{2}\/\d{2}\/\d{4}$/.test(b.trim())) ? paraSerialData(b) : null;
+  const da = a instanceof Date || (typeof a === "string" && /^\d{4}([-/])\d{2}\1\d{2}|^\d{2}\/\d{2}\/\d{4}$/.test(a.trim())) ? paraSerialData(a) : null;
+  const db = b instanceof Date || (typeof b === "string" && /^\d{4}([-/])\d{2}\1\d{2}|^\d{2}\/\d{2}\/\d{4}$/.test(b.trim())) ? paraSerialData(b) : null;
   if (da != null || db != null) { const x = da ?? normalizarNumero(a); const y = db ?? normalizarNumero(b); if (x != null && y != null) return Math.abs(x - y) < 1e-9; }
   const ta = texto(a), tb = texto(b);
   if (ta === tb) return true;

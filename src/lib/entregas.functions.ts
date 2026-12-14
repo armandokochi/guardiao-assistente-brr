@@ -178,7 +178,7 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     const { progressoEntrega } = await import("./entregas");
     const { data: e } = await supabaseAdmin.from("entregas_aneel").select("layout_id,abas,escolhas").eq("id", data.id).single();
     if (!e) throw new Error("Entrega não encontrada.");
-    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path,quadros_fixos").eq("id", e.layout_id ?? "").single();
+    const { data: l } = await supabaseAdmin.from("layouts_aneel").select("estrutura,arquivo_path,quadros_fixos,criticas_config").eq("id", e.layout_id ?? "").single();
     if (!l?.arquivo_path) throw new Error("O arquivo de layout original não está disponível.");
     const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
     const original = await lerAbasAtivas(e.layout_id);
@@ -207,5 +207,6 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     const { data: js, error: erroJs } = await supabaseAdmin.from("entrega_justificativas").select("aba,coluna,justificativa,aprovado_por,aprovado_em").eq("entrega_id", data.id);
     if (erroJs) throw new Error("Não foi possível verificar as justificativas.");
     if (data.final && !progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, js ?? []).completa) throw new Error("A entrega ainda possui campos ou abas pendentes.");
-    return { layout, fontes, url: await link(l.arquivo_path), quadrosFixos: l.quadros_fixos };
+    const { formatosDataExportacao } = await import("./criticas-config");
+    return { layout, fontes, url: await link(l.arquivo_path), quadrosFixos: l.quadros_fixos, formatosData: formatosDataExportacao(l.criticas_config, layout) };
   });

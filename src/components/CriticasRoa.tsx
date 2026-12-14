@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { listarTabelasDominio } from "@/lib/dominios.functions";
 import { obterConfigCriticas, salvarConfigCriticas } from "@/lib/criticas.functions";
 import { CATALOGO_ROA, reconhecerColunas65, subtotaisOdi, type FonteAuxiliar, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
-import { descreverVazio, type ConfigCriticasAba, type VazioEsperado } from "@/lib/criticas-config";
+import { descreverVazio, FORMATO_DATA_ROA_PADRAO, FORMATOS_DATA, type ConfigCriticasAba, type FormatoData, type VazioEsperado } from "@/lib/criticas-config";
 
 /** Lê a primeira aba de um arquivo no navegador, guardando o cabeçalho mesmo sem linhas (ex.: origem-51 vazia). */
 async function lerFonte(file: File): Promise<FonteAuxiliar> {
@@ -131,6 +131,12 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
             </label>
             <label className="space-y-1 text-xs">Coluna do indicador D/C (opcional)
               <Input value={config.colunaDC ?? ""} onChange={(e) => { const { colunaDC: _, ...resto } = config; setRascunho(e.target.value.trim() ? { ...resto, colunaDC: e.target.value.trim() } : resto); }} />
+            </label>
+            <label className="space-y-1 text-xs">Formato da data de lançamento (DT_LCMTO) no Excel
+              <select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={config.formatoDataLancamento ?? FORMATO_DATA_ROA_PADRAO} onChange={(e) => setRascunho({ ...config, formatoDataLancamento: e.target.value as FormatoData })}>
+                {Object.keys(FORMATOS_DATA).map((f) => <option key={f} value={f}>{f}{f === FORMATO_DATA_ROA_PADRAO ? " (padrão)" : ""}</option>)}
+              </select>
+              <span className="block text-muted-foreground">A célula continua sendo data; muda só a exibição. Vale para novas cópias e downloads.</span>
             </label>
           </div>
           <p className="text-xs text-muted-foreground">Referências das críticas: alterações locais; persistem somente ao clicar em Salvar configuração.</p>

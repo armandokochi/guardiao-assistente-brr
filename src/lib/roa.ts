@@ -18,7 +18,7 @@ function dataValida(v: unknown): boolean {
   if (v instanceof Date) return !isNaN(v.getTime());
   if (typeof v === "number") return Number.isFinite(v) && v > 0 && v < 2_958_466;
   const s = String(v).trim();
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const m = s.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/) ?? s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!m) return false;
   const [a, b, c] = m[1]!.length === 4 ? [+m[1]!, +m[2]!, +m[3]!] : [+m[3]!, +m[2]!, +m[1]!];
   const d = new Date(Date.UTC(a, b - 1, c));
