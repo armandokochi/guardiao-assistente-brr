@@ -1,4 +1,4 @@
-import { lerParte, partesCompactadas, partesExportacao, type LinhaSalva } from "./processamento-compacto";
+import { LINHAS_POR_ARQUIVO_EXPORTADO, lerParte, partesCompactadas, partesExportacao, type LinhaSalva } from "./processamento-compacto";
 import { preencherLayoutAsync } from "./preencher-layout";
 import type { AbaLayout } from "./layout-aneel";
 
@@ -24,14 +24,14 @@ export async function baixarLinhasFonte(f: { url: string; partes?: string[] }): 
 }
 
 /** Gera um ou mais arquivos (até 400 mil linhas por aba em cada parte), com progresso. */
-export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string, quadrosFixos: string[], progresso?: (feitas: number, total: number) => void) {
+export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string, quadrosFixos: string[], progresso?: (feitas: number, total: number) => void, porArquivo?: number) {
   const maior = Math.max(0, ...Object.values(dados).map((l) => l.length));
-  const fatias = partesExportacao(Array.from({ length: Math.max(1, maior) }, (_, i) => i), nome);
+  const fatias = partesExportacao(Array.from({ length: Math.max(1, maior) }, (_, i) => i), nome, porArquivo);
   const total = Object.values(dados).reduce((t, l) => t + l.length, 0);
   let base = 0;
   const arquivos: { nome: string; bytes: Uint8Array }[] = [];
   for (const [k, f] of fatias.entries()) {
-    const ini = k * 400_000, fim = ini + f.linhas.length;
+    const ini = k * (porArquivo ?? LINHAS_POR_ARQUIVO_EXPORTADO), fim = ini + f.linhas.length;
     const parte = Object.fromEntries(Object.entries(dados).map(([aba, l]) => [aba, l.slice(ini, fim)]));
     const linhasParte = Object.values(parte).reduce((t, l) => t + l.length, 0);
     const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, progresso: (p) => progresso?.(base + p.feitas, total) });

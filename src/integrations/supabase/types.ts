@@ -728,6 +728,49 @@ export type Database = {
         }
         Relationships: []
       }
+      lotes_fracionados: {
+        Row: {
+          aba: string
+          created_at: string
+          criado_por: string
+          entrega_id: string | null
+          frente: number
+          grupos: NonNullable<Json>
+          id: string
+          layout_id: string | null
+          partes: NonNullable<Json>
+          revisao: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          created_at?: string
+          criado_por?: string
+          entrega_id?: string | null
+          frente?: number
+          grupos: NonNullable<Json>
+          id?: string
+          layout_id?: string | null
+          partes: NonNullable<Json>
+          revisao?: number
+          updated_at?: string
+        }
+        Update: {
+          aba?: string
+          created_at?: string
+          criado_por?: string
+          entrega_id?: string | null
+          frente?: number
+          grupos?: NonNullable<Json>
+          id?: string
+          layout_id?: string | null
+          partes?: NonNullable<Json>
+          revisao?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       perfis_configuracao: {
         Row: {
           aba: string

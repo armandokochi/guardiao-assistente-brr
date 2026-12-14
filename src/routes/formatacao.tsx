@@ -1,5 +1,9 @@
 import { ResumoConfiguracao } from "@/components/ResumoConfiguracao";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
+import { ProgressoLote } from "@/components/ProgressoLote";
+import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, LINHAS_POR_ARQUIVO_FRACIONADO, planejarGrupos, somasC1Anteriores, validarIdeContinuo, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
+import { atualizarGrupoLote, criarLoteFracionado, obterLoteFracionado } from "@/lib/lote-fracionado.functions";
+import { partesExportacao } from "@/lib/processamento-compacto";
 import { autoVincular, avaliarVolumeLote, verificarChavesLigacoes, type RelatorioVinculo } from "@/lib/auto-vinculo";
 import { RelatorioAutoVinculo } from "@/components/RelatorioAutoVinculo";
 import { CartaoPerfilReconhecido } from "@/components/CartaoPerfilReconhecido";
@@ -15,7 +19,7 @@ import { useConfirmarIA } from "@/components/ConfirmarIA";
 import { ExemploPara } from "@/components/ExemploPara";
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { ResultadoCriticasRoa as ConsultaCriticasRoa } from "@/components/ResultadoCriticasRoa";
-import { colunasUsadasPorArquivo, criticasRoa, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import { colunasUsadasPorArquivo, criticasRoa, somasC1, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import { colunasSaoRoa } from "@/lib/roa";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
@@ -131,7 +135,12 @@ function Formatacao() {
   useEffect(() => { if (inicial) return; const c = lerContexto(); if (c.distribuidora && opcoesDist.includes(c.distribuidora)) setDist(c.distribuidora); if (c.entregaId) setEntregaId(c.entregaId); if (c.aba) setAbaNome(c.aba); }, []);
   useEspelharContexto({ distribuidora: dist, entregaId, referencia: entregaSelecionada?.referencia ?? "", tipoLaudo: entregaSelecionada?.tipo_laudo ?? "", aba: abaNome }, !!dist && (!entregaId || !!entregaSelecionada));
 
-  const [fontes, setFontes] = useState<Fonte[]>(inicial?.fontes ?? []);
+  const [fontesLidas, setFontes] = useState<Fonte[]>(inicial?.fontes ?? []);
+  // Processar em partes: plano salvo e grupo em processamento nesta tela.
+  const [lote, setLote] = useState<{ id: string; revisao: number; plano: PlanoLote } | null>(null);
+  const [grupoAtivo, setGrupoAtivo] = useState<number | null>(null);
+  const [assinaturas, setAssinaturas] = useState<{ arquivo: string; tamanho: number; assinatura: string }[]>([]);
+  const fontes = useMemo(() => lote && grupoAtivo != null ? fontesDoGrupo(fontesLidas, lote.plano, grupoAtivo) : fontesLidas, [fontesLidas, lote?.plano, grupoAtivo]);
   const [arquivosLeitura, setArquivosLeitura] = useState<ArquivoLeitura[]>(inicial?.arquivosLeitura ?? []);
   const [loteIncompleto, setLoteIncompleto] = useState<Fonte[] | null>(null);
   const [lendo, setLendo] = useState(false);
@@ -156,7 +165,7 @@ function Formatacao() {
   type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null };
   const [estados, setEstados] = useState<Record<string, Estado>>(inicial?.estados ?? {});
   const [estadosFrentes, setEstadosFrentes] = useState<Record<string, Estado>>(inicial?.estadosFrentes ?? {});
-  useEffect(() => { qc.setQueryDefaults(ESPACO_FORMATACAO,{gcTime:Infinity}); qc.setQueryData(ESPACO_FORMATACAO, {fontes, selecionadas, abaNome, frentePorAba, estados, estadosFrentes, dist, entregaId, documentos:selecaoDocumentos, arquivosLeitura, chavesPorAba, layoutId:layout?.id??"", juncao,mapa,observacoes,saida} satisfies EspacoFormatacao); }, [qc,fontes,selecionadas,abaNome,frentePorAba,estados,estadosFrentes,dist,entregaId,selecaoDocumentos,arquivosLeitura,chavesPorAba,layout?.id,juncao,mapa,observacoes,saida]);
+  useEffect(() => { qc.setQueryDefaults(ESPACO_FORMATACAO,{gcTime:Infinity}); qc.setQueryData(ESPACO_FORMATACAO, {fontes: fontesLidas, selecionadas, abaNome, frentePorAba, estados, estadosFrentes, dist, entregaId, documentos:selecaoDocumentos, arquivosLeitura, chavesPorAba, layoutId:layout?.id??"", juncao,mapa,observacoes,saida} satisfies EspacoFormatacao); }, [qc,fontes,selecionadas,abaNome,frentePorAba,estados,estadosFrentes,dist,entregaId,selecaoDocumentos,arquivosLeitura,chavesPorAba,layout?.id,juncao,mapa,observacoes,saida]);
   function abrirFrente(indice: number) {
     const guardados = { ...estadosFrentes, [`${abaNome}/${frentePorAba[abaNome] ?? 0}`]: { juncao, mapa, observacoes, saida } };
     setEstadosFrentes(guardados); setFrentePorAba({ ...frentePorAba, [abaNome]: indice });
@@ -211,7 +220,8 @@ function Formatacao() {
     setLoteIncompleto(null);
     setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Lido" ? { ...item, situacao: "Carregado", detalhe: item.detalhe.replace(" · Aguardando sua confirmação para incluir (lote incompleto).", "") } : item));
     if (!novas.length) return;
-    const todas = [...fontes.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
+    const todas = [...fontesLidas.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
+    setLote(null); setGrupoAtivo(null);
     setFontes(todas);
     registro.mutate(novas);
     setSaida(null);
@@ -235,6 +245,7 @@ function Formatacao() {
         setArquivosLeitura((lista) => lista.map((item, i) => i === indice ? { ...item, ...estado } : item));
       }, controle.signal);
       if (controle.signal.aborted) return;
+      void Promise.all(arquivos.map(async (a) => ({ arquivo: a.name, tamanho: a.size, assinatura: await assinaturaArquivo(a) }))).then((ass) => setAssinaturas((x) => [...x.filter((y) => !ass.some((z) => z.arquivo === y.arquivo)), ...ass])).catch(() => { /* assinatura só é exigida no Processar em partes */ });
       const falhas = situacoes.filter((x) => x === "Erro").length;
       if (falhas) {
         // Lote incompleto: os arquivos lidos só entram com confirmação explícita.
@@ -415,6 +426,7 @@ function Formatacao() {
       await concluirSalvar(envio, nome);
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao salvar.");
+      if (lote && grupoAtivo != null) void marcarGrupo(grupoAtivo, { status: "erro", erro: e instanceof Error ? e.message : "Falha ao salvar." }).catch(() => {});
     } finally {
       setOcupado(""); setProgresso(null);
     }
@@ -429,7 +441,7 @@ function Formatacao() {
     const { envio, nome } = conferencia;
     setOcupado("salvar");
     try { await concluirSalvar(envio, nome, decisoes); setConferencia(null); }
-    catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao salvar."); setConferencia(null); }
+    catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao salvar."); setConferencia(null); if (lote && grupoAtivo != null) void marcarGrupo(grupoAtivo, { status: "erro", erro: e instanceof Error ? e.message : "Falha ao salvar." }).catch(() => {}); }
     finally { setOcupado(""); setProgresso(null); }
   }
 
@@ -439,6 +451,7 @@ function Formatacao() {
       setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
       const salvo = await salvar({ data: { ...dadosSalvar(nome), envio, decisoes } });
       if (!salvo.id) throw new Error("O processamento não foi salvo.");
+      if (lote && grupoAtivo != null) await marcarGrupo(grupoAtivo, { status: "aprovado", processamentoId: salvo.id, erro: null, somasC1: /^ROA$/i.test(destino.aba) ? somasC1(saida!.linhas) : null });
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
       qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
@@ -457,7 +470,9 @@ function Formatacao() {
       }
       const inicioGeracao = Date.now();
       const nomeBase = /^ROA$/i.test(destino.aba) ? "razao-analitico" : `${nome.replace(/[^\w-]+/g, "_")}_ANEEL`;
-      const arquivos = await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }));
+      const fracionado = !!lote && /^ROA$/i.test(destino.aba);
+      if (fracionado) { const erroIde = validarIdeContinuo(partesExportacao(dados[destino.aba] ?? [], nomeBase, LINHAS_POR_ARQUIVO_FRACIONADO)); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde}`); }
+      const arquivos = await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? LINHAS_POR_ARQUIVO_FRACIONADO : undefined);
       const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
@@ -529,7 +544,7 @@ function Formatacao() {
   function executarCriticas() {
     if (!destino || !saida) return;
     const cods = destino.colunas.map((c) => c.codigo);
-    setResultadoRoa(criticasRoa(saida.linhas, cods, { ...opRoa, ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo([...new Set(fontes.map(f => f.arquivo))], juncao, mapa) } : {}) }));
+    setResultadoRoa(criticasRoa(saida.linhas, cods, { ...opRoa, ...opcoesC1Lote(), ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo([...new Set(fontes.map(f => f.arquivo))], juncao, mapa) } : {}) }));
   }
   async function baixarEntrega(final: boolean) {
     if (!entregaId || !entregaSelecionada) return;
@@ -574,6 +589,45 @@ function Formatacao() {
   }
   // O memo acima reconhece os perfis antes deste vínculo. Espera os perfis para não inverter a ordem.
   const volumeLote = useMemo(() => avaliarVolumeLote(fontes), [fontes]);
+  const volumeBruto = useMemo(() => avaliarVolumeLote(fontesLidas), [fontesLidas]);
+  const frenteLote = destino ? frentePorAba[destino.aba] ?? 0 : 0;
+  const chaveLote = { entregaId: entregaId || null, layoutId: layout?.id ?? null, aba: destino?.aba ?? "", frente: frenteLote };
+  const loteSalvo = useQuery({ queryKey: ["lote-fracionado", chaveLote], queryFn: () => obterLoteFracionado({ data: chaveLote }), enabled: volumeBruto.excede && !!destino, retry: false });
+  const planoNovo = useMemo(() => volumeBruto.excede ? planejarGrupos(fontesLidas) : { plano: null, erro: null }, [volumeBruto.excede, fontesLidas]);
+  // Retomada: um plano salvo só vale se as mesmas partes voltaram com nome, tamanho e assinatura iguais.
+  const planoSalvo = loteSalvo.data && planoNovo.plano && loteSalvo.data.plano.movimento === planoNovo.plano.movimento && loteSalvo.data.plano.grupos.some((g) => g.status !== "aprovado") ? loteSalvo.data : null;
+  const planoExibido = lote?.plano ?? (planoSalvo?.plano as PlanoLote | undefined) ?? planoNovo.plano;
+  const problemasRetomada = planoSalvo && !lote ? conferirRetomada(planoSalvo.plano as PlanoLote, assinaturas) : [];
+  async function marcarGrupo(indice: number, mudanca: Partial<GrupoLote>) {
+    if (!lote) return;
+    const g = { ...lote.plano.grupos[indice]!, ...mudanca };
+    const r = await atualizarGrupoLote({ data: { id: lote.id, revisao: lote.revisao, grupo: g } });
+    setLote({ id: lote.id, revisao: r.revisao, plano: { ...lote.plano, grupos: lote.plano.grupos.map((x) => x.indice === indice ? g : x) } });
+  }
+  function opcoesC1Lote() {
+    if (!lote || grupoAtivo == null) return {};
+    return ehUltimoGrupo(lote.plano, grupoAtivo) ? { somasC1Anteriores: somasC1Anteriores(lote.plano, grupoAtivo) } : { c1Pendente: true };
+  }
+  async function processarGrupo(indice: number) {
+    try {
+      let atual = lote;
+      if (!atual) {
+        if (planoSalvo) atual = { id: planoSalvo.id, revisao: planoSalvo.revisao, plano: planoSalvo.plano as PlanoLote };
+        else if (planoNovo.plano) {
+          const sem = planoNovo.plano.partes.filter((p) => !assinaturas.some((a) => a.arquivo === p.arquivo));
+          if (sem.length) throw new Error(`Não foi possível assinar: ${sem.map((p) => p.arquivo).join(", ")}. Envie os arquivos de novo.`);
+          const plano: PlanoLote = { ...planoNovo.plano, partes: planoNovo.plano.partes.map((p) => { const a = assinaturas.find((x) => x.arquivo === p.arquivo)!; return { ...p, tamanho: a.tamanho, assinatura: a.assinatura }; }) };
+          const r = await criarLoteFracionado({ data: { ...chaveLote, plano } });
+          atual = { id: r.id, revisao: r.revisao, plano };
+        } else return;
+      }
+      const g = { ...atual.plano.grupos[indice]!, status: "processando" as const, erro: null };
+      const r = await atualizarGrupoLote({ data: { id: atual.id, revisao: atual.revisao, grupo: g } });
+      setLote({ id: atual.id, revisao: r.revisao, plano: { ...atual.plano, grupos: atual.plano.grupos.map((x) => x.indice === indice ? g : x) } });
+      setGrupoAtivo(indice); setSaida(null); setCopiaPronta(null); setBaixado(false); setPasso(1);
+      qc.invalidateQueries({ queryKey: ["lote-fracionado"] });
+    } catch (e) { avisarErro(e instanceof Error ? e.message : "Não foi possível iniciar o grupo."); }
+  }
   const assinaturaPerfis = (perfis.data ?? []).map((p) => `${p.id}:${p.versao}`).join('|');
   // Uma vez por lote: só refaz quando mudam os arquivos, a aba/frente ou a versão dos perfis (não a cada passo ou nova busca).
   const preparacaoLocal = useRef<{fontes:Fonte[]; assinatura:string; perfis:string} | null>(null);
@@ -781,10 +835,11 @@ function Formatacao() {
         </div>
       </div>
       {progresso && <div className="mt-3"><BarraProgresso p={progresso} /></div>}
+      {volumeBruto.excede && (visivel === 1 || visivel === PASSOS.length - 1 || grupoAtivo != null) && <ProgressoLote plano={planoExibido} salvo={!!lote || !!planoSalvo} ativo={grupoAtivo} problemas={problemasRetomada} erroPlano={planoNovo.erro} ocupado={!!ocupado || lendo || (grupoAtivo != null && !copiaPronta && lote?.plano.grupos[grupoAtivo]?.status !== "erro")} onProcessar={processarGrupo} />}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <Button variant="outline" disabled={visivel === 0} onClick={() => setPasso(visivel - 1)}>Voltar</Button>
         {visivel < PASSOS.length - 1 && <Button disabled={!podeAvancar} onClick={() => { setPasso(visivel + 1); }} title={podeAvancar ? undefined : "Conclua este passo para liberar o seguinte"}>{visivel===2 ? "Continuar para a Prévia" : `Avançar: ${PASSOS[visivel + 1]}`}</Button>}
-        {visivel===1 && volumeLote.excede && <p role="alert" className="max-w-xl text-xs text-destructive">{volumeLote.mensagem}</p>}
+        {visivel===1 && volumeLote.excede && <p role="alert" className="max-w-xl text-xs text-destructive">{volumeLote.mensagem}{planoNovo.plano ? " Use Processar em partes abaixo." : ""}</p>}
         {visivel===2 && !resumoPasso3?.pronto && <p role="status" className="max-w-xl text-xs text-muted-foreground">{!resumoPasso3?.baseValida ? "Falta selecionar uma base com registros. " : ""}{!!resumoPasso3?.faltam.length && `Vincule ou justifique o vazio de: ${resumoPasso3.faltam.map(c=>c.codigo).join(', ')}.`}</p>}
       </div>
       </Card>

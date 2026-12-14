@@ -99,3 +99,6 @@
 
 # Auto-link volume
 - `auto-vinculo.ts` measures coverage/uniqueness on a spread sample of up to 50k rows per file (coverage against full distinct-value sets, never per-row text lists); sampled keys read "única na amostra; verificação completa na Prévia" and the Prévia runs `verificarChavesLigacoes` over all rows; lots above `LIMITE_LINHAS_LOTE` block advancing with a warning and skip auto-link — prevents the tab from running out of memory while small files keep the full measurement.
+
+# Processar em partes
+- `lote-partes.ts` groups movement parts in order without splitting a part (fixed sources count in every group, 1.5M limit, warns before starting); `lotes_fracionados` (service-role only, revision CAS, approved groups immutable) stores parts with name/size/SHA-256 signature for resume; group 1 approves normally and later groups reuse the existing complement flow; C1 is "aguardando demais grupos" until the last group, which reconciles accumulated per-sub-obra sums; fractioned ROA exports use 1,000,000-row files with IDE continuity validated before download — keeps one approval path and no false C1 results.

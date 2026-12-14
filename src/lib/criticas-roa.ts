@@ -20,6 +20,10 @@ export type FonteAuxiliar = { arquivo: string; colunas: string[]; linhas: Linha[
 /** `exato`: o cabeçalho inteiro do modelo; sem ele, só confere as colunas exigidas. */
 export type ArquivoEsperado = { arquivo: string; colunas: string[]; exato?: boolean };
 export type OpcoesCriticasRoa = {
+  /** Processar em partes: C1 fica "aguardando demais grupos" (nunca aprovada) até o último grupo. */
+  c1Pendente?: boolean;
+  /** Somas de VL_TOT por sub-obra dos grupos já aprovados, somadas antes da conciliação C1 do último grupo. */
+  somasC1Anteriores?: Record<string, number>;
   origem65?: FonteAuxiliar;
   materiais?: FonteAuxiliar;
   /** Tabela de natureza (primeira coluna-chave = código da natureza). */
@@ -122,8 +126,11 @@ export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCritic
   const o65 = op.origem65;
   const c65 = o65 && reconhecerColunas65(o65.colunas, op.colunas65);
   const somaC1 = new Map<string, number>();
+  for (const [o, v] of Object.entries(op.somasC1Anteriores ?? {})) somaC1.set(o, v);
   for (const l of linhas) { const o = chaveSubobra(l["CD_SUBODI"]); somaC1.set(o, (somaC1.get(o) ?? 0) + numero(l["VL_TOT"])); }
-  if (o65 && c65?.odi && c65.valor && c65.obra) {
+  if (op.c1Pendente) {
+    naoExecutadas.push({ codigo: "C1", motivo: "Aguardando demais grupos: a conciliação com a origem-65 é feita uma vez, no último grupo, sobre o total acumulado de todos os grupos." });
+  } else if (o65 && c65?.odi && c65.valor && c65.obra) {
     const origem = new Map<string, { assinado: number; nat9: number; temNat9: boolean; positivo: boolean; negativo: boolean }>();
     for (const r of o65.linhas) {
       const odi = chaveSubobra(r[c65.odi]), sub = chaveSubobra(r[c65.obra]);
@@ -220,4 +227,11 @@ export function subtotaisOdi(obras: ResumoObra[]) {
   const grupos = new Map<string, ResumoObra[]>();
   for (const o of obras) { const odi = o.odi ?? odiDaSubobra(o.obra); const g = grupos.get(odi) ?? []; g.push(o); grupos.set(odi, g); }
   return [...grupos].map(([odi, subobras]) => ({ odi, subobras, roa: r2(subobras.reduce((s, o) => s + o.roa, 0)), origem: r2(subobras.reduce((s, o) => s + o.origem, 0)), diferenca: r2(subobras.reduce((s, o) => s + o.diferenca, 0)), referenciaAssinada: r2(subobras.reduce((s, o) => s + (o.referenciaAssinada ?? 0), 0)), saldo: subobras.every(o => o.saldo !== null) ? r2(subobras.reduce((s, o) => s + (o.saldo ?? 0), 0)) : null, fechada: subobras.every(o => o.fechada) }));
+}
+
+/** Somas de VL_TOT por sub-obra (mesma chave da C1), guardadas por grupo no Processar em partes. */
+export function somasC1(linhas: Linha[]): Record<string, number> {
+  const s: Record<string, number> = {};
+  for (const l of linhas) { const o = chaveSubobra(l["CD_SUBODI"]); s[o] = (s[o] ?? 0) + numero(l["VL_TOT"]); }
+  return s;
 }

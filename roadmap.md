@@ -1,3 +1,10 @@
+# Processar em partes (piloto 2 grupos) — aprovado
+- [x] Agrupamento sem dividir parte, plano no Cloud com assinatura para retomada, status por grupo, C1 aguardando até o último grupo e conciliação acumulada, saída ROA em partes de 1.000.000 com IDE validado.
+- [x] Medido no navegador com 2 grupos simulados (194.269 + 607.205 linhas).
+- [ ] Piloto real com 2 grupos pelo Luis (aprovar e salvar + complementação, com login).
+- [ ] Lote completo (3,25 milhões): complementação por blocos sem carregar todas as linhas aprovadas; Análise/Risco de glosa paginados por parte — aguardam o piloto.
+- [ ] Confirmar com a Contabilidade a regra formal da Aneel para várias partes do ROA.
+
 # C8 e data do ROA — aprovado
 - [x] Retirar C8 do motor, catálogo e controles ROA; validar DT_LCMTO uma única vez.
 - [x] Testes e navegador 1280x1800/692x854 confirmaram 926-399 sem C8; data válida sem achado, ausente/inválida somente ROA-DATA, filtros e Excel com totais iguais. ROS sem aplicabilidade documentada não gera pendência (teste); não existe avaliação C8 própria do ROS para validar estado não verificável. Dados e históricos não regravados.
