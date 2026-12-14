@@ -10,8 +10,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarProcessamentos: vi.fn(async () => []) }));
 vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
-vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async () => []) }));
-vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(), salvarConfigCriticas: vi.fn() }));
+vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn() }));
 vi.mock("@/lib/analise.functions", () => ({
   decidirAchado: vi.fn(), executarAnalise: vi.fn(), historicoAprendizado: vi.fn(),
   listarAchados: vi.fn(), obterProcessamento: vi.fn(),

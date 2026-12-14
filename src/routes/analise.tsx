@@ -22,9 +22,7 @@ import { listarProcessamentos } from "@/lib/formatacao.functions";
 import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento } from "@/lib/analise.functions";
 import { revisarRegra } from "@/lib/analise-aneel";
 import { colunasSaoRoa } from "@/lib/roa";
-import { colunasUsadasPorArquivo, criticasRoa, achadosDeCelula, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
-import type { ConfigCriticasAba } from "@/lib/criticas-config";
-import { CriticasRoa } from "@/components/CriticasRoa";
+import { obterConfigCriticas } from "@/lib/criticas.functions";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
 import { codigosCriticas, padroesRepetidos, resumoSeveridade } from "@/lib/resultados-vista";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -55,6 +53,7 @@ function Analise() {
   const listarA = useServerFn(listarAchados);
   const decidir = useServerFn(decidirAchado);
   const historico = useServerFn(historicoAprendizado);
+  const obterConfig = useServerFn(obterConfigCriticas);
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
   useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) { const c = lerContexto(); const l = processamentos.data; setProcId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [processamentos.data]);
@@ -83,18 +82,17 @@ function Analise() {
   const [motivoMassa, setMotivoMassa] = useState("");
   const [decidindoMassa, setDecidindoMassa] = useState(false);
   const [edicao, setEdicao] = useState<Record<string, string>>({});
-  const [opRoa, setOpRoa] = useState<OpcoesCriticasRoa>({});
-  const [cfgRoa, setCfgRoa] = useState<ConfigCriticasAba | undefined>();
-  const [resultadoRoa, setResultadoRoa] = useState<ResultadoCriticasRoa | null>(null);
-  useEffect(() => { setResultadoRoa(null); }, [procId]);
-  /** Checagens gerais + críticas do ROA (quando o quadro é ROA), sempre sobre todas as linhas. */
-  function automaticas(dp: { proc: { arquivos: string[]; juncao: unknown; mapa: unknown }; linhas: Record<string, unknown>[]; colunas: { codigo: string }[] }, atual: boolean) {
+  /** Checks the finished file only; DE-source ROA critiques belong to Formatação. */
+  async function automaticas(dp: { proc: { layout_id: string | null; aba: string }; linhas: Record<string, unknown>[]; colunas: { codigo: string }[] }) {
     const cods = dp.colunas.map((c) => c.codigo);
-    const auto = checagensAutomaticas(dp.linhas, cods, atual ? cfgRoa : undefined);
-    if (!colunasSaoRoa(cods)) return auto;
-    const r = criticasRoa(dp.linhas, cods, { ...opRoa, ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo(dp.proc.arquivos, dp.proc.juncao, dp.proc.mapa) } : {}) });
-    if (atual) setResultadoRoa(r);
-    return [...auto, ...achadosDeCelula(r)];
+    if (!colunasSaoRoa(cods) || !dp.proc.layout_id) return checagensAutomaticas(dp.linhas, cods);
+    // Keep saved sign settings without exposing source uploads or configuration editing here.
+    const { config } = await qc.fetchQuery({
+      queryKey: ["config-criticas", dp.proc.layout_id, dp.proc.aba],
+      queryFn: () => obterConfig({ data: { layoutId: dp.proc.layout_id, aba: dp.proc.aba, colunas: cods } }),
+      retry: false,
+    });
+    return checagensAutomaticas(dp.linhas, cods, config);
   }
   useEffect(() => { setPagina(0); setCelula(null); }, [procId]);
 
@@ -114,7 +112,7 @@ function Analise() {
     if (selecaoDocumentos === null) setDocumentos(documentos);
     setRodando(true);
     try {
-      const auto = automaticas(proc.data, true);
+      const auto = await automaticas(proc.data);
       const r = await executar({ data: { id: procId, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
       toast.success(`${r.total} achados (${r.ia} pela IA). A IA leu ${r.linhasVistasIA} de ${r.totalLinhas} linhas; as checagens automáticas cobrem todas.`);
       qc.invalidateQueries({ queryKey: ["achados", procId] });
@@ -137,7 +135,7 @@ function Analise() {
     try {
       for (const p of ultimaPorAba) {
         const dp = await obter({ data: { id: p.id } });
-        const auto = automaticas(dp, dp.proc.id === procId);
+        const auto = await automaticas(dp);
         const r = await executar({ data: { id: p.id, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
         total += r.total;
         qc.invalidateQueries({ queryKey: ["achados", p.id] });
@@ -204,8 +202,6 @@ function Analise() {
         {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
         </div>
       </section>
-
-      {d && colunasSaoRoa(d.colunas.map((c) => c.codigo)) && <CriticasRoa layoutId={d.proc.layout_id} aba={d.proc.aba} colunas={d.colunas.map((c) => c.codigo)} resultado={resultadoRoa} onChange={(op, c) => { setOpRoa(op); setCfgRoa(c); }} />}
 
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}
       {proc.isError && <p className="mt-6 text-sm text-destructive">Não foi possível abrir o processamento.</p>}

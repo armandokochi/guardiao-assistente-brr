@@ -1,7 +1,11 @@
+# Separação Formatação / Análise — aprovada
+- [x] Painel e reexecução DE retirados da Análise individual/entrega inteira; checagens do arquivo pronto leem configuração salva por aba, legado sem layout mantém padrão.
+- [ ] Suíte completa em execução. 19 testes direcionados verdes; navegador 692x854 e 1280x1800 com histórico/checagens preservados, 3 inferências simuladas, zero IA real/gravações; compilação OK. Formatação e hashes v1–v4 intactos.
+
 # Tipos operacionais ROA — aprovado
 - [x] Contrato único da auditoria para CD_NG/CD_CA na consolidação e escrita, sem dependência de perfil; alertas e contraprovas. 48 testes específicos verdes.
 - [x] Download do salvo 8cb5b60f… e geração nova: ambos 32/32, CD_NG 2.786 textos, CD_CA 581 textos/2.205 vazios, gabarito 100%; navegador com consultas simuladas e zero gravações.
-- [ ] Bloqueado por aprovação de ampliação: suíte 655/657 verdes (74/76 arquivos). regras-campo.test.ts ainda espera NG 1/2 numéricos; resultado-criticas-roa.test.tsx espera detalhe hoje recolhido. Não alterados por estarem fora da lista e pela proibição de mudar esperados. Hashes preservados; downloads 32/32/gabarito 100%, relatório parcial entregue.
+- [x] Ampliação autorizada dos dois testes concluída: 657/657 testes em 76 arquivos verdes; contrato textual e expansão antes da consulta; hashes preservados.
 
 # Correção das críticas ROA — aprovada
 - [x] C1 assinado/sub-obra/ODI/saldo; C10 nativo; referências C7/C8 e escopos sem células fictícias.
