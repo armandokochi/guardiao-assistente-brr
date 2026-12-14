@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import type { AbaLayout } from "./layout-aneel";
 import { lerEstrutura, frentesLayout, valorFixoModelo } from "./layout-aneel";
 import { paraSerialData, tipoDeFormato } from "./tipos-saida";
+import { valorEscritaROA } from "./tipos-saida-roa";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const norm = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, "").toUpperCase();
@@ -174,6 +175,7 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
           if (fixa && (area ? area.colunasFixas.includes(c.codigo) : colunasFixas.has(col))) return;
           if (valor == null || String(valor).trim() === "") return;
           const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
+          valor = valorEscritaROA(a.aba, c.codigo, valor, ref);
           const estilo = estiloColuna.get(col);
           if (valor instanceof Date || typeof valor === "string" && estiloData.has(estilo ?? "")) { const serial = paraSerialData(valor); if (serial !== null) valor = serial; }
           const sAttr = estilo ? ` s="${estilo}"` : "";
@@ -217,6 +219,7 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
           indiceCelulas.cols.splice(pos, 0, col); indiceCelulas.els.splice(pos, 0, cell);
         }
         while (cell.firstChild) cell.removeChild(cell.firstChild);
+        valor = valorEscritaROA(a.aba, c.codigo, valor, ref);
         // Datas: gravadas como serial numérico no formato de data da célula do modelo.
         if (valor instanceof Date || typeof valor === "string" && estiloData.has(cell.getAttribute("s") ?? "")) {
           const serial = paraSerialData(valor);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { auditarTiposROA, CONTRATO_TIPOS_ROA, verificarCodigosIntegrais } from "@/lib/auditoria-tipos-roa";
+import { converterCodigoROA, temContratoSaidaROA } from "@/lib/tipos-saida-roa";
+import { consolidar, type Fonte, type ItemMapa } from "@/lib/formatacao";
 
 const colunas = CONTRATO_TIPOS_ROA.map(c => ({ codigo: c.campo.replace(/\s/g, ""), codigoOficial: c.campo }));
 function folha(campo: string, cell?: XLSX.CellObject) {
@@ -9,6 +11,34 @@ function folha(campo: string, cell?: XLSX.CellObject) {
   return auditarTiposROA(ws, colunas, 1, "contraprova").find(c => c.campo === campo)!;
 }
 describe("Auditoria independente das 32 colunas", () => {
+  it("o contrato operacional consulta a própria definição de 32 colunas", () => {
+    const campo = CONTRATO_TIPOS_ROA.find(c => c.campo === "CD_CA")!;
+    const original = campo.tipo;
+    try { campo.tipo = "numero"; expect(temContratoSaidaROA("ROA", "CD_CA")).toBe(false); }
+    finally { campo.tipo = original; }
+    expect(temContratoSaidaROA("ROA", "CD_CA")).toBe(true);
+    expect(temContratoSaidaROA("AIS", "CD_CA")).toBe(false);
+    expect(temContratoSaidaROA("ROA", "QTD")).toBe(false);
+  });
+  it.each(["CD_NG", "CD_CA"])("%s: texto real para inteiros, zeros/textos/nulos preservados e inválidos alertados", campo => {
+    for (const [valor, esperado] of [[1, "1"], [0, "0"], ["001", "001"], ["0", "0"], [null, null], ["", ""]])
+      expect(converterCodigoROA("ROA", campo, valor)).toEqual({ valor: esperado });
+    for (const valor of [1.5, -1, "ABC", "1.5", "-1", NaN]) {
+      const r = converterCodigoROA("ROA", campo, valor);
+      expect(r.valor).toEqual(valor); expect(r.alerta).toContain("Não foi arredondado nem convertido");
+    }
+  });
+  it.each(["ROA · padrão v4", "ROA · padrão v5", "Perfil de nome diferente"])("consolidação independente do perfil %s, com contraprova não ROA", nome => {
+    const fonte: Fonte = { id: "base", arquivo: "base.xlsx", aba: "Dados", colunas: ["cod"], linhas: [{ cod: 3 }, { cod: 1.5 }, { cod: -2 }, { cod: "ABC" }, { cod: null }, { cod: "003" }, { cod: 0 }] };
+    const mapa: ItemMapa[] = [{ codigo: "CD_NG", origem: { fonte: "base", coluna: "cod" }, justificativa: nome }];
+    const destino = { aba: "ROA", titulo: "Razão", colunas: [{ codigo: "CD_NG", nome: "NG" }] };
+    const r = consolidar([fonte], { base: "base", ligacoes: [] }, mapa, destino);
+    expect(r.linhas.map(l => l["CD_NG"])).toEqual(["3", 1.5, -2, "ABC", null, "003", "0"]);
+    expect(r.avisos).toHaveLength(3); expect(r.avisos[0]).toContain("Registro nº 2 da base");
+    const fora = consolidar([fonte], { base: "base", ligacoes: [] }, mapa, { ...destino, aba: "AIS" });
+    expect(fora.linhas.map(l => l["CD_NG"])).toEqual([3, 1.5, -2, "ABC", null, "003", 0]);
+    expect(fora.avisos).toHaveLength(0);
+  });
   it("classifica todas as colunas sem duplicidade, incluindo natureza auxiliar", () => {
     expect(CONTRATO_TIPOS_ROA).toHaveLength(32);
     expect(new Set(CONTRATO_TIPOS_ROA.map(c => c.campo)).size).toBe(32);

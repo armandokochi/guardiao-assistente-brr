@@ -2,7 +2,7 @@ import * as XLSX from "xlsx";
 import { tipoDeFormato } from "./tipos-saida";
 
 export type ClasseTipoROA = "texto" | "numero" | "data" | "vazia";
-/** Audit-only contract: no processing or export conversion is performed here. */
+/** Single 32-column type definition shared with the narrowly scoped operational ROA conversion. */
 export const CONTRATO_TIPOS_ROA: { campo: string; tipo: ClasseTipoROA }[] = [
   ["IDE_RO_ANALITICO", "numero"], ["CD_ODI", "numero"], ["CD_SUBODI", "texto"],
   ["CD_CLS_CUSTO", "numero"], ["COD_ITEM", "texto"], ["CD_NG", "texto"], ["CD_CA", "texto"],

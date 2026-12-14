@@ -8,6 +8,7 @@ import { nomesCabecalho } from "./sinonimos-vinculo";
 import { CAMPO_ANEEL, executarRegra, referenciasRegra, regraSchema, remapearRegra } from "./regras-campo";
 import type { TabelaDominioEntrada } from "./dominios";
 import { campoDoPerfilROA, criarAvisosROA, type ReferenciaAvisoROA } from "./avisos-roa";
+import { converterCodigoROA, temContratoSaidaROA, valorEscritaROA } from "./tipos-saida-roa";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
 export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[] };
@@ -284,6 +285,12 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
     const ocorrenciasLinha: { tipo: "premissa" | "semNg"; tabela: string; chaves: string[]; campo: string; fonte: string }[] = [];
     const calculando = new Set<string>();
     const colunaPorCodigo = new Map(destino.colunas.map((c) => [c.codigo, c]));
+    const converterCampo = (c: AbaLayout["colunas"][number], valor: unknown, tipo: ItemMapa["tipoSaida"]) => {
+      if (!temContratoSaidaROA(destino.aba, c.codigo)) return converterSaida(valor, tipo, c.codigo);
+      const r = converterCodigoROA(destino.aba, c.codigo, valor);
+      if (r.alerta) avisos.add(`Registro nº ${(referencias.get(lb)?.[0] ?? base.linhas.indexOf(lb)) + 1} da base: ${r.alerta}`);
+      return { valor: r.valor as Linha[string], invalido: false };
+    };
     const calcular = (c: AbaLayout["colunas"][number]): unknown => {
       if (c.codigo in out) return out[c.codigo];
       if (calculando.has(c.codigo)) { avisos.add(`Regra de ${c.codigo} depende dela mesma: campo deixado em branco.`); return null; }
@@ -314,7 +321,7 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
           } } : {}),
         }, (msg) => avisos.add(`${c.codigo}: ${msg}`));
         const tipo = m.tipoSaida ?? tipoSugerido(c);
-        const conv = converterSaida(r.valor, tipo, c.codigo);
+        const conv = converterCampo(c, r.valor, tipo);
         if (conv.invalido) avisos.add(`Valor de ${c.codigo} incompatível com o tipo de saída "${tipo}": deixado em branco.`);
         out[c.codigo] = conv.valor;
         if (idx < (opcoes.rastrear ?? 0)) rastro[c.codigo] = { origem: origem ?? null, valor: conv.valor, regra: r.rastro.join(" → ") };
@@ -332,9 +339,10 @@ export function consolidar(fontesOriginais: Fonte[], juncao: Juncao, mapa: ItemM
           });
           if (out[c.codigo] === null) avisos.add(`Cálculo de ${c.codigo} sem dados suficientes, com valor inválido ou divisão por zero: deixado em branco.`);
           else if (typeof out[c.codigo] === "number" && ehMonetario(c.codigo)) out[c.codigo] = arredondar2(out[c.codigo] as number);
+          if (temContratoSaidaROA(destino.aba, c.codigo)) out[c.codigo] = converterCampo(c, out[c.codigo], m.tipoSaida).valor;
         } else if (m?.origem) {
           const tipo = m.tipoSaida ?? tipoSugerido(c);
-          const r = converterSaida(direto(registros(m.origem.fonte), m.origem.coluna), tipo, c.codigo);
+          const r = converterCampo(c, direto(registros(m.origem.fonte), m.origem.coluna), tipo);
           if (r.invalido) avisos.add(`Valor de ${c.codigo} incompatível com o tipo de saída "${tipo}": deixado em branco.`);
           out[c.codigo] = r.valor;
         }
@@ -434,7 +442,7 @@ export function reaproveitarConfiguracoes(anterior: { juncao: Juncao; mapa: Item
 
 export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
   const aoa: unknown[][] = [[destino.titulo], [], destino.colunas.map((c) => c.nome), destino.colunas.map((c) => c.codigo)];
-  for (const l of linhas) aoa.push(destino.colunas.map((c) => l[c.codigo] ?? null));
+  for (const [i, l] of linhas.entries()) aoa.push(destino.colunas.map((c, j) => valorEscritaROA(destino.aba, c.codigo, l[c.codigo] ?? null, XLSX.utils.encode_cell({ r: i + 4, c: j }))));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), destino.aba.slice(0, 31));
   XLSX.writeFile(wb, nome);

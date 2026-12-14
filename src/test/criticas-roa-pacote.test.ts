@@ -9,7 +9,7 @@ import { consolidar, lerFontes, type Fonte } from "@/lib/formatacao";
 import { lerLayoutArquivo, type AbaLayout } from "@/lib/layout-aneel";
 import { tabelaNatureza, tabelaUnidade, lerPlanilhaDominio } from "@/lib/dominios";
 import { criticasRoa, colunasUsadasPorArquivo, subtotaisOdi, achadosDeCelula, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
-import { preencherLayout } from "@/lib/preencher-layout";
+import { gerarArquivosLayout } from "@/lib/envio-processamento";
 import { compararComGabarito, lerTabelaComChave } from "@/lib/comparar-gabarito";
 import { auditarTiposROA } from "@/lib/auditoria-tipos-roa";
 import { prepararExcelCriticas } from "@/lib/exportar-criticas-roa";
@@ -74,7 +74,8 @@ describe("Pacote oficial — correção das críticas sem mudar ROA", () => {
     const gabarito = lerTabelaComChave(XLSX.read(fi("pacote/PARA/PARA_ROA_GABARITO.xlsx"), { cellDates: true }), "TXT_DOC");
     const oficiais = linhas.map(l => Object.fromEntries(destino.colunas.map(c => [c.codigoOficial ?? c.codigo, l[c.codigo]])));
     expect(compararComGabarito(oficiais, gabarito, { chave: "TXT_DOC", ignorar: ["IDE_RO_ANALITICO"] }).percentual).toBe(100);
-    const bytes = preencherLayout(fi("pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx"), [destino], { ROA: linhas });
+    const [arquivo] = await gerarArquivosLayout(fi("pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx"), [destino], { ROA: linhas }, "pacote-roa", []);
+    const bytes = arquivo!.bytes;
     expect(compararComGabarito(lerTabelaComChave(XLSX.read(bytes, { cellDates: true }), "TXT_DOC"), gabarito, { chave: "TXT_DOC", ignorar: ["IDE_RO_ANALITICO"] }).percentual).toBe(100);
     const tipos = auditarTiposROA(XLSX.read(bytes, { cellDates: false, cellNF: true }).Sheets["ROA"]!, destino.colunas, linhas.length, "v4 vigente");
     expect(tipos).toHaveLength(32); expect(tipos.every(t => t.status === "OK")).toBe(true);
