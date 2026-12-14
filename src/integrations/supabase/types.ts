@@ -659,6 +659,54 @@ export type Database = {
         }
         Relationships: []
       }
+      perfis_configuracao_ativacoes: {
+        Row: {
+          autor: string
+          created_at: string
+          hash_definicao: string
+          id: string
+          motivo: string
+          ordem: number
+          perfil_id: string
+          tipo: string
+          versao_anterior: number
+          versao_ativada: number
+        }
+        ComputedFields: never
+        Insert: {
+          autor: string
+          created_at?: string
+          hash_definicao: string
+          id?: string
+          motivo: string
+          ordem?: number
+          perfil_id: string
+          tipo: string
+          versao_anterior: number
+          versao_ativada: number
+        }
+        Update: {
+          autor?: string
+          created_at?: string
+          hash_definicao?: string
+          id?: string
+          motivo?: string
+          ordem?: number
+          perfil_id?: string
+          tipo?: string
+          versao_anterior?: number
+          versao_ativada?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "perfis_configuracao_ativacoes_perfil_id_fkey"
+            columns: ["perfil_id"]
+            isOneToOne: false
+            referencedRelation: "perfis_configuracao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       perfis_configuracao_versoes: {
         Row: {
           created_at: string
@@ -946,6 +994,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ativar_versao_perfil_registrada: {
+        Args: {
+          p_confirmado: boolean
+          p_destino: number
+          p_esperada: number
+          p_motivo: string
+          p_perfil: string
+          p_quem: string
+        }
+        Returns: boolean
+      }
       buscar_trechos: {
         Args: { consulta: string; ids: string[]; limite: number }
         Returns: {
@@ -964,6 +1023,17 @@ export type Database = {
           p_path_novo: string
           p_user: string
           p_valor: Json
+        }
+        Returns: boolean
+      }
+      retornar_versao_perfil_registrada: {
+        Args: {
+          p_confirmado: boolean
+          p_esperada: number
+          p_evento: string
+          p_motivo: string
+          p_perfil: string
+          p_quem: string
         }
         Returns: boolean
       }

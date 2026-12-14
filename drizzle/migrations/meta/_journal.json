@@ -162,6 +162,13 @@
       "when": 1797202977642,
       "tag": "0022_perfil_t10_confirmacao_validada",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797207586062,
+      "tag": "0023_historico_ativacao_retorno_perfis",
+      "breakpoints": true
     }
   ]
 }

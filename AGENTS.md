@@ -44,3 +44,5 @@
 - T13 derives application guards only from an explicitly selected profile; its draft is history-only and compared read-only, with separate validation. Preserve prior definitions and activation until separately confirmed — prevents unrelated rule fixes and historical reprocessing.
 
 - Output-type drafts derive from the exact saved origin and change only selected tipoSaida values; audit all ROA columns separately from value comparison, halt on unsupported source codes and never wire draft activation — preserves immutable history and prevents silent coercion.
+
+- Registered profile activation/return belongs to service-only CAS procedures and an append-only event table; legacy origin fallback applies only without events. Do not expose the new procedures in UI until the pending evidence-validation correction is approved and tested — prevents accepting malformed evidence.

@@ -1,3 +1,10 @@
+# Ativação e retorno aprovados — não executar
+- [x] Migração 0023 aplicada: tabela de histórico e procedimentos; nenhuma chamada de ativação/retorno.
+- [ ] BLOQUEADO — aprovação para segunda migração corretiva: índices de contagem da evidência usam chave textual em vez de posição; validar também classificação exata por coluna. Não ligar o novo procedimento à tela antes da correção.
+- [ ] Tela e servidor: confirmação explícita, retorno à vigente registrada e fallback T10 sem registro.
+- [ ] Testes simulados, suíte completa e gabarito; relatório e hashes preservados.
+- [x] V2 vigente e v4 não ativa; hashes de v1/v2/v3/v4, validações, perfil, processamentos e domínios preservados.
+
 # V4 — somente NR_TUC/COD_ITEM texto e auditoria das 32 colunas
 - [x] Aprovação explícita de Luis; snapshot real v1/v2/v3 e hashes registrado, v2 vigente.
 - [x] Entradas reais tuc/cod_material: nenhuma numérica não inteira observada.
