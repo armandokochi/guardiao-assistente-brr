@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
+import { prepararExcelCriticas } from "@/lib/exportar-criticas-roa";
+import type { ResultadoCriticasRoa } from "@/lib/criticas-roa";
+
+const resultado: ResultadoCriticasRoa = {
+  achados: Array.from({ length: 65 }, (_, i) => ({ regra_codigo: "ROA-C1", severidade: "Alta", linha: i, coluna: "VL_TOT", valor_original: i === 0 ? null : -12.34, valor_sugerido: null, comentario: `Comentário integral ${i + 1}\nSegunda linha`, origem: "automatica" })),
+  obras: Array.from({ length: 61 }, (_, i) => ({ obra: `001-${i + 1}`, roa: 12.34, origem: 0, diferenca: 12.34, saldo: null, fechada: false })),
+  naoExecutadas: [{ codigo: "C8", motivo: "Sem coluna de data; não conferido." }],
+};
+const contexto = { contexto: "Distribuidora · 12/2026 · ROA", linhas: Array.from({ length: 65 }, (_, i) => ({ TXT_DOC: `000${i + 1}` })) };
+const ler = (bytes: Uint8Array) => XLSX.read(bytes, { type: "array" });
+const tabela = (wb: XLSX.WorkBook, nome: string) => XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[nome]!, { header: 1, defval: null });
+
+describe("Excel integral das críticas", () => {
+  it("exporta todos os achados e obras, preserva tipos, nulos, TXT_DOC e comentários sem mutar o resultado", async () => {
+    const antes = JSON.stringify({ resultado, contexto });
+    const wb = ler(await prepararExcelCriticas(resultado, contexto, { data: new Date("2026-12-14T01:00:00Z") }));
+    expect(wb.SheetNames).toEqual(["Resumo", "Achados", "Conciliação", "Não executadas"]);
+    const achados = tabela(wb, "Achados"), obras = tabela(wb, "Conciliação");
+    expect(achados).toHaveLength(66);
+    expect(achados[65]).toEqual(["ROA-C1", "Alta", 65, "00065", "VL_TOT", -12.34, "Comentário integral 65\nSegunda linha"]);
+    expect(achados[1]?.[5]).toBeNull();
+    expect(obras).toHaveLength(62);
+    expect(obras[61]).toEqual(["001-61", 12.34, 0, 12.34, null, "Diferença"]);
+    expect(tabela(wb, "Não executadas")[1]).toEqual(["C8", "Sem coluna de data; não conferido."]);
+    expect(tabela(wb, "Resumo")).toContainEqual(["Achados", 65]);
+    expect(JSON.stringify({ resultado, contexto })).toBe(antes);
+  });
+  it("divide por limite de aba sem perder ou repetir registros e repete o cabeçalho", async () => {
+    const wb = ler(await prepararExcelCriticas(resultado, contexto, { limiteLinhas: 25 }));
+    expect(wb.SheetNames).toContain("Achados 3");
+    expect(wb.SheetNames).toContain("Conciliação 3");
+    const rows = [1, 2, 3].flatMap(p => tabela(wb, `Achados ${p}`).slice(1));
+    expect(rows.map(r => r[2])).toEqual(Array.from({ length: 65 }, (_, i) => i + 1));
+    expect(tabela(wb, "Achados 3")[0]).toEqual(tabela(wb, "Achados 1")[0]);
+  });
+  it("exporta abas com cabeçalhos quando não há achados, obras ou fontes", async () => {
+    const wb = ler(await prepararExcelCriticas({ achados: [], obras: [], naoExecutadas: [] }, { contexto: "ROA vazio", linhas: [] }));
+    for (const nome of ["Achados", "Conciliação", "Não executadas"]) expect(tabela(wb, nome)).toHaveLength(1);
+  });
+});

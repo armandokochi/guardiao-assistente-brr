@@ -1,0 +1,71 @@
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ResultadoCriticasRoa as Resultado } from "@/lib/criticas-roa";
+
+vi.mock("@tanstack/react-router", () => ({ getRouteApi: () => ({
+  useSearch: () => search,
+  useNavigate: () => ({ search: mudar }: { search: (s: typeof search) => typeof search }) => { search = mudar(search); atualizar?.(); },
+}) }));
+vi.mock("@/lib/exportar-criticas-roa", () => ({ prepararExcelCriticas: vi.fn(async () => new Uint8Array([1, 2])), baixarExcelCriticas: vi.fn() }));
+import { ResultadoCriticasRoa } from "@/components/ResultadoCriticasRoa";
+import { prepararExcelCriticas, baixarExcelCriticas } from "@/lib/exportar-criticas-roa";
+let search: { crBusca?: string; crRegra?: string; crSeveridade?: string; crCampo?: string; crVisao?: string; crPagina?: number } = {};
+let atualizar: (() => void) | undefined;
+const resultado: Resultado = {
+  achados: Array.from({ length: 65 }, (_, i) => ({ regra_codigo: i === 64 ? "ROA-C5" : "ROA-C1", severidade: i === 64 ? "Média" : "Alta", linha: i, coluna: i === 64 ? "COD_ITEM" : "VL_TOT", valor_original: null, valor_sugerido: null, comentario: `Comentário completo ${i + 1}`, origem: "automatica" })),
+  obras: Array.from({ length: 61 }, (_, i) => ({ obra: `OBRA-${i + 1}`, roa: 12.34, origem: 0, diferenca: 12.34, saldo: null, fechada: false })),
+  naoExecutadas: [{ codigo: "C8", motivo: "Falta a data da origem-65" }],
+};
+const contexto = { contexto: "Teste ROA", linhas: Array.from({ length: 65 }, (_, i) => ({ TXT_DOC: `DOC-${i + 1}` })) };
+function Tela({ valor = resultado }: { valor?: Resultado }) { const [, atualizarEstado] = useState(0); atualizar = () => atualizarEstado(n => n + 1); return <ResultadoCriticasRoa resultado={valor} contexto={contexto} />; }
+function abrir(valor?: Resultado) { render(<Tela {...(valor ? { valor } : {})} />); fireEvent.click(screen.getByRole("button", { name: "Ver críticas completas" })); return within(screen.getByRole("dialog")); }
+afterEach(() => { cleanup(); search = {}; atualizar = undefined; vi.clearAllMocks(); });
+
+describe("Consulta completa antes da aprovação", () => {
+  it("pagina todos os achados, incluindo o 65º, sem montar a lista inteira", () => {
+    const d = abrir();
+    expect(d.getAllByRole("row")).toHaveLength(51);
+    expect(d.queryByText("Comentário completo 65")).not.toBeInTheDocument();
+    fireEvent.click(d.getByRole("button", { name: "Próxima página" }));
+    expect(d.getByText("Comentário completo 65")).toBeInTheDocument();
+    expect(d.getByText("DOC-65")).toBeInTheDocument();
+    expect(d.getByRole("button", { name: "Próxima página" })).toBeDisabled();
+    expect(search.crPagina).toBe(2);
+  });
+  it("filtra por regra, severidade, campo e busca; nova consulta volta à primeira página", () => {
+    const d = abrir();
+    fireEvent.click(d.getByRole("button", { name: "Próxima página" }));
+    fireEvent.change(d.getByLabelText("Regra", { exact: true }), { target: { value: "ROA-C5" } });
+    fireEvent.change(d.getByLabelText("Severidade", { exact: true }), { target: { value: "Média" } });
+    fireEvent.change(d.getByLabelText("Campo", { exact: true }), { target: { value: "COD_ITEM" } });
+    fireEvent.change(d.getByLabelText("Buscar", { exact: true }), { target: { value: "DOC-65" } });
+    expect(d.getAllByRole("row")).toHaveLength(2);
+    expect(d.getByText("Comentário completo 65")).toBeInTheDocument();
+    expect(search.crPagina).toBe(1);
+    fireEvent.change(d.getByLabelText("Buscar"), { target: { value: "não existe" } });
+    expect(d.getByText("Nenhum resultado nesta consulta.")).toBeInTheDocument();
+  });
+  it("acessa a 61ª obra e os motivos das críticas não executadas", () => {
+    const d = abrir();
+    fireEvent.change(d.getByLabelText("Consulta"), { target: { value: "obras" } });
+    fireEvent.click(d.getByRole("button", { name: "Próxima página" }));
+    expect(d.getByText("OBRA-61")).toBeInTheDocument();
+    fireEvent.change(d.getByLabelText("Consulta"), { target: { value: "naoExecutadas" } });
+    expect(d.getByRole("cell", { name: "Falta a data da origem-65" })).toBeInTheDocument();
+  });
+  it("prepara o Excel integral mesmo com filtros ativos; baixar é ação explícita e não aprovação", async () => {
+    search = { crRegra: "ROA-C5", crPagina: 2 };
+    render(<Tela />);
+    fireEvent.click(screen.getByRole("button", { name: "Exportar críticas em Excel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Baixar Excel completo" }));
+    expect(prepararExcelCriticas).toHaveBeenCalledWith(resultado, contexto);
+    expect(baixarExcelCriticas).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+  it("permite consultar resultados vazios e mantém a indicação de não executada", () => {
+    const d = abrir({ achados: [], obras: [], naoExecutadas: resultado.naoExecutadas });
+    expect(d.getByText("Nenhum resultado nesta consulta.")).toBeInTheDocument();
+    expect(screen.getByText("C8: Falta a data da origem-65")).toBeInTheDocument();
+  });
+});

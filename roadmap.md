@@ -1,3 +1,8 @@
+# Consulta e exportação das críticas — aprovado
+- [x] Consulta completa paginada antes de aprovar, filtros na URL e TXT_DOC; conciliação única na Formatação, Análise preservada.
+- [x] Excel integral de resumo/achados/conciliação/não executadas, independente dos filtros; preparação seguida de download explícito, sem aprovar/salvar.
+- [x] 631 testes em 73 arquivos passaram; compilação OK. Navegador com leituras controladas e dados sintéticos: 325 achados/65 obras, última página, filtros, 1280x1800 e 692x854, Excel baixado/relido e confirmação alta desmarcada; zero gravações. Motor/perfil/regras intactos; sessão pessoal de Luis e milhões de linhas não exercitados.
+
 # Avisos ROA aprovados — v4 intacta
 - [x] Todas as células iguais nos 40 mil registros e C1–C14; mediana antes 13,472 s, depois final 9,967 s, sem sobrecarga relevante observada (ambiente variável).
 - [x] C6/C12/D-C isolados no ROA · padrão inclusive v4; referências pré-filtro, arquivo/aba/TXT_DOC/Excel quando conhecido e dez exemplos por categoria.

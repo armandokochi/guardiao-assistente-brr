@@ -29,9 +29,10 @@ type Props = {
   colunas: string[];
   onChange: (op: OpcoesCriticasRoa, config: ConfigCriticasAba | undefined) => void;
   resultado: ResultadoCriticasRoa | null;
+  mostrarConciliacao?: boolean;
 };
 
-export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado }: Props) {
+export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostrarConciliacao = true }: Props) {
   const listar = useServerFn(listarTabelasDominio);
   const obter = useServerFn(obterConfigCriticas);
   const salvar = useServerFn(salvarConfigCriticas);
@@ -125,7 +126,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado }: Pro
         </div>
       )}
 
-      {resultado && (
+      {resultado && mostrarConciliacao && (
         <div className="space-y-2">
           {!!resultado.naoExecutadas.length && <ul className="list-disc pl-5 text-xs text-muted-foreground">{resultado.naoExecutadas.map((n, i) => <li key={i}><b>{n.codigo}</b>: {n.motivo}</li>)}</ul>}
           {!!resultado.obras.length && (

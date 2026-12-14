@@ -14,6 +14,7 @@ import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
 import { ExemploPara } from "@/components/ExemploPara";
 import { CriticasRoa } from "@/components/CriticasRoa";
+import { ResultadoCriticasRoa as ConsultaCriticasRoa } from "@/components/ResultadoCriticasRoa";
 import { colunasUsadasPorArquivo, criticasRoa, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import { colunasSaoRoa } from "@/lib/roa";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
@@ -47,6 +48,14 @@ import { listarEntregas, prepararCopiaEntrega } from "@/lib/entregas.functions";
 import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, prepararEnvioProcessamento, salvarProcessamento, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
+  validateSearch: (search: Record<string, unknown>): { crBusca?: string; crRegra?: string; crSeveridade?: string; crCampo?: string; crVisao?: string; crPagina?: number } => ({
+    ...(typeof search["crBusca"] === "string" ? { crBusca: search["crBusca"] } : {}),
+    ...(typeof search["crRegra"] === "string" ? { crRegra: search["crRegra"] } : {}),
+    ...(typeof search["crSeveridade"] === "string" ? { crSeveridade: search["crSeveridade"] } : {}),
+    ...(typeof search["crCampo"] === "string" ? { crCampo: search["crCampo"] } : {}),
+    ...(typeof search["crVisao"] === "string" ? { crVisao: search["crVisao"] } : {}),
+    ...(typeof search["crPagina"] === "number" && Number.isFinite(search["crPagina"]) ? { crPagina: search["crPagina"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Formatação Aneel | Guardião Auxiliar BRR" },
@@ -676,14 +685,10 @@ function Formatacao() {
       <div className={visivel === 4 ? "" : "hidden"}>
         {titulo(4, ehRoa ? "Críticas determinísticas e conciliação sobre todas as linhas da prévia. Os arquivos auxiliares ficam no navegador." : "Esta aba não tem críticas determinísticas próprias aqui; as conferências completas rodam na Análise após aprovar.")}
         {ehRoa && destino && saida && <>
-          <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} onChange={(op) => setOpRoa(op)} />
+          <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} mostrarConciliacao={false} onChange={(op) => setOpRoa(op)} />
           <Button className="mt-3" onClick={executarCriticas}>Executar críticas</Button>
           {resultadoRoa && <div className="mt-3 space-y-2 text-xs">
-            <p>{resultadoRoa.achados.length} achado(s), {resultadoRoa.achados.filter((a) => a.severidade === "Alta").length} de severidade alta · {resultadoRoa.naoExecutadas.length} crítica(s) não executada(s).</p>
-            {resultadoRoa.naoExecutadas.map((n) => <p key={n.codigo} className="text-warning">{n.codigo}: {n.motivo}</p>)}
-            {resultadoRoa.achados.slice(0, 30).map((a, i) => <p key={i} className={a.severidade === "Alta" ? "text-destructive" : "text-muted-foreground"}>{a.regra_codigo} · linha {a.linha + 1} · {a.coluna}: {a.comentario}</p>)}
-            {resultadoRoa.achados.length > 30 && <p className="text-muted-foreground">… e mais {resultadoRoa.achados.length - 30}. A lista completa e a decisão por achado ficam na Análise após aprovar.</p>}
-            {!!resultadoRoa.obras.length && <div className="overflow-x-auto"><p className="mb-1 font-medium">Conciliação por obra</p><Table><TableHeader><TableRow><TableHead>Obra</TableHead><TableHead>ROA</TableHead><TableHead>Origem</TableHead><TableHead>Diferença</TableHead><TableHead>Saldo</TableHead></TableRow></TableHeader><TableBody>{resultadoRoa.obras.slice(0, 50).map((o) => <TableRow key={o.obra}><TableCell>{o.obra}</TableCell><TableCell>{o.roa.toLocaleString("pt-BR")}</TableCell><TableCell>{o.origem.toLocaleString("pt-BR")}</TableCell><TableCell className={o.diferenca ? "text-destructive" : ""}>{o.diferenca.toLocaleString("pt-BR")}</TableCell><TableCell>{o.saldo === null ? "—" : o.saldo.toLocaleString("pt-BR")}</TableCell></TableRow>)}</TableBody></Table></div>}
+            <ConsultaCriticasRoa resultado={resultadoRoa} contexto={{ contexto: `${dist} · ${entregaSelecionada?.referencia ?? "Sem entrega"} · ${destino.aba}`, linhas: saida.linhas }} />
             {resultadoRoa.achados.some((a) => a.severidade === "Alta") && !ciente && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs"><p><strong>Bloqueado · Causa:</strong> {resultadoRoa.achados.filter((a) => a.severidade === "Alta").length} crítica(s) de severidade alta na prévia.</p><p><strong>O que fazer:</strong> corrija a configuração (passo 3) e gere a prévia de novo, ou revise as críticas e marque a confirmação abaixo para prosseguir. A prévia e os arquivos foram mantidos.</p></div>}
             {resultadoRoa.achados.some((a) => a.severidade === "Alta") && <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Revisei as críticas de severidade alta e quero prosseguir para a aprovação</label>}
           </div>}
