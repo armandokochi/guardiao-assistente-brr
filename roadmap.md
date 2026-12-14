@@ -1,9 +1,10 @@
 # V4 — somente NR_TUC/COD_ITEM texto e auditoria das 32 colunas
 - [x] Aprovação explícita de Luis; snapshot real v1/v2/v3 e hashes registrado, v2 vigente.
 - [x] Entradas reais tuc/cod_material: nenhuma numérica não inteira observada.
-- [ ] Derivar v4 da v3 salva, somente dois tipos; preservar condições e demais passos.
-- [ ] Auditoria estrita das 32 colunas nas quatro versões, espaços/vazios/data e contraprovas.
+- [x] Derivar v4 da v3 salva, somente dois tipos; condições e demais passos preservados, sem alterar a semente.
+- [x] Auditoria estrita das 32 colunas nas quatro versões e 50 testes específicos verdes; v4 32 OK, v1/v2/v3 30 OK e 2 FALHAS de tipo preservadas. Zero espaços nas pontas; três colunas obrigatórias vazias; data serial/formato/releitura conferida.
 - [ ] Suíte completa, gabarito 100% antes/depois de exportação/releitura e relatórios.
+- Suíte completa com dois trabalhadores: 563 testes passaram e o gabarito excedeu 5 s, sem divergência (100%); execução sequencial final em andamento, sem alterar esperados nem prazos dos testes.
 - [ ] Inserir só v4 não ativa sob condição v2 vigente; conferir hashes e preservar históricos.
 - [ ] Entregar relatórios Markdown/Excel e cópia v4; parar sem ativação.
 
