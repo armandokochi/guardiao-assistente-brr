@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { referenciaExternaSchema } from "./configuracao-de-para";
 import { estruturaSchema, abaLayoutSchema, type AbaLayout } from "./layout-aneel";
-import { itemMapaSchema, juncaoSchema, type ItemMapa, type Juncao, validarMapa, ajustarJuncao, complementarLinhas, analisarComplemento, camposGerados, mensagemBloqueioComplemento, validarSequencia, type ResumoComplemento } from "./formatacao";
+import { itemMapaSchema, juncaoSchema, type ItemMapa, type Juncao, validarMapa, ajustarJuncao, complementarLinhas, analisarComplemento, camposGerados, conflitosDecidiveis, mensagemBloqueioComplemento, validarSequencia, type ResumoComplemento } from "./formatacao";
 
 async function exigirUsuario() {
   const { getSessionUser } = await import("./auth.server");
@@ -185,6 +185,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       chaves: z.array(z.string().max(120)).max(10).default([]),
       frente: z.number().int().min(0).max(199).default(0),
       simular: z.boolean().optional(),
+      decisoes: z.array(z.object({ chave: z.string().max(2000), coluna: z.string().max(120), aprovado: z.union([z.string(), z.number(), z.boolean(), z.null()]), novo: z.union([z.string(), z.number(), z.boolean(), z.null()]), decisao: z.literal("usar_origem"), motivo: z.string().trim().min(5).max(1000) })).max(500).default([]),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -244,10 +245,10 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
           linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse(complementarLinhas(anteriores.map(chaveFixa), linhas, chaves, gerados));
         } else {
           if (!chaves.length && anterioresDaFrente.length) throw new Error("Selecione a chave Aneel para complementar esta aba sem perder dados aprovados.");
-          const analise = anterioresDaFrente.length ? analisarComplemento(anterioresDaFrente, linhas, chaves, gerados) : null;
+          const analise = anterioresDaFrente.length ? analisarComplemento(anterioresDaFrente, linhas, chaves, gerados, data.decisoes) : null;
           resumoComplemento = analise?.resumo ?? null;
           const bloqueio = analise ? mensagemBloqueioComplemento(analise.resumo) : "";
-          if (data.simular) { if (bloqueio && data.envio) await (await import("./formatacao.server")).descartarEnvio(data.envio.id, data.envio.partes); return { simulacao: true as const, resumo: resumoComplemento, bloqueio, id: null }; }
+          if (data.simular) { if (bloqueio && data.envio && !(analise && conflitosDecidiveis(analise.resumo))) await (await import("./formatacao.server")).descartarEnvio(data.envio.id, data.envio.partes); return { simulacao: true as const, resumo: resumoComplemento, bloqueio, id: null }; }
           if (bloqueio || (analise && !analise.linhas)) throw new Error(bloqueio || "Complementação bloqueada.");
           const mesma = analise ? analise.linhas! : linhas;
           linhas = z.array(z.record(z.union([z.string(), z.number(), z.boolean(), z.null()]))).parse([...anteriores.filter((linha) => linha["__frente"] !== frente), ...mesma]);
@@ -277,6 +278,16 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       cobertura: medirCobertura(destino, linhas, nomesFrentes, Object.fromEntries(regioes.map((f) => [f.nome, f.colunas])), cfgCriticas.vaziosEsperados), chaves_complementacao: data.chaves, chaves_por_frente: chavesPorFrente,
     });
     if (error) throw new Error("Falha ao salvar o processamento.");
+    if (resumoComplemento?.decididos.length) {
+      const { error: erroDecisoes } = await supabaseAdmin.from("complemento_decisoes").insert(resumoComplemento.decididos.map((d) => ({
+        processamento_id: id, processamento_anterior_id: anteriorId!, aba: data.aba, frente, colunas_chave: data.chaves, chave: d.chave, coluna: d.coluna,
+        valor_aprovado: d.aprovado, valor_novo: d.novo, decisao: d.decisao, motivo: d.motivo, decidido_por: user.displayName ?? user.userId, decidido_user_id: user.userId,
+      })));
+      if (erroDecisoes) {
+        await supabaseAdmin.from("processamentos_aneel").delete().eq("id", id);
+        throw new Error("Não foi possível registrar as decisões. Nada foi salvo; o preenchimento aprovado continua o mesmo.");
+      }
+    }
     if (entrega) {
       const escolhas = { ...((entrega.escolhas ?? {}) as Record<string, string>), [data.aba]: id };
       const { data: atualizada, error: erroEscolha } = await supabaseAdmin.from("entregas_aneel").update({ escolhas }).eq("id", entrega.id).eq("escolhas", JSON.stringify(entrega.escolhas ?? {})).select("id").maybeSingle();

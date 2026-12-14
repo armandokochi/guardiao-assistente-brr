@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { analisarComplemento, camposGerados, complementarLinhas, validarSequencia, verificarChaveUnica } from "./formatacao";
+import { checagensAutomaticas } from "./analise-aneel";
+import { LIMITE_CONFLITOS, analisarComplemento, camposGerados, complementarLinhas, validarSequencia, verificarChaveUnica } from "./formatacao";
 
 const G = ["IDE"];
 const aprovadas = [{ IDE: 1, DOC: "A", __frente: "P", VL: 10 }, { IDE: 2, DOC: "B", __frente: "P", VL: 20 }];
@@ -43,5 +44,33 @@ describe("complementação com campo gerado", () => {
   });
   it("só regras puramente sequenciais são campos gerados", () => {
     expect(camposGerados([{ codigo: "IDE", regra: { passos: [{ tipo: "sequencia" }] } }, { codigo: "X", regra: { passos: [{ tipo: "sequencia" }, { tipo: "constante" }] } }, { codigo: "Y" }])).toEqual(["IDE"]);
+  });
+  it("decisão explícita 'usar origem' aplica o 0, fica registrada e zera pendências", () => {
+    const aprov = [{ IDE: 1, DOC: "A", __frente: "P", VL: 100.5 }];
+    const d = { chave: "A · P", coluna: "VL", aprovado: 100.5, novo: 0, decisao: "usar_origem" as const, motivo: "Sem lançamento na origem" };
+    const { linhas, resumo } = analisarComplemento(aprov, [{ IDE: 7, DOC: "A", __frente: "P", VL: 0 }], chaves, G, [d]);
+    expect(resumo.conflitos).toBe(0); expect(resumo.decididos).toEqual([d]);
+    expect(linhas).toEqual([{ IDE: 1, DOC: "A", __frente: "P", VL: 0 }]);
+    expect(aprov[0]!.VL).toBe(100.5);
+  });
+  it("decisão desatualizada ou com motivo curto não é aplicada", () => {
+    const aprov = [{ IDE: 1, DOC: "A", __frente: "P", VL: 100.5 }];
+    const base = { chave: "A · P", coluna: "VL", novo: 0, decisao: "usar_origem" as const };
+    const velha = analisarComplemento(aprov, [{ DOC: "A", __frente: "P", VL: 0 }], chaves, G, [{ ...base, aprovado: 100, motivo: "Sem lançamento" }]);
+    expect(velha.linhas).toBeNull(); expect(velha.resumo.conflitos).toBe(1); expect(velha.resumo.decisoesDesatualizadas).toBe(1);
+    expect(() => complementarLinhas(aprov, [{ DOC: "A", __frente: "P", VL: 0 }], chaves, G, )).toThrow("Conflito");
+    expect(analisarComplemento(aprov, [{ DOC: "A", __frente: "P", VL: 0 }], chaves, G, [{ ...base, aprovado: 100.5, motivo: "ok" }]).linhas).toBeNull();
+  });
+  it("acima do limite de conflitos bloqueia informando o total, sem truncar", () => {
+    const n = LIMITE_CONFLITOS + 3;
+    const aprov = Array.from({ length: n }, (_, i) => ({ IDE: i + 1, DOC: `D${i}`, __frente: "P", VL: 1 }));
+    const { resumo } = analisarComplemento(aprov, aprov.map((l) => ({ ...l, VL: 2 })), chaves, G);
+    expect(resumo.conflitos).toBe(n); expect(resumo.excedeLimite).toBe(true); expect(resumo.pendentes).toHaveLength(LIMITE_CONFLITOS);
+    expect(() => complementarLinhas(aprov, aprov.map((l) => ({ ...l, VL: 2 })), chaves, G)).toThrow(`Há ${n} conflitos reais`);
+  });
+  it("ROA-VALOR-ZERO continua ativo para a linha que voltou a 0", () => {
+    const cols = ["IDE_RO_ANALITICO", "CD_ODI", "VL_TOT", "DT_LCMTO", "TXT_DOC"];
+    const achados = checagensAutomaticas([{ IDE_RO_ANALITICO: 1, CD_ODI: 5, VL_TOT: 0, DT_LCMTO: 46265, TXT_DOC: "X" }], cols);
+    expect(achados.some((a) => a.regra_codigo === "ROA-VALOR-ZERO")).toBe(true);
   });
 });

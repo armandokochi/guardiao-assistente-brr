@@ -47,6 +47,15 @@ describe.skipIf(!pronto)("ROA: complementar aba aprovada", () => {
     const alterado = novo.linhas.map((l) => l["TXT_DOC"] === "02026-00009-00020-0000000051-00001-00006" ? { ...l, VL_TOT: 3100.01 } : l);
     const bloqueio = analisarComplemento(aprovado.linhas, alterado, ["TXT_DOC", "__frente"], gerados);
     expect(bloqueio.linhas).toBeNull(); expect(bloqueio.resumo.porColuna).toEqual({ VL_TOT: 1 });
+    // Aprovado com ajuste manual (100,5) e origem 0: decisão explícita aplica o 0.
+    const doc0 = aprovado.linhas.find((l) => Number(l["VL_TOT"]) === 0)!;
+    const aprovadoManual = aprovado.linhas.map((l) => l === doc0 ? { ...l, VL_TOT: 100.5 } : l);
+    const chaveTxt = `${String(doc0["TXT_DOC"]).toUpperCase()} · PRINCIPAL`;
+    const decidido = analisarComplemento(aprovadoManual, novo.linhas, ["TXT_DOC", "__frente"], gerados, [{ chave: chaveTxt, coluna: "VL_TOT", aprovado: 100.5, novo: 0, decisao: "usar_origem", motivo: "Valor aprovado sem lançamento correspondente na origem" }]);
+    expect(decidido.resumo.conflitos).toBe(0); expect(decidido.resumo.decididos).toHaveLength(1);
+    expect(decidido.linhas!.find((l) => l["TXT_DOC"] === doc0["TXT_DOC"])!["VL_TOT"]).toBe(0);
+    expect(decidido.linhas!.map((l) => Number(l["IDE_RO_ANALITICO"]))).toEqual(linhas!.map((l) => Number(l["IDE_RO_ANALITICO"])));
+    expect(aprovadoManual.find((l) => l["TXT_DOC"] === doc0["TXT_DOC"])!["VL_TOT"]).toBe(100.5);
     const crit = criticasRoa(linhas!, novo.destino.colunas.map((c) => c.codigo), {});
     expect(crit.achados.filter((a) => a.regra_codigo.includes("C8") || /C8|encerramento/i.test(a.comentario))).toEqual([]);
     expect(linhas!.some((l) => String(l["CD_SUBODI"]) === "926-399")).toBe(true);

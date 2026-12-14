@@ -196,6 +196,76 @@ export type Database = {
         }
         Relationships: []
       }
+      complemento_decisoes: {
+        Row: {
+          aba: string
+          chave: string
+          coluna: string
+          colunas_chave: string[]
+          created_at: string
+          decidido_por: string
+          decidido_user_id: string
+          decisao: string
+          frente: string
+          id: string
+          motivo: string
+          processamento_anterior_id: string
+          processamento_id: string
+          valor_aprovado: Json | null
+          valor_novo: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          aba: string
+          chave: string
+          coluna: string
+          colunas_chave: string[]
+          created_at?: string
+          decidido_por: string
+          decidido_user_id: string
+          decisao: string
+          frente: string
+          id?: string
+          motivo: string
+          processamento_anterior_id: string
+          processamento_id: string
+          valor_aprovado?: Json | null
+          valor_novo?: Json | null
+        }
+        Update: {
+          aba?: string
+          chave?: string
+          coluna?: string
+          colunas_chave?: string[]
+          created_at?: string
+          decidido_por?: string
+          decidido_user_id?: string
+          decisao?: string
+          frente?: string
+          id?: string
+          motivo?: string
+          processamento_anterior_id?: string
+          processamento_id?: string
+          valor_aprovado?: Json | null
+          valor_novo?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "complemento_decisoes_processamento_anterior_id_fkey"
+            columns: ["processamento_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "processamentos_aneel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "complemento_decisoes_processamento_id_fkey"
+            columns: ["processamento_id"]
+            isOneToOne: false
+            referencedRelation: "processamentos_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       configuracoes_de_para: {
         Row: {
           aba: string

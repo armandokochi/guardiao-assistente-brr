@@ -183,6 +183,13 @@
       "when": 1797258936940,
       "tag": "0025_registrar_rodadas_analise",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797269168287,
+      "tag": "0026_registrar_decisoes_complemento",
+      "breakpoints": true
     }
   ]
 }

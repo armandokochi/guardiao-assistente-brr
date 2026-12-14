@@ -304,3 +304,4 @@
 
 - [x] Antes/depois de sequência registrado; lacunas classificadas por impacto; modo real desligado e P12.2 não executado.
 - [x] Complementação ROA: IDE gerado fora do conflito, numeração contínua, conferência antes de salvar. Pendente: conferir contra a cópia aprovada real (Baixar cópia).
+- [x] Decisão explícita por conflito na complementação (usar valor da origem) com registro próprio.

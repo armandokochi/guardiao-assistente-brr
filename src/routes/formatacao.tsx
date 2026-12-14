@@ -73,7 +73,7 @@ import { baixarBytesLayout } from "@/lib/preencher-layout";
 import { baixarLinhasFonte, enviarLinhas, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
 import { ConferenciaComplemento, type Conferencia } from "@/components/ConferenciaComplemento";
-import { verificarChaveUnica } from "@/lib/formatacao";
+import { conflitosDecidiveis, verificarChaveUnica, type DecisaoComplemento } from "@/lib/formatacao";
 
 const SEP = "|||";
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
@@ -395,8 +395,8 @@ function Formatacao() {
       const envio = await enviarLinhas(saida.linhas as never, (partes) => prepararEnvio({ data: { partes } }), (feitas, total) => setProgresso({ etapa: "Enviando linhas compactadas", feitas, total, inicio: inicioEnvio }));
       setProgresso({ etapa: "Conferindo a complementação", feitas: 0, total: 1, inicio: Date.now() });
       const previa = await salvar({ data: { ...dadosSalvar(nome), envio, simular: true } });
-      if (previa.bloqueio) { setConferencia({ resumo: previa.resumo, bloqueio: previa.bloqueio, envio: null, nome }); avisarErro(previa.bloqueio); return; }
-      if (previa.resumo) { setConferencia({ resumo: previa.resumo, bloqueio: "", envio, nome }); return; }
+      if (previa.bloqueio) { const decidivel = !!previa.resumo && conflitosDecidiveis(previa.resumo); setConferencia({ resumo: previa.resumo, bloqueio: previa.bloqueio, envio: decidivel ? envio : null, nome, decidivel }); avisarErro(previa.bloqueio); return; }
+      if (previa.resumo) { setConferencia({ resumo: previa.resumo, bloqueio: "", envio, nome, decidivel: false }); return; }
       await concluirSalvar(envio, nome);
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao salvar.");
@@ -409,20 +409,20 @@ function Formatacao() {
     return { layoutId: layout?.id ?? null, entregaId: entregaId || null, aba: destino!.aba, frente: frentePorAba[destino!.aba] ?? 0, distribuidora: dist, nome, arquivos: [...new Set(fontes.map((f) => f.arquivo))], juncao, mapa, chaves: chavesPorAba[destino!.aba] ?? [], linhas: saida!.linhas.length };
   }
 
-  async function confirmarConferencia() {
+  async function confirmarConferencia(decisoes: DecisaoComplemento[]) {
     if (!conferencia?.envio) return;
     const { envio, nome } = conferencia;
     setOcupado("salvar");
-    try { await concluirSalvar(envio, nome); setConferencia(null); }
+    try { await concluirSalvar(envio, nome, decisoes); setConferencia(null); }
     catch (e) { avisarErro(e instanceof Error ? e.message : "Falha ao salvar."); setConferencia(null); }
     finally { setOcupado(""); setProgresso(null); }
   }
 
-  async function concluirSalvar(envio: { id: string; partes: number }, nome: string) {
+  async function concluirSalvar(envio: { id: string; partes: number }, nome: string, decisoes: DecisaoComplemento[] = []) {
     if (!destino) return;
     {
       setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
-      const salvo = await salvar({ data: { ...dadosSalvar(nome), envio } });
+      const salvo = await salvar({ data: { ...dadosSalvar(nome), envio, decisoes } });
       if (!salvo.id) throw new Error("O processamento não foi salvo.");
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });

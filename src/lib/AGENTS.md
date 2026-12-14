@@ -90,3 +90,4 @@
 
 # Complementing approved tabs
 - Complementing an approved tab excludes pure-sequence rule fields (`camposGerados`) from conflict checks; approved rows keep their number, new rows continue from max+1, and the result must be 1..n. Save runs a server-side simulation first (`simular`) and shows the summary before confirmation — avoids false conflicts while never overwriting approved values.
+- Real conflicts proceed only with per-conflict explicit "usar_origem" decisions (reason ≥5 chars, CAS on approved/new values), capped at 500 (above blocks with total); decisions go to append-only, service-only `complemento_decisoes` after the processing insert, rolled back with it — keeps prior approved processing and Análise history intact.

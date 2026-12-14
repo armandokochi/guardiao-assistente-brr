@@ -101,9 +101,15 @@ export type Juncao = z.infer<typeof juncaoSchema>;
 
 export type ValorCelula = string | number | boolean | null;
 export type ConflitoComplemento = { chave: string; coluna: string; aprovado: ValorCelula; novo: ValorCelula };
+/** Decisão explícita do usuário para um conflito: usar o valor da nova extração (origem). */
+export type DecisaoComplemento = ConflitoComplemento & { decisao: "usar_origem"; motivo: string };
+export const LIMITE_CONFLITOS = 500;
 export type ResumoComplemento = {
   colunasChave: string[]; gerados: string[]; preservadas: number; adicionadas: number; conflitos: number;
   porColuna: Record<string, number>; amostra: ConflitoComplemento[];
+  /** Todos os conflitos pendentes (até LIMITE_CONFLITOS; acima disso o salvamento é bloqueado). */
+  pendentes: ConflitoComplemento[]; excedeLimite: boolean;
+  decididos: DecisaoComplemento[]; decisoesDesatualizadas: number;
   chaveDuplicada: { aprovada: number; nova: number; exemplos: string[] }; chaveVazia: { aprovada: number; nova: number };
   sequencia: { coluna: string; inicioNovas: number | null; fim: number | null }[]; problemasSequencia: string[];
 };
@@ -140,9 +146,12 @@ export function validarSequencia(linhas: Linha[], coluna: string): string[] {
  * Analisa a complementação sem lançar erro: chave, conflitos reais (colunas geradas fora da comparação)
  * e numeração. Linhas aprovadas mantêm o número aprovado; novas continuam a partir do maior aprovado + 1.
  */
-export function analisarComplemento(anteriores: Linha[], novas: Linha[], chaves: string[], gerados: string[] = []): { linhas: Linha[] | null; resumo: ResumoComplemento } {
+export function analisarComplemento(anteriores: Linha[], novas: Linha[], chaves: string[], gerados: string[] = [], decisoes: DecisaoComplemento[] = []): { linhas: Linha[] | null; resumo: ResumoComplemento } {
+  const idDecisao = (c: { chave: string; coluna: string }) => JSON.stringify([c.chave, c.coluna]);
+  const porDecisao = new Map(decisoes.map((d) => [idDecisao(d), d]));
+  const usadas = new Set<string>();
   const ger = new Set(gerados);
-  const resumo: ResumoComplemento = { colunasChave: chaves.filter((c) => !c.startsWith("__")), gerados, preservadas: anteriores.length, adicionadas: 0, conflitos: 0, porColuna: {}, amostra: [], chaveDuplicada: { aprovada: 0, nova: 0, exemplos: [] }, chaveVazia: { aprovada: 0, nova: 0 }, sequencia: [], problemasSequencia: [] };
+  const resumo: ResumoComplemento = { colunasChave: chaves.filter((c) => !c.startsWith("__")), gerados, preservadas: anteriores.length, adicionadas: 0, conflitos: 0, porColuna: {}, amostra: [], pendentes: [], excedeLimite: false, decididos: [], decisoesDesatualizadas: 0, chaveDuplicada: { aprovada: 0, nova: 0, exemplos: [] }, chaveVazia: { aprovada: 0, nova: 0 }, sequencia: [], problemasSequencia: [] };
   const indexar = (linhas: Linha[], lado: "aprovada" | "nova") => {
     const idx = new Map<string, Linha>();
     for (const l of linhas) {
@@ -169,6 +178,12 @@ export function analisarComplemento(anteriores: Linha[], novas: Linha[], chaves:
       if (ger.has(coluna) || !preenchido(valor)) continue;
       const anterior = antiga[coluna];
       if (preenchido(anterior) && String(anterior) !== String(valor)) {
+        const conflito = { chave: textoChave(k), coluna, aprovado: celula(anterior), novo: celula(valor) };
+        const d = porDecisao.get(idDecisao(conflito));
+        if (d && d.decisao === "usar_origem" && d.motivo.trim().length >= 5 && String(d.aprovado) === String(conflito.aprovado) && String(d.novo) === String(conflito.novo)) {
+          usadas.add(idDecisao(d)); resumo.decididos.push({ ...conflito, decisao: d.decisao, motivo: d.motivo.trim() }); antiga[coluna] = valor; continue;
+        }
+        if (resumo.pendentes.length < LIMITE_CONFLITOS) resumo.pendentes.push(conflito); else resumo.excedeLimite = true;
         resumo.conflitos++; resumo.porColuna[coluna] = (resumo.porColuna[coluna] ?? 0) + 1;
         if (resumo.amostra.length < 10) resumo.amostra.push({ chave: textoChave(k), coluna, aprovado: celula(anterior), novo: celula(valor) });
         continue;
@@ -176,12 +191,13 @@ export function analisarComplemento(anteriores: Linha[], novas: Linha[], chaves:
       antiga[coluna] = valor;
     }
   }
+  resumo.decisoesDesatualizadas = decisoes.filter((d) => !usadas.has(idDecisao(d))).length;
   const linhas = [...out.values()];
   for (const c of gerados) {
     resumo.sequencia.push({ coluna: c, inicioNovas: resumo.adicionadas ? maior[c]! + 1 : null, fim: proximo[c] || null });
     resumo.problemasSequencia.push(...validarSequencia(linhas, c));
   }
-  return { linhas: resumo.conflitos ? null : linhas, resumo };
+  return { linhas: resumo.conflitos || resumo.decisoesDesatualizadas ? null : linhas, resumo };
 }
 
 const fmt = (v: unknown) => (preenchido(v) ? String(v) : "vazio");
@@ -190,6 +206,8 @@ export function mensagemBloqueioComplemento(r: ResumoComplemento): string {
   const chave = r.colunasChave.join(" + ") || "chave fixa";
   if (r.chaveVazia.aprovada || r.chaveVazia.nova) return `Chave de complementação vazia (${chave}): ${r.chaveVazia.aprovada} linha(s) aprovada(s) e ${r.chaveVazia.nova} da nova extração. Revise as colunas escolhidas.`;
   if (r.chaveDuplicada.aprovada || r.chaveDuplicada.nova) return `Chave de complementação duplicada (${chave}): ${r.chaveDuplicada.aprovada} repetição(ões) na base aprovada e ${r.chaveDuplicada.nova} na nova extração, ex.: ${r.chaveDuplicada.exemplos.join("; ")}. Escolha uma combinação única de colunas.`;
+  if (r.excedeLimite) return `Há ${r.conflitos} conflitos reais na chave ${chave}, acima do limite de ${LIMITE_CONFLITOS} para decisão na tela. Nenhum valor foi salvo; revise a extração antes de complementar.`;
+  if (r.decisoesDesatualizadas) return `${r.decisoesDesatualizadas} decisão(ões) não corresponde(m) mais aos valores atuais. Refaça a conferência antes de salvar.`;
   if (r.conflitos) return `Conflito em ${r.conflitos} valor(es) na chave ${chave} (${Object.entries(r.porColuna).map(([c, n]) => `${c}: ${n}`).join(", ")}). Exemplos: ${r.amostra.map((a) => `[${a.chave}] ${a.coluna}: aprovado ${fmt(a.aprovado)} × novo ${fmt(a.novo)}`).join("; ")}. O valor aprovado foi preservado. Revise a extração antes de complementar.`;
   if (r.problemasSequencia.length) return `Numeração inválida no resultado: ${r.problemasSequencia.join(" ")}`;
   return "";
@@ -579,4 +597,9 @@ export function verificarChaveUnica(linhas: Linha[], chaves: string[]): string {
   if (vazias) partes.push(`${vazias} linha(s) com a chave vazia`);
   if (repetidas.length) partes.push(`${repetidas.length} repetição(ões), ex.: ${[...new Set(repetidas)].slice(0, 10).join("; ")}`);
   return partes.length ? `A chave ${chaves.join(" + ")} não é única na nova extração: ${partes.join(" e ")}. Escolha uma combinação única antes de aprovar.` : "";
+}
+
+/** Conflitos que o usuário pode resolver um a um na conferência (sem outros bloqueios). */
+export function conflitosDecidiveis(r: ResumoComplemento): boolean {
+  return r.conflitos > 0 && !r.excedeLimite && !r.decisoesDesatualizadas && !r.chaveDuplicada.aprovada && !r.chaveDuplicada.nova && !r.chaveVazia.aprovada && !r.chaveVazia.nova;
 }
