@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { ValidacaoT10, ValidacaoT13 } from './perfis';
+import { CONTRATO_TIPOS_ROA, type RelatorioTiposROA } from './auditoria-tipos-roa';
 
 export type Suporte = 'Sim' | 'Parcial' | 'Não';
 export type StatusConformidade = 'OK' | 'PARCIAL' | 'FALHA';
@@ -127,5 +128,41 @@ export function relatorioT13Excel(r: ValidacaoT13): Uint8Array {
   aba('Gabarito', [['Versão','Percentual','Após exportar e reler','Linhas'], ...r.gabaritos.map(g => [g.perfil,g.percentual,g.relido,g.linhas])]);
   aba('Tipos das células', [['Versão','Campo','Texto','Número','Vazio','Amostras'], ...(r.celulas ?? []).map(c => [c.perfil,c.campo,c.texto,c.numero,c.vazio,c.amostras])]);
   aba('Dependências', [['Pendências preservadas'], ...r.dependencias.map(d => [d])]);
+  return new Uint8Array(XLSX.write(wb, { type:'array', bookType:'xlsx' }) as ArrayBuffer);
+}
+
+/** Separate evidence for output types; no previous report or activation validation is replaced. */
+export function relatorioTiposROAMarkdown(r: RelatorioTiposROA): string {
+  const placar = (lado: 'statusAntes' | 'statusDepois') => ['NR_TUC','COD_ITEM'].map(campo => `${campo}: ${r.comparacoes.some(c => c.campo === campo && c[lado] === 'FALHA') ? 'FALHA' : 'OK'}`).join(' · ');
+  return ['# ROA — v4 não ativa · tipos de saída e auditoria estrita', `Data: ${r.data}`, `Vigente: v${r.vigente}. Origem v3 não ativa; v4 não ativa. Sem ativação, IA ou reprocessamento.`,
+    'A v4 altera somente tipoSaida de NR_TUC e COD_ITEM para texto. Condições T13, passos, motor, exportador, avisos, filtro T14 e versões anteriores preservados.',
+    `Suíte: ${r.suite}`, `Casos estritos v3 → v4: ${placar('statusAntes')} → ${placar('statusDepois')}.`,
+    '\n## Hashes das versões anteriores (preservados)', '|Versão|MD5 definição|MD5 validação|', '|---|---|---|', ...r.hashes.map(h => `|v${h.versao}|${h.definicao}|${h.validacao ?? 'sem validação'}|`),
+    '\n## Contrato único — todas as 32 colunas', 'Classificação auditada para validação de Luis. "Codigo da Natureza dos Gasto" é a coluna auxiliar numérica presente no ROA do pacote. Nenhuma coluna omitida.', '|Coluna|Classificação|', '|---|---|', ...CONTRATO_TIPOS_ROA.map(c => `|${c.campo}|${c.tipo}|`),
+    '\n## Antes e depois — casos e tipos', '|Caso|Campo|V3|V4|Esperado|Status v3|Status v4|', '|---|---|---|---|---|---|---|', ...r.comparacoes.map(c => `|${c.caso}|${c.campo}|${esc(mostrarValor(c.antes))}|${esc(mostrarValor(c.depois))}|${esc(mostrarValor(c.esperado))}|${c.statusAntes}|${c.statusDepois}|`),
+    '\n## Gabarito — valores, não tipos', ...r.gabaritos.map(g => `- ${g.versao}: ${g.antes}% antes de exportar; ${g.relido}% após exportar/reler; ${g.linhas} linhas.`),
+    '\n## Placar das 32 colunas por versão', ...r.gabaritos.map(g => { const cs = r.celulas.filter(c => c.versao === g.versao); return `- ${g.versao}: ${cs.filter(c => c.status === 'OK').length} OK / ${cs.filter(c => c.status === 'FALHA').length} FALHA / ${cs.filter(c => c.status === 'SEM DADOS').length} SEM DADOS.`; }),
+    '\n## Tipos reais exportados por versão e coluna', 'Texto exige célula textual real, não apenas formato @. Número exige célula numérica finita. Data exige serial válido e formato de data, com releitura adicional como data. SEM DADOS não significa 100% de tipo. Para colunas vazias, corretas é a quantidade de vazios esperados. Espaços nas pontas são contados separadamente, sem alterar valores.',
+    '|Versão|Campo|Esperado|Linhas|Preenchidas|Corretas|Vazias|Divergentes|Espaços nas pontas|Status|', '|---|---|---|---|---|---|---|---|---|---|', ...r.celulas.map(c => `|${c.versao}|${c.campo}|${c.esperado}|${c.total}|${c.preenchidas}|${c.corretas}|${c.vazias}|${c.divergentes}|${c.espacos}|${c.status}|`),
+    '\n## Amostras de divergência e espaços', ...r.celulas.filter(c => c.amostras.length || c.amostrasEspacos.length || c.colunaAusente).map(c => `- ${c.versao} / ${c.campo}: ${c.colunaAusente ? 'coluna ausente — FALHA' : [...c.amostras,...c.amostrasEspacos].map(a => `${a.celula}; TXT_DOC=${JSON.stringify(a.documento)}; valor=${JSON.stringify(a.valor)}; tipo=${a.tipoObtido}; formato=${a.formato}; ${a.motivo}`).join(' | ')}`),
+    '\n## Limites e dependências — não corrigidas', ...r.dependencias.map(d => `- ${d}`),
+  ].join('\n');
+}
+
+export function relatorioTiposROAExcel(r: RelatorioTiposROA): Uint8Array {
+  const wb = XLSX.utils.book_new();
+  const aba = (nome: string, linhas: unknown[][], larguras: number[]) => {
+    const ws = XLSX.utils.aoa_to_sheet(linhas); ws['!cols'] = larguras.map(wch => ({ wch }));
+    if (ws['!ref']) ws['!autofilter'] = { ref: ws['!ref'] };
+    XLSX.utils.book_append_sheet(wb, ws, nome);
+  };
+  aba('Resumo', [['V4 não ativa — somente dois tipos'], ['Vigente',r.vigente], ['Origem',3], ['Data',r.data], ['Suíte',r.suite], ['Ativação','Não executada; sem controle de ativação'], ['Alterações','tipoSaida texto apenas NR_TUC/COD_ITEM'], ['Versão','Colunas OK','Colunas FALHA','SEM DADOS'], ...r.gabaritos.map(g => { const cs = r.celulas.filter(c => c.versao === g.versao); return [g.versao,cs.filter(c => c.status === 'OK').length,cs.filter(c => c.status === 'FALHA').length,cs.filter(c => c.status === 'SEM DADOS').length]; })], [35,100,20,20]);
+  aba('Contrato 32 colunas', [['Coluna','Classificação'], ...CONTRATO_TIPOS_ROA.map(c => [c.campo,c.tipo])], [35,22]);
+  aba('Antes e depois', [['Caso','Campo','V3','V4','Esperado','Status v3','Status v4'], ...r.comparacoes.map(c => [c.caso,c.campo,mostrarValor(c.antes),mostrarValor(c.depois),mostrarValor(c.esperado),c.statusAntes,c.statusDepois])], [22,22,25,25,25,18,18]);
+  aba('Gabarito', [['Versão','Antes de exportar (%)','Após exportar e reler (%)','Linhas'], ...r.gabaritos.map(g => [g.versao,g.antes,g.relido,g.linhas])], [28,25,28,18]);
+  aba('Tipos das células', [['Versão','Coluna','Tipo esperado','Linhas','Preenchidas','Corretas','Vazias','Divergentes','Espaços nas pontas','Status'], ...r.celulas.map(c => [c.versao,c.campo,c.esperado,c.total,c.preenchidas,c.corretas,c.vazias,c.divergentes,c.espacos,c.status])], [28,35,18,15,15,15,15,15,22,18]);
+  aba('Amostras', [['Versão','Coluna','Célula','TXT_DOC','Valor','Tipo obtido','Formato','Motivo'], ...r.celulas.flatMap(c => [...c.amostras,...c.amostrasEspacos].map(a => [c.versao,c.campo,a.celula,a.documento,mostrarValor(a.valor),a.tipoObtido,a.formato,a.motivo]))], [28,28,15,62,30,18,24,65]);
+  aba('Hashes anteriores', [['Versão','MD5 definição','MD5 validação'], ...r.hashes.map(h => [h.versao,h.definicao,h.validacao ?? 'sem validação'])], [15,40,40]);
+  aba('Dependências', [['Limites/dependências preservados'], ...r.dependencias.map(d => [d])], [120]);
   return new Uint8Array(XLSX.write(wb, { type:'array', bookType:'xlsx' }) as ArrayBuffer);
 }

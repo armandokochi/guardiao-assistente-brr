@@ -131,3 +131,11 @@ export function criarDefinicaoT13(origem: DefinicaoPerfil): DefinicaoPerfil {
     }),
   };
 }
+
+/** Derives only the two output types from the saved origin; never reconstructs or activates a profile. */
+export function criarDefinicaoTiposSaida(origem: DefinicaoPerfil): DefinicaoPerfil {
+  return {
+    ...origem,
+    campos: origem.campos.map(m => m.codigo === "NR_TUC" || m.codigo === "COD_ITEM" ? { ...m, tipoSaida: "texto" } : m),
+  };
+}

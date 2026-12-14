@@ -1,3 +1,12 @@
+# V4 — somente NR_TUC/COD_ITEM texto e auditoria das 32 colunas
+- [x] Aprovação explícita de Luis; snapshot real v1/v2/v3 e hashes registrado, v2 vigente.
+- [x] Entradas reais tuc/cod_material: nenhuma numérica não inteira observada.
+- [ ] Derivar v4 da v3 salva, somente dois tipos; preservar condições e demais passos.
+- [ ] Auditoria estrita das 32 colunas nas quatro versões, espaços/vazios/data e contraprovas.
+- [ ] Suíte completa, gabarito 100% antes/depois de exportação/releitura e relatórios.
+- [ ] Inserir só v4 não ativa sob condição v2 vigente; conferir hashes e preservar históricos.
+- [ ] Entregar relatórios Markdown/Excel e cópia v4; parar sem ativação.
+
 # T13 isolado — v3 não ativa
 - [x] COD_ITEM antes/depois de CD_NG e layout real invertido passam com motor intacto.
 - [x] Derivação somente de T13; editor com escolha explícita Vazio/Número e seis configurações antigas sem alteração.

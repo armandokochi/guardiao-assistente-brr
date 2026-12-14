@@ -1,5 +1,14 @@
 # Auditoria de conformidade ROA — P12.1
 
+## V4 — tipos de NR_TUC/COD_ITEM e auditoria de todas as 32 colunas
+
+- `conformidade-roa-tipos-saida-casos.json` contém os snapshots reais v1/v2/v3 lidos no Cloud, hashes e contraprovas aprovadas. A v4 deriva da v3 salva, nunca da semente local; altera exclusivamente `tipoSaida` de NR_TUC/COD_ITEM para texto. V2 vigente; v3/v4 não ativas. Sem controle de ativação.
+- `tipos-saida-roa.test.ts` verifica C1–C14, inteiros 190.0/90283.0/1126.0, regex, zeros textuais, nulos, T13 preservado, quatro definições e gabarito 100% antes/depois de exportação/releitura. A pré-verificação do pacote interrompe em códigos não inteiros/strings decimais, sem alterar conversões compartilhadas.
+- `auditoria-tipos-roa.test.ts` verifica o auditor com contraprovas de cada coluna: texto real (não número com @), número finito, data como serial e formato, vazios obrigatórios, espaços nas pontas, fórmulas e colunas ausentes. Coluna preenchível totalmente vazia é SEM DADOS, não 100% de tipo.
+- Contrato: 18 colunas textuais, 10 numéricas (incluindo a auxiliar `Codigo da Natureza dos Gasto`), uma data e três obrigatoriamente vazias. A classificação das 32 colunas é exposta em tabela única para validação de Luis. Divergências fora dos dois campos são registradas sem correção.
+- `ROA_TIPOS_OUTPUT=/tmp/roa-v4 bun run test -- --maxWorkers=2` executa a suíte completa e grava evidências/exportações fora do projeto. Só associar suíte verde à nova v4 após resultado real; não atualizar validações anteriores nem ativar.
+- `conformidade-roa-relatorio-tipos-saida.json` é um relatório novo; os retratos P12.1/T10/T13 permanecem intactos. Relatórios Markdown/Excel e cópia exportada v4 são entregues em Files depois da conferência dos hashes e da inserção exclusiva da nova versão.
+
 - `conformidade-roa-casos.json`: transcrição dos C1–C12 fornecidos por Luis. Entradas não informadas são nulas; não são preenchidas com dados de outro caso. Os esperados nunca são derivados da saída.
 - `conformidade-roa-tipos.json`: inventário de suporte T1–T14 por camada, com evidências de código. “Sim” indica representação disponível, não acerto de uma proposta real de IA.
 - `conformidade-roa-relatorio.json`: retrato produzido pelo teste, com data, commit auditado, SHA-256 das fontes, comparação estrita, evidências e divergências. A tela somente leitura não consulta nem modifica configurações atuais do Lovable Cloud.
