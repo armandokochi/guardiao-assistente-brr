@@ -12,6 +12,10 @@ describe('Decisões do passo 3',()=>{
   it('recolhe somente a lista e preserva contagens e justificativa ao maximizar',()=>{
     const decidir=vi.fn();
     render(<ResumoConfiguracao resumo={resumirConfiguracao(destino,[fonte],juncao,mapa)} fontes={[fonte]} onDecidir={decidir}/>);
+    expect(screen.getByRole('button',{name:'Maximizar'})).toHaveAttribute('aria-expanded','false');
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByRole('region',{name:'Decisão de FALTA'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Maximizar'}));
     expect(screen.getByRole('button',{name:'Reduzir'})).toHaveAttribute('aria-expanded','true');
     expect(screen.getByRole('region',{name:'Decisão de FALTA'})).toBeVisible();
     fireEvent.click(screen.getByRole('button',{name:'Deixar pendente'}));
@@ -53,6 +57,7 @@ describe('Decisões do passo 3',()=>{
   });
   it('a lista principal mostra somente decisões e registra vazio sem inventar zero',()=>{
     const decidir=vi.fn(); render(<ResumoConfiguracao resumo={resumirConfiguracao(destino,[fonte],juncao,mapa)} fontes={[fonte]} onDecidir={decidir}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Maximizar'}));
     expect(screen.queryByRole('region',{name:'Decisão de COD'})).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Deixar pendente'}));
     expect(screen.getByRole('button',{name:'Confirmar vazio justificado'})).toBeDisabled();
@@ -63,6 +68,7 @@ describe('Decisões do passo 3',()=>{
   it('a sugestão em atenção só é aceita após decisão explícita',()=>{
     const relatorio: RelatorioVinculo={base:'movimento',baseSugerida:'movimento',bases:[],ligacoes:[],naoUsadas:[],campos:[{codigo:'FALTA',fonte:'movimento',coluna:'COD',confianca:'media',evidencia:'Nome semelhante',exemplos:['01'],situacao:'Atenção'}]};
     const decidir=vi.fn(); const {unmount}=render(<ResumoConfiguracao resumo={resumirConfiguracao(destino,[fonte],juncao,mapa,relatorio)} fontes={[fonte]} onDecidir={decidir}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Maximizar'}));
     expect(decidir).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:/^Aceitar$/}));
     expect(decidir).toHaveBeenCalledWith(expect.objectContaining({codigo:'FALTA',origem:{fonte:'movimento',coluna:'COD'},revisado:true}));
@@ -71,6 +77,7 @@ describe('Decisões do passo 3',()=>{
   it('sugere sequência para IDE_RO_ANALITICO sem aplicar até o aceite e libera o avanço',()=>{
     const d={aba:'ROA',titulo:'ROA',colunas:[{codigo:'IDE_RO_ANALITICO',nome:'Identificador de linha'}]};
     const decidir=vi.fn(); render(<ResumoConfiguracao resumo={resumirConfiguracao(d,[fonte],juncao,[])} fontes={[fonte]} onDecidir={decidir}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Maximizar'}));
     expect(decidir).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:/^Aceitar$/}));
     const item=decidir.mock.calls[0]?.[0] as ItemMapa;
@@ -80,6 +87,7 @@ describe('Decisões do passo 3',()=>{
   it('oferece sequência nas opções de outro campo e gera 1..n após excluir linhas',()=>{
     const d={aba:'ROA',titulo:'ROA',colunas:[{codigo:'ID',nome:'Linha'}]};
     const decidir=vi.fn();render(<ResumoConfiguracao resumo={resumirConfiguracao(d,[fonte],juncao,[])} fontes={[fonte]} onDecidir={decidir}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Maximizar'}));
     fireEvent.click(screen.getByRole('button',{name:'Escolher outra'}));
     fireEvent.click(screen.getByRole('combobox',{name:'Origem de ID'}));
     fireEvent.change(screen.getByLabelText('Buscar coluna para ID'),{target:{value:'sequência'}});

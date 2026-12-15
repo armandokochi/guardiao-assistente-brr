@@ -54,5 +54,5 @@
 - ROA review uses URL filters/pages and full header-preserving Excel exports with row refs — never approves, infers or saves.
 - Formatação C10 reuses step-2 DE headers, excluding ignored empties; Análise checks saved files — no duplicate uploads.
 - ROA audits inspect downloaded CD_NG/CD_CA text — prevents false type acceptance.
-- ResumoConfiguracao collapses mounted fields, starts open, keeps counts/profile outside — preserves edits and Apply.
+- ResumoConfiguracao collapses mounted fields, starts reduced, keeps counts/profile outside — preserves edits and Apply.
 

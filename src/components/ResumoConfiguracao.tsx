@@ -28,7 +28,7 @@ function Decisao({campo, fontes, onDecidir}: {campo: Campo; fontes: Fonte[]; onD
   </Card>;
 }
 export function ResumoConfiguracao({resumo,fontes,onDecidir}: {resumo: ReturnType<typeof resumirConfiguracao>; fontes: Fonte[]; onDecidir:(m:ItemMapa)=>void}) {
-  const [aberto, setAberto] = useState(true);
+  const [aberto, setAberto] = useState(false);
   const listaId = useId();
   const automaticos = resumo.campos.filter(c=>c.vinculado && !c.item?.revisado && (c.item?.propostaPerfil || c.item?.justificativa?.startsWith("Vínculo automático:"))).length;
   return <div className="my-3 space-y-3">
