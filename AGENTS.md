@@ -55,4 +55,3 @@
 - Formatação C10 reuses step-2 DE headers, excluding ignored empties; Análise checks saved files — no duplicate uploads.
 - ROA audits inspect downloaded CD_NG/CD_CA text — prevents false type acceptance.
 
-- ROA split download uses `linhasPorArquivo` in criticas_config (default 500,000, max 1,000,000) with IDE/count/VL_TOT checks first. Option B (in-database processing) is a pilot only: `supabase/piloto/lote_banco.sql` runs in isolated PostgreSQL tests, not Cloud; per-entrega mode defaults to the current browser flow — no Cloud resize or 15M scale without explicit approval.
