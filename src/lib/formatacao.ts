@@ -11,7 +11,7 @@ import { campoDoPerfilROA, criarAvisosROA, type ReferenciaAvisoROA } from "./avi
 import { converterCodigoROA, temContratoSaidaROA, valorEscritaROA } from "./tipos-saida-roa";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
-export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[]; /** Arquivos enviados em partes e consolidados nesta origem. */ partes?: { arquivo: string; registros: number }[] };
+export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[]; /** Arquivos enviados em partes e consolidados nesta origem. */ partes?: { arquivo: string; registros: number }[]; /** Cabeçalho completo do arquivo quando a memória guarda só as colunas usadas (lote em partes). */ colunasOriginais?: string[] };
 
 export const origemSchema = z.object({ fonte: z.string().max(400), coluna: z.string().max(300) });
 export const itemMapaSchema = z.object({

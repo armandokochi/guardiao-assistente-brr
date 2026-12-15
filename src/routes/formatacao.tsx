@@ -3,7 +3,7 @@ import { rotuloPeriodo } from "@/lib/periodo-entrega";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
 import { ProgressoLote } from "@/components/ProgressoLote";
 import { ExcluirProcessamento } from "@/components/ExcluirProcessamento";
-import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, montarMovimentoDoGrupo, temPartesDoGrupo, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
+import { colunasReferenciadas, memoriaParaAplicar, podarFonte, assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, montarMovimentoDoGrupo, temPartesDoGrupo, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
 import { atualizarGrupoLote, criarLoteFracionado, obterLoteFracionado } from "@/lib/lote-fracionado.functions";
 import { partesExportacao } from "@/lib/processamento-compacto";
 import { autoVincular, avaliarVolumeLote, verificarChavesLigacoes, type RelatorioVinculo } from "@/lib/auto-vinculo";
@@ -579,12 +579,13 @@ function Formatacao() {
   const obterPerfis = useServerFn(listarPerfis);
   const perfis = useQuery({ queryKey: ["perfis-configuracao"], queryFn: () => obterPerfis(), retry: false });
   // Reconhecimento por assinatura (nome + colunas) dos perfis da aba; só propõe, nunca aplica sozinho.
+  const colunasManter = useRef<Set<string> | null>(null), podando = useRef(false);
   const perfilReconhecido = useMemo(() => {
     if (!destino || !fontes.length) return null;
     const vazios = arquivosLeitura.filter((a) => a.situacao === "Ignorado").map((a) => a.nome);
     const refs = (dominios.data ?? []).map((d) => ({ id: d.id, nome: d.nome }));
     const opcoes = (perfis.data ?? []).filter((p) => p.aba === destino.aba).map((perfil) => {
-      const rec = reconhecer(perfil.definicao, fontes, vazios);
+      const rec = reconhecer(perfil.definicao, fontes.map((f) => f.colunasOriginais ? { ...f, colunas: f.colunasOriginais } : f), vazios);
       return { perfil, rec, previa: aplicarPerfil(`${perfil.nome} v${perfil.versao}`, perfil.definicao, rec, fontes, destino, refs) };
     }).filter((o) => o.rec.arquivos.some((a) => a.papel === "base" && a.fonte));
     return opcoes.sort((a, b) => Number(b.rec.reconhecido) - Number(a.rec.reconhecido) || b.previa.configurados - a.previa.configurados)[0] ?? null;
@@ -595,7 +596,12 @@ function Formatacao() {
     const { previa, perfil } = perfilReconhecido;
     const chave = `${abaNome}/${frentePorAba[abaNome] ?? 0}`;
     const obs = `Perfil ${perfil.nome} v${perfil.versao} aplicado: ${previa.configurados} de ${previa.total} campos como "Proposta do perfil". Confirme cada campo antes de aprovar.${previa.faltas.length ? ` Pendências: ${previa.faltas.slice(0, 5).join("; ")}.` : ""}`;
-    const local = autoVincular(fontes, destino, previa);
+    const limite = (performance as Performance & { memory?: { jsHeapSizeLimit: number; usedJSHeapSize: number } }).memory;
+    const base = fontes.find((f) => f.id === previa.juncao.base);
+    const mem = memoriaParaAplicar(base?.linhas.length ?? 0, limite?.usedJSHeapSize ?? null, limite?.jsHeapSizeLimit ?? null);
+    if (!mem.cabe && !window.confirm(`A página já usa ${mem.usadoMB?.toLocaleString("pt-BR")} MB de ${mem.limiteMB?.toLocaleString("pt-BR")} MB de memória do navegador. Aplicar agora pode fechar a página. Feche outras abas antes de continuar. Aplicar mesmo assim?`)) return;
+    // Reaproveita o vínculo já calculado ao avançar (sem refazer as listas de chaves de todas as linhas).
+    const local = autoVincular(fontes, destino, previa, 0.9, undefined, relatorioAtual);
     const e: Estado = { juncao: local.juncao, mapa: local.mapa, observacoes: obs, saida: null };
     const resumo = resumirConfiguracao(destino, fontes, e.juncao, e.mapa);
     setJuncao(e.juncao); setMapa(e.mapa); setObservacoes(obs); setSaida(e.saida); setCopiaPronta(null);
@@ -603,6 +609,12 @@ function Formatacao() {
     setEstados((x) => ({ ...x, [abaNome]: e })); setEstadosFrentes((x) => ({ ...x, [chave]: e }));
     toast.success(`Perfil ${perfil.nome} aplicado. ${resumo.pronto ? "Continue com a geração da Prévia." : "Confira as decisões restantes."}`);
     setPasso(resumo.pronto ? 3 : 2);
+    // Lote em partes: guarda na memória só as colunas que a configuração usa (movimento e RGO); os arquivos não mudam.
+    if (lote || reduzido) {
+      const manter = colunasReferenciadas(e.juncao, e.mapa, layout?.criticas_config ?? null, perfil.definicao);
+      colunasManter.current = manter; podando.current = true;
+      setFontes((x) => x.map((f) => f.id === (lote?.plano ?? reduzido?.plano)?.movimento || ehRgo(f) ? podarFonte(f, manter) : f));
+    }
   }
   const preenchidas = mapa.filter(m=>temPreenchimento(m)&&!fontesAusentes(m,fontes).length).length;
 
@@ -714,6 +726,7 @@ function Formatacao() {
       } finally { leitura.current = null; setLendo(false); }
     }
     setReduzido(congelado);
+    if (colunasManter.current) novo = podarFonte(novo, colunasManter.current);
     setFontes((x) => x.map((f) => f.id === mov.id ? novo : f));
   }
   async function processarGrupo(indice: number) {
@@ -752,6 +765,8 @@ function Formatacao() {
     const assinatura = `${layout?.id}/${selecionadas.join('|')}/${abaNome}/${JSON.stringify(frentePorAba)}/${destino.colunas.map(c=>c.codigo).join('|')}`;
     const anterior = preparacaoLocal.current;
     if (anterior?.fontes===fontes && anterior.assinatura===assinatura && anterior.perfis===assinaturaPerfis) return;
+    // Só tirou colunas não usadas da memória: o vínculo aplicado continua valendo.
+    if (podando.current && anterior?.assinatura===assinatura && anterior.perfis===assinaturaPerfis) { podando.current = false; preparacaoLocal.current = {fontes,assinatura,perfis:assinaturaPerfis}; return; }
     preparacaoLocal.current = {fontes,assinatura,perfis:assinaturaPerfis};
     vincularAbas(fontes);
   },[fontes,selecionadas,abaNome,frentePorAba,layout?.id,destino?.colunas,perfis.isPending,assinaturaPerfis,lendo,volumeLote.excede]);

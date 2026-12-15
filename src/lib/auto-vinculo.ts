@@ -121,11 +121,11 @@ function detectarLigacoes(base: Fonte, fontes: Fonte[], minimo: number) {
   }
   return {ligacoes,derivadas,relatorios};
 }
-export function autoVincular(fontes: Fonte[], destino: AbaLayout, anterior: {juncao:Juncao;mapa:ItemMapa[]}={juncao:{base:'',ligacoes:[]},mapa:[]}, minimo=0.9, baseEscolhida?: string): ResultadoVinculo {
+export function autoVincular(fontes: Fonte[], destino: AbaLayout, anterior: {juncao:Juncao;mapa:ItemMapa[]}={juncao:{base:'',ligacoes:[]},mapa:[]}, minimo=0.9, baseEscolhida?: string, reaproveitar?: RelatorioVinculo): ResultadoVinculo {
   const disponiveis=fontes.filter(f=>f.linhas.length>0), cache=new Map<string,unknown[]>();
   const porCampo=new Map(destino.colunas.map(c=>[c.codigo,candidatos(c,destino,disponiveis,cache)]));
   const maxLinhas=Math.max(1,...disponiveis.map(f=>f.linhas.length));
-  const bases:BaseAutomatica[]=disponiveis.map(f=>{
+  const bases:BaseAutomatica[]=reaproveitar?reaproveitar.bases:disponiveis.map(f=>{
     const reconhecidos=destino.colunas.filter(c=>porCampo.get(c.codigo)?.some(p=>p.fonte.id===f.id&&p.exato&&p.taxa>=0.9)).length;
     const keys=f.colunas.filter(chaveCandidata).sort((a,b)=>Number(normalizarNome(b)==='chaveprimaria')-Number(normalizarNome(a)==='chaveprimaria'));
     const chave=keys.find(c=>unica(valoresChave(f,c)))??'';
@@ -135,7 +135,7 @@ export function autoVincular(fontes: Fonte[], destino: AbaLayout, anterior: {jun
   }).sort((a,b)=>b.pontos-a.pontos||a.fonte.localeCompare(b.fonte));
   const configurado=anterior.mapa.some(m=>temPreenchimento(m)||m.revisado)||anterior.juncao.ligacoes.length>0||!!anterior.juncao.filtros?.length||!!anterior.juncao.agrupamento?.length||!!anterior.juncao.derivadas?.length;
   const baseId=baseEscolhida ?? (configurado&&anterior.juncao.base ? anterior.juncao.base : bases[0]?.fonte??anterior.juncao.base);
-  const base=disponiveis.find(f=>f.id===baseId), deteccao=base?detectarLigacoes(base,disponiveis,minimo):{ligacoes:[],derivadas:[],relatorios:[]};
+  const base=disponiveis.find(f=>f.id===baseId), deteccao=reaproveitar?{ligacoes:[],derivadas:[],relatorios:reaproveitar.ligacoes}:base?detectarLigacoes(base,disponiveis,minimo):{ligacoes:[],derivadas:[],relatorios:[]};
   const juncao:Juncao={...anterior.juncao,base:baseId,ligacoes:[...anterior.juncao.ligacoes,...deteccao.ligacoes.filter(l=>!anterior.juncao.ligacoes.some(a=>a.fonte===l.fonte))],...((anterior.juncao.derivadas?.length||deteccao.derivadas.length)?{derivadas:[...(anterior.juncao.derivadas??[]),...deteccao.derivadas.filter(d=>!anterior.juncao.derivadas?.some(a=>a.fonte===d.fonte&&a.nome===d.nome)&&!anterior.juncao.ligacoes.some(l=>l.fonte===d.fonte))]}:{})};
   const acessiveis=new Set([baseId,...juncao.ligacoes.map(l=>l.fonte)]), campos:CampoAutomatico[]=[];
   const mapa=destino.colunas.map(c=>{

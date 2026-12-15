@@ -122,9 +122,35 @@ export function montarMovimentoDoGrupo(mov: Fonte, lidas: Fonte[], plano: PlanoL
     if (f.partes) { for (const p of f.partes) { if (p.arquivo === nome) { qtd = p.registros; break; } ini += p.registros; } }
     const esperado = plano.partes.find((p) => p.arquivo === nome)?.registros;
     if (esperado != null && esperado !== qtd) throw new Error(`${nome}: tem ${qtd.toLocaleString("pt-BR")} registros, mas o plano registrou ${esperado.toLocaleString("pt-BR")}. O arquivo mudou; nada foi processado.`);
-    if (f.colunas.join("\u0001") !== mov.colunas.join("\u0001")) throw new Error(`${nome}: cabeçalho diferente do movimento do plano. Nada foi processado.`);
+    if (f.colunas.join("\u0001") !== (mov.colunasOriginais ?? mov.colunas).join("\u0001")) throw new Error(`${nome}: cabeçalho diferente do movimento do plano. Nada foi processado.`);
     for (let k = ini; k < ini + qtd; k++) { linhas.push(f.linhas[k]!); if (f.linhasExcel) excel.push(f.linhasExcel[k]!); }
     partes.push({ arquivo: nome, registros: qtd });
   }
   return { ...mov, linhas, ...(mov.linhasExcel ? { linhasExcel: excel } : {}), partes };
+}
+
+/** Colunas citadas pela configuração (junção, mapa, críticas, perfil): todo texto encontrado conta como possível coluna. */
+export function colunasReferenciadas(...configs: unknown[]): Set<string> {
+  const out = new Set<string>(["chave_primaria", "dsccpm_his_lct", "codreg_ano", "codobra", "codas", "codcps"]);
+  const andar = (v: unknown): void => {
+    if (typeof v === "string") { out.add(v); for (const p of v.split(/[\s,;|]+/)) if (p) out.add(p); }
+    else if (Array.isArray(v)) v.forEach(andar);
+    else if (v && typeof v === "object") Object.values(v).forEach(andar);
+  };
+  configs.forEach(andar);
+  return out;
+}
+/** Mantém na memória só as colunas usadas; o cabeçalho completo fica em `colunasOriginais` para conferir a releitura. */
+export function podarFonte(f: Fonte, manter: Set<string>): Fonte {
+  const colunas = f.colunas.filter((c) => manter.has(c));
+  if (colunas.length === f.colunas.length) return f;
+  // Object.fromEntries gera objetos compactos (bem menores que montar campo a campo).
+  const linhas = f.linhas.map((l) => Object.fromEntries(colunas.filter((c) => c in l).map((c) => [c, l[c]])) as Fonte["linhas"][number]);
+  return { ...f, colunas, linhas, colunasOriginais: f.colunasOriginais ?? f.colunas };
+}
+/** Memória antes de aplicar: avisa quando o uso atual mais o estimado passa de 85% do limite da aba (só no Chrome). */
+export function memoriaParaAplicar(linhasBase: number, usado: number | null, limite: number | null): { cabe: boolean; usadoMB: number | null; limiteMB: number | null } {
+  const mb = (b: number) => Math.round(b / 1048576);
+  if (!usado || !limite) return { cabe: true, usadoMB: usado ? mb(usado) : null, limiteMB: limite ? mb(limite) : null };
+  return { cabe: usado + linhasBase * 120 + 200 * 1048576 < limite * 0.85, usadoMB: mb(usado), limiteMB: mb(limite) };
 }
