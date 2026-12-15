@@ -40,7 +40,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Cabecalho } from "@/components/Markdown";
-import { GLOSSARIO, Glossario, type TermoGlossario } from "@/components/Glossario";
 import { Selecao } from "@/components/Selecao";
 import { SeletorDocumentos, useDocumentos } from "@/components/SeletorDocumentos";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
@@ -729,11 +728,7 @@ function Formatacao() {
     <div className="workspace-page">
       {dialogoIA}
       <Cabecalho titulo="Formatação para o modelo Aneel" subtitulo="Assistente em 7 passos: escolha a entrega, envie as extrações, revise o DE × PARA, confira a prévia e as críticas, aprove e baixe a cópia do layout." />
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Glossário">
-        <span className="font-medium">Glossário:</span>
-        {(Object.keys(GLOSSARIO) as TermoGlossario[]).map((t) => <span key={t} className="inline-flex items-center gap-0.5">{t}<Glossario termo={t} /></span>)}
-        {(fontes.length > 0 || (!!saida && !copiaPronta)) && <span role="status" className="ml-auto inline-flex items-center gap-1 rounded-full border border-warning px-2 py-0.5 font-medium text-foreground">● Alterações não salvas{saida && !copiaPronta ? " · prévia não aprovada" : " · arquivos só nesta sessão"}</span>}
-      </div>
+      {(fontes.length > 0 || (!!saida && !copiaPronta)) && <div className="mt-2 flex justify-end text-xs"><span role="status" className="ml-auto inline-flex items-center gap-1 rounded-full border border-warning px-2 py-0.5 font-medium text-foreground">● Alterações não salvas{saida && !copiaPronta ? " · prévia não aprovada" : " · arquivos só nesta sessão"}</span></div>}
       {layouts.isError && <p className="text-sm text-destructive">Não foi possível carregar o layout Aneel.</p>}
       {layouts.data && !layout && <p className="text-sm">Nenhum layout atual. Cadastre em <Link to="/layout-aneel" className="underline">Layout Aneel</Link>.</p>}
       {layout && <p className="mt-4 text-xs text-muted-foreground">{entregaSelecionada ? `${abas.length} abas ativas nesta entrega; a seleção administrativa também atualiza suas pendências e conclusão.` : `${abas.length} abas habilitadas para novos preenchimentos.`} <Link to="/configuracao-administrativa" className="text-primary underline">Configuração administrativa</Link></p>}
