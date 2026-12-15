@@ -28,6 +28,21 @@ describe("perfis de configuração", () => {
     expect(nomeCombina("origem-865.xlsx", "origem-86")).toBe(false);
     expect(nomeCombina("origem-65.xlsx", "origem-86")).toBe(false);
   });
+  it("reconhece partes numéricas compostas sem aceitar sufixos livres ou códigos parecidos", () => {
+    expect(nomeCombina("movimento-obra-odi 1 e 2.xlsx", "movimento-obra-odi")).toBe(true);
+    expect(nomeCombina("movimento-obra-odi 1 e 2 e 3.csv", "movimento-obra-odi")).toBe(true);
+    expect(nomeCombina("movimento-obra-odi 1 e materiais.xlsx", "movimento-obra-odi")).toBe(false);
+    expect(nomeCombina("movimento-obra-odi-extra.xlsx", "movimento-obra-odi")).toBe(false);
+    expect(nomeCombina("origem-865 1 e 2.xlsx", "origem-86")).toBe(false);
+    const composto = {...mov,id:"movimento-obra-odi 1 e 2.xlsx › movimento",arquivo:"movimento-obra-odi 1 e 2.xlsx"};
+    const fontes = [composto,mat,o65,o86];
+    const rec = reconhecer(PERFIL_ROA_PADRAO,fontes);
+    expect(rec.reconhecido).toBe(true);
+    expect(aplicarPerfil("ROA · padrão",PERFIL_ROA_PADRAO,rec,fontes,roa,DOM).configurados).toBe(32);
+    const semColuna = {...composto,colunas:composto.colunas.filter(c=>c!=="doccdr")};
+    const incompletas = [semColuna,mat,o65,o86];
+    expect(aplicarPerfil("ROA · padrão",PERFIL_ROA_PADRAO,reconhecer(PERFIL_ROA_PADRAO,incompletas),incompletas,roa,DOM).configurados).toBe(31);
+  });
   it("ROA · padrão: reconhece 4 arquivos + origem-51 vazia e aplica 32 de 32 campos com a ligação origem-86", () => {
     const fontes = [mov, mat, o65, o86];
     const rec = reconhecer(PERFIL_ROA_PADRAO, fontes, ["origem-51.xlsx"]);

@@ -60,10 +60,10 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Compara códigos de campo sem espaços e sem caixa ("Codigo da Natureza" = "CodigodaNatureza"). */
 export const codigoNorm = (c: string) => semAcento(c).replace(/\s+/g, "");
-/** Nome do arquivo combina com o padrão (aceita prefixo separado e sufixo de cópia). */
+/** Nome do arquivo combina com o padrão (prefixo separado e números de cópia/partes, sem texto livre). */
 export function nomeCombina(arquivo: string, padrao: string): boolean {
   const nome = semAcento(arquivo).replace(/\.[a-z0-9]{2,5}$/, "");
-  return new RegExp(`(^|[^a-z0-9])${escapar(semAcento(padrao))}([-_ ]\\(?\\d+\\)?|\\s?\\(\\d+\\))?$`).test(nome);
+  return new RegExp(`(^|[^a-z0-9])${escapar(semAcento(padrao))}([-_ ]\\(?\\d+\\)?(?:\\s+e\\s+\\(?\\d+\\)?)*|\\s?\\(\\d+\\))?$`).test(nome);
 }
 
 export type ArquivoReconhecido = { chave: string; papel: Papel; padraoNome: string; obrigatorio: boolean; fonte: string | null; arquivo: string | null; faltam: string[]; vazio: boolean };

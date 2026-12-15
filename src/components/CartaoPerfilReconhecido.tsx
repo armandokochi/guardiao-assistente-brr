@@ -12,7 +12,7 @@ export function CartaoPerfilReconhecido({ perfil, reconhecimento, previa, onApli
   const titulo = reconhecimento.reconhecido ? "Padrão reconhecido" : "Padrão reconhecido parcialmente";
   return (
     <Card role="region" aria-label={`${titulo}: ${perfil.nome}`} className="my-3 border-primary/40 p-4">
-      <p className="text-sm font-semibold text-primary">{titulo}: {perfil.nome} v{perfil.versao} — {arquivos.length} arquivos, base {baseNome}, {previa.configurados} de {previa.total} campos</p>
+      <h3 className="text-sm font-semibold text-primary">{titulo}: {perfil.nome} v{perfil.versao} — {arquivos.length} arquivos, base {baseNome}, {previa.configurados} de {previa.total} campos</h3>
       <p className="mt-1 text-xs text-muted-foreground">Aplicar preenche base, ligações, filtros e regras. Os campos ficam como "Proposta do perfil" para a revisão final na Prévia e na aprovação; nada é marcado como revisado. Se completo, você continua direto à Prévia.</p>
       {previa.faltas.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-warning" aria-label="O que falta">{previa.faltas.slice(0, 20).map((f) => <li key={f}>{f}</li>)}{previa.faltas.length > 20 && <li>… e mais {previa.faltas.length - 20}</li>}</ul>}
       <div className="mt-3 flex flex-wrap gap-2">

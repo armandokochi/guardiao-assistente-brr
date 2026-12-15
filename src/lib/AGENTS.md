@@ -134,5 +134,6 @@
 - Lote em partes: ao aplicar o perfil, o vínculo calculado ao avançar é reaproveitado (`autoVincular(..., reaproveitar)`), e movimento/RGO ficam na memória só com as colunas citadas pela configuração (`podarFonte`, objetos via Object.fromEntries; cabeçalho completo em `colunasOriginais` confere a releitura) — evita Out of Memory sem alterar arquivos.
 
 # Persisted ROA absence policy
+- Profile recognition is distributor-independent and accepts numeric compound part suffixes through `nomeCombina`; Formatação shows loading/error/unmatched-base explanations and only applies via explicit click — keeps shared ROA proposals available without copying another distributor's values or bypassing missing-column checks.
 - Optional per-field `semValorSaida` persists with the exact v4-derived profile and processing mapping; `politicaDoMapa` passes it through selected delivery sources to both export paths. Only preview/XML writing substitutes missing values, never raw calculations, critiques or complement keys — keeps old processings and valid 0/5/IDE unchanged.
 - The service-only `ativar_politica_sem_valor_roa` allows only exact v4→v5 with the 25 approved flags, unchanged remaining definition, matching hashes, official gabarito and strict 32-column evidence; registered rollback remains unchanged — prevents unrelated corrections and origin-based rollback.

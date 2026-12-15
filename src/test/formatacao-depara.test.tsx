@@ -20,11 +20,21 @@ vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () =>
 vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
 import { sugerirMapeamentoIA, salvarProcessamento } from "@/lib/formatacao.functions";
 import { carregarFontes } from "@/lib/carregar-fontes";
+import { listarPerfis } from "@/lib/perfis.functions";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { lerFontes } from "@/lib/formatacao";
+import { lerLayoutArquivo } from "@/lib/layout-aneel";
+import { definicaoPerfilSchema } from "@/lib/perfis";
+import { acrescentarPoliticaSemValor } from "@/lib/sem-valor-roa";
+import origemV4 from "./fixtures/roa-v4-sem-valor-origem.json";
 import { Route } from "@/routes/formatacao";
 const Formatacao = Route.options.component as ComponentType;
 const fonte = { id: "novo.txt › bens", arquivo: "novo.txt", aba: "bens", colunas: ["ODI", "VALOR"], linhas: [{ ODI: 1, VALOR: 10 }] };
 const destino = { aba: "AIS", titulo: "AIS", colunas: [{ codigo: "COD", nome: "ODI" }, { codigo: "TOTAL", nome: "Total" }, { codigo: "FALTA", nome: "Sem origem" }] };
 const proposta = { juncao: { base: fonte.id, ligacoes: [] }, mapa: [{ codigo: "COD", origem: { fonte: fonte.id, coluna: "ODI" }, justificativa: "Arquivo atual" }, { codigo: "FALTA", origem: null, justificativa: "Falta nova extração" }], observacoes: "Revisar" };
+const perfilVigente: Perfil = {id:"perfil",nome:"Padrão de teste",aba:"AIS",layoutNome:"Modelo",versao:5,atualizadoPor:"Equipe",motivo:"Teste",updatedAt:"2026-12-15",definicao:{layoutNome:"Modelo",aba:"AIS",arquivos:[{chave:"base",padraoNome:"novo",papel:"base",colunas:["ODI","VALOR"],obrigatorio:true}],juncao:{base:"base",ligacoes:[]},campos:destino.colunas.map(c=>({codigo:c.codigo,origem:null,semValorSaida:"N/A",regra:{passos:[{tipo:"constante",valor:"01"}]}})),dominios:[],sinonimos:{}}};
+const espacoInicial = {fontes:[fonte],selecionadas:["AIS"],abaNome:"AIS",dist:"Distribuidora de teste",juncao:{base:fonte.id,ligacoes:[]},mapa:[],frentePorAba:{},estados:{},estadosFrentes:{}};
 let clientAtual: QueryClient | undefined;
 let telaAtual: ReturnType<typeof render> | undefined;
 function abrir(inicial?: Partial<EspacoFormatacao>, perfil?: Perfil) {
@@ -46,6 +56,69 @@ async function solicitarIA() {
 }
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); });
 describe("DE × PARA inicial com IA", () => {
+ it.each(["1 - ENERGISAMR","27 - ENERGISAPB"])("oferece os 32 campos do mesmo perfil v5 em %s com movimento 1 e 2", async (empresa) => {
+  const arquivo = (p:string) => ({name:p.split("/").pop()!,arrayBuffer:async()=>Uint8Array.from(readFileSync(join(__dirname,"fixtures",p))).buffer}) as File;
+  const fontes = (await Promise.all(["movimento-obra-odi","materiais","origem-65","origem-86"].map(n=>lerFontes(arquivo(`pacote/DE/${n}.xlsx`))))).flat().map(f=>f.arquivo==="movimento-obra-odi.xlsx"?{...f,id:`movimento-obra-odi 1 e 2.xlsx › ${f.aba}`,arquivo:"movimento-obra-odi 1 e 2.xlsx"}:f);
+  const def = acrescentarPoliticaSemValor(definicaoPerfilSchema.parse(origemV4));
+  const perfil:Perfil = {...perfilVigente,nome:"ROA · padrão",aba:"ROA",definicao:def};
+  const layout = await lerLayoutArquivo(arquivo("pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx"));
+  mudarContexto({passo:2});
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+  client.setQueryData(["layouts-aneel"],[{id:"modelo",nome:"Modelo ROA",atual:true,estrutura:layout}]);
+  for(const key of ["documentos","processamentos-aneel","entregas-aneel"])client.setQueryData([key],[]);
+  client.setQueryData(["perfis-configuracao"],[perfil]);
+  // Domínio por nome é necessário à proposta; dados financeiros não entram neste teste de aplicação.
+  client.setQueryData(["tabelas-dominio"],[{id:"nat",nome:"Natureza x NG/CA",colunasChave:["CODNTZ_LCT"],colunasResultado:["CD_NG","CD_CA"],linhas:[]},{id:"um",nome:"Unidade de Medida",colunasChave:["TUC","TB","A2"],colunasResultado:["UNIDADE"],linhas:[]}]);
+  client.setQueryData(["espaco-formatacao"],{fontes,selecionadas:["ROA"],abaNome:"ROA",dist:empresa,juncao:{base:fontes.find(f=>f.arquivo.startsWith("movimento"))!.id,ligacoes:[]},mapa:[],frentePorAba:{},estados:{},estadosFrentes:{}});
+  render(<QueryClientProvider client={client}><Formatacao/></QueryClientProvider>);
+  await waitFor(()=>expect(screen.getByRole("heading",{name:/Padrão reconhecido: ROA · padrão v5.*32 de 32 campos/})).toBeVisible());
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Aplicar e continuar"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 4 · Prévia"})).toBeVisible());
+  const salvo=client.getQueryData<EspacoFormatacao>(["espaco-formatacao"]);
+  expect(salvo?.dist).toBe(empresa);
+  expect(salvo?.mapa).toHaveLength(32);
+  expect(salvo?.mapa.every(m=>m.propostaPerfil&&!m.revisado)).toBe(true);
+  expect(salvo?.mapa.filter(m=>m.semValorSaida)).toHaveLength(25);
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+ });
+ it("recupera a proposta vigente após falha de carregamento por tentativa explícita", async () => {
+  mudarContexto({passo:2});
+  vi.mocked(listarPerfis).mockRejectedValueOnce(new Error("Indisponível")).mockResolvedValue([perfilVigente]);
+  abrir(espacoInicial);
+  const aviso = await screen.findByRole("region",{name:"Proposta do perfil indisponível"});
+  expect(aviso).toBeVisible();
+  expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.fontes).toEqual([fonte]);
+  expect(listarPerfis).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button",{name:"Tentar carregar perfil novamente"}));
+  const aplicar = await screen.findByRole("button",{name:"Aplicar e continuar"});
+  expect(screen.getByRole("heading",{name:/Padrão reconhecido: Padrão de teste v5/})).toBeVisible();
+  fireEvent.click(aplicar);
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 4 · Prévia"})).toBeVisible());
+  expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.mapa.every(m=>m.semValorSaida==="N/A")).toBe(true);
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+ });
+ it("não aplica um perfil sem base reconhecida e informa a base esperada", async () => {
+  mudarContexto({passo:2});
+  abrir(espacoInicial,{...perfilVigente,definicao:{...perfilVigente.definicao,arquivos:[{...perfilVigente.definicao.arquivos[0]!,padraoNome:"movimento-obra-odi"}]}});
+  expect(await screen.findByRole("region",{name:"Proposta do perfil não reconhecida"})).toBeVisible();
+  expect(screen.getByText("Padrão de teste v5 · Base esperada: movimento-obra-odi")).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Aplicar e continuar"})).not.toBeInTheDocument();
+  expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.fontes).toEqual([fonte]);
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+ });
+ it("mantém a proposta em carregamento até receber o perfil sem aplicá-lo sozinho", async () => {
+  mudarContexto({passo:2});
+  let resolver!: (p: Perfil[]) => void;
+  vi.mocked(listarPerfis).mockReturnValue(new Promise(r=>{resolver=r;}));
+  abrir(espacoInicial);
+  expect(screen.getByText("Carregando a proposta do perfil…")).toBeVisible();
+  resolver([perfilVigente]);
+  expect(await screen.findByRole("button",{name:"Aplicar e continuar"})).toBeVisible();
+  expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.mapa.some(m=>m.semValorSaida==="N/A")).toBe(false);
+ });
  it("aplica perfil completo e abre a Prévia sem configuração avançada nem IA", async () => {
   mudarContexto({passo:2});
   const perfil: Perfil = {id:"perfil",nome:"Padrão de teste",aba:"AIS",layoutNome:"Modelo",versao:1,atualizadoPor:"Equipe",motivo:"Teste",updatedAt:"2026-12-13",definicao:{layoutNome:"Modelo",aba:"AIS",arquivos:[{chave:"base",padraoNome:"novo",papel:"base",colunas:["ODI","VALOR"],obrigatorio:true}],juncao:{base:"base",ligacoes:[]},campos:destino.colunas.map(c=>({codigo:c.codigo,origem:null,regra:{passos:[{tipo:"constante",valor:"01"}]}})),dominios:[],sinonimos:{}}};
