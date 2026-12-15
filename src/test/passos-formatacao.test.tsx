@@ -62,6 +62,28 @@ describe("Passos da Formatação", () => {
     expect(passoLiberado(s, 4)).toBe(true);
     expect(passoLiberado(s, 5)).toBe(false);
   });
+  it("libera aprovação com críticas concluídas sem concluir a prévia visual", () => {
+    const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configuracaoPronta: true, resultadoPreparado: true, criticasExecutadas: true });
+    expect(s[3]).toBe("Pendente");
+    expect(s[4]).toBe("Concluído");
+    expect(passoLiberado(s, 5)).toBe(true);
+    expect(passoVisivel(s, 5)).toBe(5);
+    expect(passoLiberado(s, 6)).toBe(false);
+    const aprovado = situacoesPassos({ ...base, destino: true, arquivos: 5, configuracaoPronta: true, resultadoPreparado: true, criticasExecutadas: true, aprovado: true });
+    expect(passoLiberado(aprovado, 6)).toBe(true);
+  });
+  it("bloqueia aprovação durante validação e após crítica alta sem confirmação, mesmo sem prévia", () => {
+    const pronto = { ...base, destino: true, arquivos: 5, configuracaoPronta: true, resultadoPreparado: true, criticasExecutadas: true };
+    expect(situacoesPassos({ ...pronto, validando: true })[4]).toBe("Em andamento");
+    expect(passoLiberado(situacoesPassos({ ...pronto, validando: true }), 5)).toBe(false);
+    expect(passoLiberado(situacoesPassos({ ...pronto, criticasAlta: 1 }), 5)).toBe(false);
+    expect(passoLiberado(situacoesPassos({ ...pronto, criticasAlta: 1, ciente: true }), 5)).toBe(true);
+  });
+  it("aba sem críticas só libera aprovação depois de preparar dados", () => {
+    const pronto = { ...base, destino: true, arquivos: 5, configuracaoPronta: true, criticasAplicaveis: false };
+    expect(passoLiberado(situacoesPassos(pronto), 5)).toBe(false);
+    expect(passoLiberado(situacoesPassos({ ...pronto, resultadoPreparado: true }), 5)).toBe(true);
+  });
   it("crítica alta bloqueia a aprovação até a revisão ser confirmada", () => {
     const pronto = { ...base, destino: true, arquivos: 5, configurados: 32, previa: true, criticasExecutadas: true, criticasAlta: 2 };
     expect(situacoesPassos(pronto)[4]).toBe("Bloqueado");

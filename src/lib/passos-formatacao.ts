@@ -12,6 +12,8 @@ export type EntradaPassos = {
   configuracaoPronta?: boolean; // decisão de avanço explícita da apresentação (legados mantêm o contrato)
   iaEmAndamento: boolean;
   previa: boolean;
+  resultadoPreparado?: boolean; // cálculo interno concluído, independente da prévia visual
+  validando?: boolean;
   avisosPrevia: number;       // sem ligação, avisos, sem mapeamento
   criticasExecutadas: boolean;
   criticasAplicaveis: boolean; // há críticas determinísticas para esta aba
@@ -32,7 +34,7 @@ export function situacoesPassos(e: EntradaPassos): SituacaoPasso[] {
     e.lendo ? "Em andamento" : e.arquivos ? (e.falhaLeitura ? "Atenção" : "Concluído") : e.falhaLeitura ? "Atenção" : "Pendente",
     e.iaEmAndamento ? "Em andamento" : e.configuracaoPronta === false ? "Pendente" : e.configuracaoPronta === true ? "Concluído" : !e.configurados ? "Pendente" : e.configurados < e.totalCampos ? "Atenção" : "Concluído",
     !e.previa ? "Pendente" : e.avisosPrevia ? "Atenção" : "Concluído",
-    !e.criticasAplicaveis ? (e.previa ? "Concluído" : "Pendente") : !e.criticasExecutadas ? "Pendente" : e.criticasAlta && !e.ciente ? "Bloqueado" : e.criticasAlta || e.criticasOutras ? "Atenção" : "Concluído",
+    e.validando ? "Em andamento" : !e.criticasAplicaveis ? ((e.resultadoPreparado ?? e.previa) ? "Concluído" : "Pendente") : !e.criticasExecutadas ? "Pendente" : e.criticasAlta && !e.ciente ? "Bloqueado" : e.criticasAlta || e.criticasOutras ? "Atenção" : "Concluído",
     e.salvando ? "Em andamento" : e.aprovado ? "Concluído" : "Pendente",
     e.baixado ? "Concluído" : "Pendente",
   ];
@@ -48,6 +50,7 @@ export function situacoesPassos(e: EntradaPassos): SituacaoPasso[] {
 export function passoLiberado(sit: SituacaoPasso[], n: number): boolean {
   if (n <= 0) return true;
   if (n === 4) return sit[n] === "Concluído" || sit.slice(0, 3).every(ok);
+  if (n >= 5) return sit[n] === "Concluído" || sit.slice(0, n).filter((_, i) => i !== 3).every(ok);
   return sit[n] === "Concluído" || sit.slice(0, n).every(ok);
 }
 

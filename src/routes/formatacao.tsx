@@ -24,7 +24,8 @@ import { useConfirmarIA } from "@/components/ConfirmarIA";
 import { ExemploPara } from "@/components/ExemploPara";
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { ResultadoCriticasRoa as ConsultaCriticasRoa } from "@/components/ResultadoCriticasRoa";
-import { colunasUsadasPorArquivo, criticasRoa, somasC1, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import { somasC1, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import { validarEmSegundoPlano } from "@/lib/validacao-formatacao";
 import { colunasSaoRoa } from "@/lib/roa";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
@@ -179,9 +180,10 @@ function Formatacao() {
   const [progressoIA, setProgressoIA] = useState("");
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
-  const [ocupado, setOcupado] = useState<"" | "ia" | "salvar">("");
+  const [ocupado, setOcupado] = useState<"" | "ia" | "salvar" | "criticas">("");
   const dominios = useTabelasDominio();
   const [saida, setSaida] = useState<{ linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number; semMapeamento?: SemMapeamento[]; resumoLigacoes?: ResumoLigacao[]; chavesLigacao?: ReturnType<typeof verificarChavesLigacoes> } | null>(inicial?.saida ?? null);
+  const [previaExibida, setPreviaExibida] = useState<typeof saida>(inicial?.saida ?? null);
 
   type Estado = { juncao: Juncao; mapa: ItemMapa[]; observacoes: string; saida: { linhas: Linha[]; semLigacao: number; avisos?: string[]; filtradas?: number } | null };
   const [estados, setEstados] = useState<Record<string, Estado>>(inicial?.estados ?? {});
@@ -430,11 +432,11 @@ function Formatacao() {
 
   function gerar() {
     if (!destino) return;
-    try { const { rastros: _r, ...r } = consolidar(fontes, juncao, mapa, destino, { dominios: dominios.data ?? [] }); setSaida({ ...r, chavesLigacao: verificarChavesLigacoes(fontes, juncao) }); } catch (e) { avisarErro(e instanceof Error ? e.message : "Falha na junção."); }
+    try { const { rastros: _r, ...r } = consolidar(fontes, juncao, mapa, destino, { dominios: dominios.data ?? [] }); const nova = { ...r, chavesLigacao: verificarChavesLigacoes(fontes, juncao) }; setSaida(nova); setPreviaExibida(nova); } catch (e) { avisarErro(e instanceof Error ? e.message : "Falha na junção."); }
   }
 
   async function aprovar() {
-    if (!destino || !saida) return;
+    if (!destino || !saida || ocupado || (ehRoa && (!resultadoRoa || (resultadoRoa.achados.some(a => a.severidade === "Alta") && !ciente)))) return;
     setCopiaPronta(null); setConferencia(null);
     setOcupado("salvar");
     const nome = `${destino.aba} - ${dist} - ${new Date().toLocaleDateString("pt-BR")}`;
@@ -623,11 +625,21 @@ function Formatacao() {
   const ehRoa = !!destino && colunasSaoRoa(destino.colunas.map((c) => c.codigo));
   const [passo, setPasso] = useState(() => (inicial ? lerContexto().passo ?? 0 : 0));
   const [opRoa, setOpRoa] = useState<OpcoesCriticasRoa>({});
-  const [resultadoRoa, setResultadoRoa] = useState<ResultadoCriticasRoa | null>(null);
+  const [validacaoRoa, setValidacaoRoa] = useState<{ saida: NonNullable<typeof saida>; resultado: ResultadoCriticasRoa | null } | null>(null);
+  const resultadoRoa = validacaoRoa?.saida === saida ? validacaoRoa.resultado : null;
+  const validacao = useRef<AbortController | null>(null);
+  const [etapaValidacao, setEtapaValidacao] = useState("");
+  const [erroValidacao, setErroValidacao] = useState("");
   const [ciente, setCiente] = useState(false);
   const [baixado, setBaixado] = useState(false);
   const [baixandoEntrega, setBaixandoEntrega] = useState(false);
-  useEffect(() => { setResultadoRoa(null); setCiente(false); }, [saida, abaNome]);
+  useEffect(() => {
+    validacao.current?.abort(); validacao.current = null;
+    setValidacaoRoa(null); setCiente(false); setEtapaValidacao(""); setErroValidacao("");
+    setOcupado(atual => atual === "criticas" ? "" : atual);
+  }, [fontes, juncao, mapa, abaNome, frenteAtual, opRoa, dominios.data, lote, grupoAtivo]);
+  useEffect(() => { setCiente(false); }, [saida]);
+  useEffect(() => () => { validacao.current?.abort(); }, []);
   useEffect(() => { setBaixado(false); }, [copiaPronta]);
   // Aviso ao atualizar/fechar com arquivos carregados (eles ficam só na memória do navegador).
   useEffect(() => {
@@ -636,10 +648,22 @@ function Formatacao() {
     window.addEventListener("beforeunload", aviso);
     return () => window.removeEventListener("beforeunload", aviso);
   }, [fontes.length]);
-  function executarCriticas() {
-    if (!destino || !saida) return;
-    const cods = destino.colunas.map((c) => c.codigo);
-    setResultadoRoa(criticasRoa(saida.linhas, cods, { ...opRoa, ...opcoesC1Lote(), ...(opRoa.arquivosRecebidos ? { arquivosEsperados: colunasUsadasPorArquivo([...new Set(fontes.map(f => f.arquivo))], juncao, mapa) } : {}) }));
+  async function executarCriticas() {
+    if (!destino || !juncao.base || lendo || ocupado || validacao.current) return;
+    const controle = new AbortController(); validacao.current = controle;
+    setOcupado("criticas"); setValidacaoRoa(null); setCiente(false); setErroValidacao("");
+    setEtapaValidacao("Preparando os dados para validação…");
+    try {
+      const r = await validarEmSegundoPlano({ fontes, juncao, mapa, destino, dominios: dominios.data, roa: ehRoa, opcoes: { ...opRoa, ...opcoesC1Lote() } }, setEtapaValidacao, controle.signal);
+      if (controle.signal.aborted || !montado.current) return;
+      if (saida && saida === previaExibida) setPreviaExibida(r.saida);
+      setSaida(r.saida); setValidacaoRoa(r);
+      setEtapaValidacao("Validação concluída. Nenhum processamento foi salvo.");
+    } catch (erro) {
+      if (!controle.signal.aborted && montado.current) setErroValidacao(erro instanceof Error ? erro.message : "Não foi possível executar as críticas. Tente novamente.");
+    } finally {
+      if (validacao.current === controle) { validacao.current = null; if (montado.current) setOcupado(""); }
+    }
   }
   async function baixarEntrega(final: boolean) {
     if (!entregaId || !entregaSelecionada) return;
@@ -774,7 +798,8 @@ function Formatacao() {
   },[fontes,selecionadas,abaNome,frentePorAba,layout?.id,destino?.colunas,perfis.isPending,assinaturaPerfis,lendo,volumeLote.excede]);
   const situacoes = situacoesPassos({
     destino: !!destino && !!dist, lendo, arquivos: fontes.length, falhaLeitura: !lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido"),
-    configuracaoPronta: resumoPasso3?.pronto ?? false, configurados: preenchidas, totalCampos: destino?.colunas.length ?? 0, iaEmAndamento: ocupado === "ia", previa: !!saida,
+    configuracaoPronta: resumoPasso3?.pronto ?? false, configurados: preenchidas, totalCampos: destino?.colunas.length ?? 0, iaEmAndamento: ocupado === "ia", previa: !!saida && saida === previaExibida,
+    resultadoPreparado: !!saida, validando: ocupado === "criticas",
     avisosPrevia: saida ? (saida.semLigacao ? 1 : 0) + (saida.avisos?.length ?? 0) + (saida.semMapeamento?.length ?? 0) : 0,
     criticasExecutadas: !!resultadoRoa, criticasAplicaveis: ehRoa, criticasAlta: resultadoRoa?.achados.filter((a) => a.severidade === "Alta").length ?? 0,
     criticasOutras: (resultadoRoa?.achados.filter((a) => a.severidade !== "Alta").length ?? 0) + (resultadoRoa?.naoExecutadas.length ?? 0), ciente,
@@ -783,7 +808,7 @@ function Formatacao() {
   const visivel = passoVisivel(situacoes, passo);
   useEffect(() => { if (passo !== visivel) setPasso(visivel); }, [passo, visivel]);
   useEffect(() => { mudarContexto({ passo: visivel }); }, [visivel]);
-  const podeAvancar = visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1) && !(visivel === 1 && volumeLote.excede);
+  const podeAvancar = !ocupado && visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1) && !(visivel === 1 && volumeLote.excede);
   const titulo = (n: number, texto: string) => <div className="mb-3"><h2 className="text-sm font-semibold">Passo {n + 1} · {PASSOS[n]}</h2><p className="mt-1 text-xs text-muted-foreground">{texto}</p><p className="mt-1 text-xs">Situação: <strong>{situacoes[n]}</strong></p></div>;
 
   const pendenteSessao = fontes.length > 0 || (!!saida && !copiaPronta);
@@ -921,7 +946,7 @@ function Formatacao() {
           const semValorPrevia = indicacaoSemValorRoa(`${perfilReconhecido.perfil.nome} v4`, destino?.aba ?? "", m.codigo);
           return semValorPrevia ? { ...m, semValorPrevia } : m;
         }))}>Aplicar N/A/Vazio na prévia</Button>}
-      {saida && destino && (
+      {saida && saida === previaExibida && destino && (
         <Card className="mt-6 overflow-x-auto p-2">
           <p className="p-3 text-sm text-muted-foreground">
             Prévia: {Math.min(20, saida.linhas.length)} de {saida.linhas.length} linhas.
@@ -945,25 +970,26 @@ function Formatacao() {
         {destino && fontes.length > 0 && <Card className="mt-6 p-4"><h3 className="mb-3 text-sm font-semibold">Comparação com gabarito · acerto por campo</h3><ExemploPara destino={destino} atuais={fontes} mapa={mapa} juncao={juncao} dominios={dominios.data ?? []} /></Card>}
       </div>
       <div className={visivel === 4 ? "" : "hidden"}>
-        {titulo(4, ehRoa ? "Críticas determinísticas e conciliação sobre todas as linhas da prévia. Os arquivos auxiliares ficam no navegador." : "Esta aba não tem críticas determinísticas próprias aqui; as conferências completas rodam na Análise após aprovar.")}
-        {ehRoa && destino && saida && <>
+        {titulo(4, ehRoa ? "Execute as críticas sobre todas as linhas em segundo plano, sem gerar a prévia visual. Os arquivos auxiliares ficam no navegador." : "Esta aba não tem críticas determinísticas próprias aqui. Prepare os dados em segundo plano para aprovação; as conferências completas rodam na Análise após aprovar.")}
+        {ehRoa && destino && <>
           <CriticasRoa layoutId={layout?.id ?? null} aba={destino.aba} colunas={destino.colunas.map((c) => c.codigo)} resultado={resultadoRoa} mostrarConciliacao={false} fontes={fontes} arquivosIgnorados={arquivosLeitura.filter(a => a.situacao === "Ignorado" && !fontes.some(f => f.arquivo === a.nome)).map(a => a.nome)} onChange={(op) => setOpRoa(op)} />
-          <Button className="mt-3" onClick={executarCriticas}>Executar críticas</Button>
-          {resultadoRoa && <div className="mt-3 space-y-2 text-xs">
+          {resultadoRoa && saida && <div className="mt-3 space-y-2 text-xs">
             <ConsultaCriticasRoa resultado={resultadoRoa} contexto={{ contexto: `${dist} · ${entregaSelecionada?.referencia ?? "Sem entrega"} · ${destino.aba}`, linhas: saida.linhas }} />
-            {resultadoRoa.achados.some((a) => a.severidade === "Alta") && !ciente && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs"><p><strong>Bloqueado · Causa:</strong> {resultadoRoa.achados.filter((a) => a.severidade === "Alta").length} crítica(s) de severidade alta na prévia.</p><p><strong>O que fazer:</strong> corrija a configuração (passo 3) e gere a prévia de novo, ou revise as críticas e marque a confirmação abaixo para prosseguir. A prévia e os arquivos foram mantidos.</p></div>}
+            {resultadoRoa.achados.some((a) => a.severidade === "Alta") && !ciente && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs"><p><strong>Bloqueado · Causa:</strong> {resultadoRoa.achados.filter((a) => a.severidade === "Alta").length} crítica(s) de severidade alta no resultado.</p><p><strong>O que fazer:</strong> corrija a configuração (passo 3) e execute as críticas novamente, ou revise as críticas e marque a confirmação abaixo para prosseguir. O resultado e os arquivos foram mantidos.</p></div>}
             {resultadoRoa.achados.some((a) => a.severidade === "Alta") && <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Revisei as críticas de severidade alta e quero prosseguir para a aprovação</label>}
           </div>}
         </>}
-        {!saida && <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">A prévia ainda não foi gerada. Para executar as críticas e aprovar o resultado, gere-a quando desejar. Avançar até aqui não gera nem salva dados automaticamente.</p>
-          <Button variant="outline" onClick={gerar} disabled={!destino || !juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia para as críticas</Button>
-        </div>}
+        <div className="mt-3 space-y-3">
+          <p className="text-sm text-muted-foreground">A prévia visual é opcional. Esta ação prepara os dados e valida em segundo plano, sem aprovar nem salvar automaticamente.</p>
+          <Button onClick={executarCriticas} disabled={!destino || !juncao.base || lendo || !!ocupado}>{ocupado === "criticas" && <Loader2 className="h-4 w-4 animate-spin" />}{ehRoa ? "Executar críticas" : "Preparar dados para aprovação"}</Button>
+          {etapaValidacao && !erroValidacao && <p role="status" aria-live="polite" className="text-sm text-primary">{etapaValidacao}</p>}
+          {erroValidacao && <p role="alert" className="text-sm text-destructive">{erroValidacao} Os arquivos e configurações foram preservados; tente novamente pelo botão acima.</p>}
+        </div>
       </div>
       <div className={visivel === 5 ? "" : "hidden"}>
         {titulo(5, "Confira o resumo e aprove. O processamento é salvo com histórico e a cópia do layout é preparada.")}
         {destino && <div className="space-y-3">
-          {!saida && <p className="text-sm text-muted-foreground">Gere a prévia no passo 4 antes de aprovar.</p>}
+          {!saida && <p className="text-sm text-muted-foreground">Prepare o resultado no passo 5 antes de aprovar. A prévia visual é opcional.</p>}
           {saida && <ul className="space-y-1 text-xs">
             <li>Aba: {nomeAba(destino.aba)} · Distribuidora: {dist} · Entrega: {entregaSelecionada ? `${entregaSelecionada.referencia} · ${entregaSelecionada.tipo_laudo}` : "Sem entrega"}</li>
             <li>Linhas: {saida.linhas.length} · Campos configurados: {preenchidas} de {destino.colunas.length} · Arquivos: {fontes.length}</li>
@@ -972,7 +998,7 @@ function Formatacao() {
           {entregaId && <label className="m-3 block space-y-2 text-xs"><span>Chaves Aneel para complementar a aba (combinação única)</span><select aria-label="Chaves Aneel para complementar" multiple className={sel} value={chavesPorAba[destino.aba] ?? []} onChange={(e) => setChavesPorAba({ ...chavesPorAba, [destino.aba]: [...e.target.selectedOptions].map((o) => o.value) })}>{destino.colunas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select><p className="text-muted-foreground">Ao complementar uma aba já aprovada, use as mesmas chaves. Valores existentes e linhas anteriores são preservados; conflitos impedem o salvamento.</p></label>}
           {saida && entregaId && duplicidadeChave && <p role="alert" className="mx-3 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs">{duplicidadeChave}</p>}
           {conferencia && <ConferenciaComplemento conferencia={conferencia} ocupado={!!ocupado} onConfirmar={confirmarConferencia} onCancelar={() => setConferencia(null)} />}
-          <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado || !!duplicidadeChave || !!conferencia?.envio}>
+          <Button onClick={aprovar} disabled={!saida || lendo || !!ocupado || (ehRoa && (!resultadoRoa || (resultadoRoa.achados.some(a => a.severidade === "Alta") && !ciente))) || !!duplicidadeChave || !!conferencia?.envio}>
             {ocupado === "salvar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Aprovar e salvar
           </Button>
         </div>}

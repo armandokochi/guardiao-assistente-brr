@@ -5,11 +5,12 @@ import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/validacao-formatacao", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/validacao-formatacao")>(), validarEmSegundoPlano: vi.fn() }));
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(async () => ({ config: undefined })), salvarConfigCriticas: vi.fn() }));
 vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async () => []), listarVersoesDominio: vi.fn(async () => []), salvarTabelaDominio: vi.fn(), importarTabelaDominio: vi.fn(), sugerirLinhasDominio: vi.fn() }));
 vi.mock("@/lib/lote-fracionado.functions", () => ({ obterLoteFracionado: vi.fn(async () => null), criarLoteFracionado: vi.fn(), atualizarGrupoLote: vi.fn() }));
 vi.mock("@/lib/perfis.functions", () => ({ listarPerfis: vi.fn(async () => []), listarVersoesPerfil: vi.fn(async () => []), salvarPerfil: vi.fn() }));
-vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
+vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null, getRouteApi: () => ({ useSearch: () => ({}), useNavigate: () => vi.fn() }) }));
 vi.mock("@/lib/configuracao-de-para.functions", () => ({registrarCatalogo:vi.fn(async()=>({ok:true}))}));
 vi.mock("@/lib/exclusao-processamento.functions", () => ({ previaExclusaoProcessamento: vi.fn(), excluirProcessamento: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -28,6 +29,7 @@ import { lerLayoutArquivo } from "@/lib/layout-aneel";
 import { definicaoPerfilSchema } from "@/lib/perfis";
 import { acrescentarPoliticaSemValor } from "@/lib/sem-valor-roa";
 import origemV4 from "./fixtures/roa-v4-sem-valor-origem.json";
+import { calcularValidacao, validarEmSegundoPlano } from "@/lib/validacao-formatacao";
 import { Route } from "@/routes/formatacao";
 const Formatacao = Route.options.component as ComponentType;
 const fonte = { id: "novo.txt › bens", arquivo: "novo.txt", aba: "bens", colunas: ["ODI", "VALOR"], linhas: [{ ODI: 1, VALOR: 10 }] };
@@ -85,15 +87,39 @@ describe("DE × PARA inicial com IA", () => {
   fireEvent.click(screen.getByRole("button",{name:"Avançar: Críticas"}));
   await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible());
   expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida).toBeFalsy();
-  expect(screen.queryByRole("button",{name:"Executar críticas"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Executar críticas"})).toBeEnabled();
   expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
-  fireEvent.click(screen.getByRole("button",{name:"Gerar prévia para as críticas"}));
-  await waitFor(()=>expect(screen.getByRole("button",{name:"Executar críticas"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Executar críticas"}));
+  await waitFor(()=>expect(screen.getByText("Validação concluída. Nenhum processamento foi salvo.")).toBeVisible());
+  expect(validarEmSegundoPlano).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("table",{name:"Prévia do resultado"})).not.toBeInTheDocument();
   expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida?.linhas.length).toBeGreaterThan(0);
   expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible();
+  expect(screen.getByRole("region",{name:"Resultado das críticas"})).toBeVisible();
+  const confirmarAlta = screen.queryByLabelText("Revisei as críticas de severidade alta e quero prosseguir para a aprovação");
+  if (confirmarAlta) {
+   expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
+   fireEvent.click(confirmarAlta);
+  }
+  expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 6 · Aprovar e salvar"})).toBeVisible());
+  expect(screen.getByRole("button",{name:"Aprovar e salvar"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:"Voltar"}));
+  fireEvent.change(screen.getByLabelText("Tabela de natureza"), { target: { value: "um" } });
+  await waitFor(()=>expect(screen.queryByRole("region",{name:"Resultado das críticas"})).not.toBeInTheDocument());
   expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
+  vi.mocked(validarEmSegundoPlano).mockRejectedValueOnce(new Error("Falha simulada na validação"));
+  fireEvent.click(screen.getByRole("button",{name:"Executar críticas"}));
+  await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent("Falha simulada na validação"));
+  expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
+  expect(screen.queryByRole("region",{name:"Resultado das críticas"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Aprovar e salvar"})).toBeDisabled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
   expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Voltar"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 4 · Prévia"})).toBeVisible());
+  expect(screen.queryByRole("table",{name:"Prévia do resultado"})).not.toBeInTheDocument();
  });
  it("recupera a proposta vigente após falha de carregamento por tentativa explícita", async () => {
   mudarContexto({passo:2});
@@ -149,7 +175,7 @@ describe("DE × PARA inicial com IA", () => {
   expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
   expect(salvarProcessamento).not.toHaveBeenCalled();
   expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button",{name:"Gerar prévia para as críticas"}));
+  fireEvent.click(screen.getByRole("button",{name:"Preparar dados para aprovação"}));
   await waitFor(()=>expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida).toBeTruthy());
   expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible();
   expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeEnabled();
@@ -210,4 +236,4 @@ describe("DE × PARA inicial com IA", () => {
 });
 
 // A confirmação de IA é testada em passos-formatacao.test.tsx; aqui ela já foi aceita nesta sessão.
-beforeEach(() => { vi.spyOn(window,"confirm").mockReturnValue(true); window.sessionStorage.setItem("guardiao-ia-confirmada", "1"); });
+beforeEach(() => { vi.mocked(validarEmSegundoPlano).mockImplementation(async (e, progresso) => calcularValidacao(e, progresso)); vi.spyOn(window,"confirm").mockReturnValue(true); window.sessionStorage.setItem("guardiao-ia-confirmada", "1"); });
