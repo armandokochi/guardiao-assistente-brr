@@ -4,6 +4,7 @@ import type { AbaLayout } from "./layout-aneel";
 import { lerEstrutura, frentesLayout, valorFixoModelo } from "./layout-aneel";
 import { paraSerialData, tipoDeFormato } from "./tipos-saida";
 import { valorEscritaROA } from "./tipos-saida-roa";
+import { valorExportacaoRoa, type PoliticasSemValor } from "./sem-valor-roa";
 import { formatosDataExportacao } from "./criticas-config";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -20,13 +21,13 @@ export type ProgressoLayout = { feitas: number; total: number };
 /** Patch only worksheet XML inside a copy of the original XLSX; keep every other ZIP part intact. Browser event only. */
 /** Formatos de data por aba e coluna (código de formato do Excel); a célula continua sendo data real. */
 export type FormatosData = Record<string, Record<string, string>>;
-export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[] = ["5A"], formatosData?: FormatosData) {
-  const it = gerarLayout(modelo, layout, dados, quadrosFixos, formatosData ?? formatosDataPadrao(layout));
+export function preencherLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[] = ["5A"], formatosData?: FormatosData, politicasSemValor: PoliticasSemValor = {}) {
+  const it = gerarLayout(modelo, layout, dados, quadrosFixos, formatosData ?? formatosDataPadrao(layout), politicasSemValor);
   for (;;) { const r = it.next(); if (r.done) return r.value; }
 }
 /** Mesma gravação, em fatias: devolve o controle à tela entre fatias e informa o progresso. */
-export async function preencherLayoutAsync(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, opcoes: { quadrosFixos?: string[]; progresso?: (p: ProgressoLayout) => void; formatosData?: FormatosData | undefined } = {}) {
-  const it = gerarLayout(modelo, layout, dados, opcoes.quadrosFixos ?? ["5A"], opcoes.formatosData ?? formatosDataPadrao(layout));
+export async function preencherLayoutAsync(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, opcoes: { quadrosFixos?: string[]; progresso?: (p: ProgressoLayout) => void; formatosData?: FormatosData | undefined; politicasSemValor?: PoliticasSemValor | undefined } = {}) {
+  const it = gerarLayout(modelo, layout, dados, opcoes.quadrosFixos ?? ["5A"], opcoes.formatosData ?? formatosDataPadrao(layout), opcoes.politicasSemValor);
   for (;;) {
     const r = it.next();
     if (r.done) { const total = Object.values(dados).reduce((t, l) => t + l.length, 0); opcoes.progresso?.({ feitas: total, total }); return r.value; }
@@ -37,7 +38,7 @@ export async function preencherLayoutAsync(modelo: Uint8Array, layout: AbaLayout
 const FATIA = 2000;
 /** Sem configuração informada: padrão do ROA (DT_LCMTO em aaaa/mm/dd). */
 const formatosDataPadrao = (layout: AbaLayout[]) => formatosDataExportacao(null, layout);
-function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[], formatosData: FormatosData = {}): Generator<ProgressoLayout, Uint8Array> {
+function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, quadrosFixos: string[], formatosData: FormatosData = {}, politicasSemValor: PoliticasSemValor = {}): Generator<ProgressoLayout, Uint8Array> {
   const totalLinhas = layout.reduce((t, a) => t + (dados[a.aba]?.length ?? 0), 0);
   let feitas = 0;
   const zip = unzipSync(modelo);
@@ -215,11 +216,14 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
         const cels: [number, string][] = [];
         (area?.colunas ?? a.colunas).forEach((c, j) => {
           let valor = linha[c.codigo];
+          const semDado = valor == null || typeof valor === "string" && valor.trim() === "";
+          const valorPolitica = valorExportacaoRoa(a.aba, c.codigo, valor, politicasSemValor[a.aba]);
           const col = area?.indices[j] ?? cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
           if (fixa && (area ? area.colunasFixas.includes(c.codigo) : colunasFixas.has(col))) return;
+          valor = valorPolitica;
           if (valor == null || String(valor).trim() === "") return;
           const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
-          valor = valorEscritaROA(a.aba, c.codigo, valor, ref);
+          valor = semDado && valorPolitica === "N/A" ? valorPolitica : valorEscritaROA(a.aba, c.codigo, valor, ref);
           const estilo = estiloColuna.get(col);
           if (valor instanceof Date || typeof valor === "string" && estiloData.has(estilo ?? "")) { const serial = paraSerialData(valor); if (serial !== null) valor = serial; }
           const sAttr = estilo ? ` s="${estilo}"` : "";
@@ -241,6 +245,8 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
       const indiceCelulas = celulas(row);
       (area?.colunas ?? a.colunas).forEach((c, j) => {
         let valor = linha[c.codigo];
+          const semDado = valor == null || typeof valor === "string" && valor.trim() === "";
+          const valorPolitica = valorExportacaoRoa(a.aba, c.codigo, valor, politicasSemValor[a.aba]);
         const col = area?.indices[j] ?? cols[j]; if (col === undefined || col < 0) throw new Error(`Coluna ${c.codigo} não encontrada.`);
         if (fixa && (area ? area.colunasFixas.includes(c.codigo) : colunasFixas.has(col))) return;
         const ref = XLSX.utils.encode_cell({ r: numero - 1, c: col });
@@ -250,6 +256,7 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
           if (valor != null && String(valor).trim() !== "") throw new Error(`O campo ${a.aba}!${ref} contém uma fórmula do modelo. Revise o destino antes de substituir.`);
           return;
         }
+        valor = valorPolitica;
         if (valor == null || String(valor).trim() === "") {
           if (cell) { while (cell.firstChild) cell.removeChild(cell.firstChild); cell.removeAttribute("t"); }
           return;
@@ -265,7 +272,7 @@ function* gerarLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<str
         while (cell.firstChild) cell.removeChild(cell.firstChild);
         const fmtCol = formatoColuna.get(col);
         if (fmtCol) { const e = estiloComFormato(cell.getAttribute("s") ?? undefined, fmtCol); if (e) cell.setAttribute("s", e); }
-        valor = valorEscritaROA(a.aba, c.codigo, valor, ref);
+        valor = semDado && valorPolitica === "N/A" ? valorPolitica : valorEscritaROA(a.aba, c.codigo, valor, ref);
         // Datas: gravadas como serial numérico no formato de data da célula do modelo.
         if (valor instanceof Date || typeof valor === "string" && estiloData.has(cell.getAttribute("s") ?? "")) {
           const serial = paraSerialData(valor);

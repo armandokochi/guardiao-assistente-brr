@@ -1,7 +1,7 @@
 import { ativacaoT10Permitida, criarT10Schema, definicaoPerfilSchema, salvarPerfilSchema, selecionarT10Schema, validacaoT10Schema, validacaoT13Schema, type Perfil, type VersaoPerfil } from "./perfis";
 import { criarDefinicaoT10, NOME_PERFIL_ROA, PERFIL_ROA_PADRAO } from "./perfil-roa-padrao";
 import evidenciaT10 from "@/test/fixtures/conformidade-roa-relatorio-t10.json";
-import { destinoRetornoRegistrado, eventoPerfilSchema, selecionarRegistradaSchema, validacaoTiposPerfilSchema } from "./perfis-ativacao";
+import { destinoRetornoRegistrado, eventoPerfilSchema, selecionarRegistradaSchema, validacaoTiposPerfilSchema, validacaoSemValorPerfilSchema } from "./perfis-ativacao";
 
 async function acesso() {
   const { exigirEquipe } = await import("./configuracao-de-para.server");
@@ -38,7 +38,7 @@ export async function lerVersoesPerfil(perfilId: string) {
   const { db } = await acesso();
   const { data, error } = await db.from("perfis_configuracao_versoes").select("versao,criado_por,motivo,created_at,definicao,estado,origem_versao,validacao").eq("perfil_id", perfilId).order("versao", { ascending: false }).limit(50);
   if (error) throw new Error("Não foi possível carregar o histórico do perfil.");
-  return (data ?? []).flatMap((v): VersaoPerfil[] => { const d = definicaoPerfilSchema.safeParse(v.definicao); const validacao = validacaoT10Schema.safeParse(v.validacao); const t13 = validacaoT13Schema.safeParse(v.validacao); const tipos = validacaoTiposPerfilSchema.safeParse(v.validacao); return d.success ? [{ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, definicao: d.data, estado: v.estado, origemVersao: v.origem_versao, validacao: validacao.success ? validacao.data : null, ...(t13.success ? { validacaoT13: t13.data } : {}), ...(tipos.success ? { validacaoTipos: tipos.data } : {}) }] : []; });
+  return (data ?? []).flatMap((v): VersaoPerfil[] => { const d = definicaoPerfilSchema.safeParse(v.definicao); const validacao = validacaoT10Schema.safeParse(v.validacao); const t13 = validacaoT13Schema.safeParse(v.validacao); const tipos = validacaoTiposPerfilSchema.safeParse(v.validacao); const semValor = validacaoSemValorPerfilSchema.safeParse(v.validacao); return d.success ? [{ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, definicao: d.data, estado: v.estado, origemVersao: v.origem_versao, validacao: validacao.success ? validacao.data : null, ...(t13.success ? { validacaoT13: t13.data } : {}), ...(tipos.success ? { validacaoTipos: tipos.data } : {}), ...(semValor.success ? { validacaoSemValor: semValor.data } : {}) }] : []; });
 }
 
 /** Nova versão por compare-and-swap; versões anteriores ficam no histórico. */
@@ -127,7 +127,7 @@ export async function selecionarVersaoRegistrada(input: unknown) {
   let resultado;
   if (d.acao === "ativar") {
     destino = d.destino;
-    resultado = await db.rpc("ativar_versao_perfil_registrada", { p_perfil: d.perfilId, p_esperada: d.versaoAnterior, p_destino: destino, p_confirmado: d.confirmado, p_quem: quem, p_motivo: d.motivo });
+    resultado = await db.rpc(d.destino === 5 ? "ativar_politica_sem_valor_roa" : "ativar_versao_perfil_registrada", { p_perfil: d.perfilId, p_esperada: d.versaoAnterior, p_destino: destino, p_confirmado: d.confirmado, p_quem: quem, p_motivo: d.motivo });
   } else {
     const evento = (await lerEventosComDb(db, d.perfilId))[0];
     const anterior = destinoRetornoRegistrado(d.versaoAnterior, evento);

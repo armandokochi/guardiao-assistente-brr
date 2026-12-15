@@ -1,3 +1,4 @@
+import { politicaDoMapa } from "@/lib/sem-valor-roa";
 import { ResumoConfiguracao } from "@/components/ResumoConfiguracao";
 import { rotuloPeriodo } from "@/lib/periodo-entrega";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
@@ -554,7 +555,7 @@ function Formatacao() {
       const nomeBase = /^ROA$/i.test(destino.aba) ? "razao-analitico" : `${nome.replace(/[^\w-]+/g, "_")}_ANEEL`;
       const fracionado = !!lote && /^ROA$/i.test(destino.aba);
       if (fracionado && !preparado) { const ls = dados[destino.aba] ?? []; const partes = partesExportacao(ls, nomeBase, linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba)); let vl = 0; for (const l of ls) { const n = Number(l["VL_TOT"]); if (Number.isFinite(n)) vl += n; } const erroIde = validarIdeContinuo(partes) ?? validarSomaPartes(partes, { linhas: ls.length, vlTot: vl }); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde} O download não foi liberado.`); }
-      const arquivos = fracionado && preparado ? await gerarArquivosPorFluxo(modelo, preparado.layout, preparado.fontes, nomeBase, preparado.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout (parte a parte)", feitas, total, inicio: inicioGeracao }), porArquivo: linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba), formatosData: formatosDataExportacao(layout?.criticas_config ?? null, preparado.layout), validar: { aba: destino.aba } }) : await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba) : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo));
+      const arquivos = fracionado && preparado ? await gerarArquivosPorFluxo(modelo, preparado.layout, preparado.fontes, nomeBase, preparado.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout (parte a parte)", feitas, total, inicio: inicioGeracao }), porArquivo: linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba), formatosData: formatosDataExportacao(layout?.criticas_config ?? null, preparado.layout), validar: { aba: destino.aba } }) : await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba) : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo), preparado ? Object.fromEntries(preparado.fontes.map(f => [f.aba, f.politicaSemValor])) : { [destino.aba]: politicaDoMapa(mapa) });
       const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
@@ -918,6 +919,7 @@ function Formatacao() {
         <Card className="mt-6 overflow-x-auto p-2">
           <p className="p-3 text-sm text-muted-foreground">
             Prévia: {Math.min(20, saida.linhas.length)} de {saida.linhas.length} linhas.
+            {mapa.some(m=>m.semValorSaida)&&<span className="block text-primary">Política N/A/Vazio do perfil · aplicada à prévia e aos novos downloads. Cálculos e críticas usam os valores originais.</span>}
             {mapa.some(m=>m.semValorPrevia)&&<span className="block text-primary">Proposta N/A/Vazio baseada na v4 · somente prévia. Cálculos, críticas, downloads e versões salvas permanecem com os valores originais.</span>}
             {saida.semLigacao > 0 && <span className="text-destructive"> {saida.semLigacao} linhas sem correspondência em alguma planilha ligada.</span>}
             {!!saida.filtradas && <span className="text-muted-foreground"> {saida.filtradas} linhas da base excluídas pelos filtros.</span>}
@@ -927,7 +929,7 @@ function Formatacao() {
           {saida.avisos?.map((aviso) => <p key={aviso} className="px-3 pb-2 text-xs text-destructive">{aviso}</p>)}
           {!!saida.semMapeamento?.length && <div className="px-3 pb-3"><AlertaSemMapeamento itens={saida.semMapeamento} tabelas={dominios.data ?? []} /></div>}
           <Table aria-label="Prévia do resultado">
-            <TableHeader><TableRow>{destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}{mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia&&<span className="block text-xs font-normal">Sem dado: {mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia}</span>}</TableHead>)}</TableRow></TableHeader>
+            <TableHeader><TableRow>{destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}{(mapa.find(m=>m.codigo===c.codigo)?.semValorSaida ?? mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia)&&<span className="block text-xs font-normal">Sem dado: {(mapa.find(m=>m.codigo===c.codigo)?.semValorSaida ?? mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia)}</span>}</TableHead>)}</TableRow></TableHeader>
             <TableBody>
               {saida.linhas.slice(0, 20).map((l, i) => <TableRow key={i}>{destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(valorCampoPrevia(destino.aba, mapa.find((m) => m.codigo === c.codigo), l[c.codigo]), mapa.find((m) => m.codigo === c.codigo)?.tipoSaida ?? tipoSugerido(c))}</TableCell>)}</TableRow>)}
             </TableBody>
@@ -1007,7 +1009,7 @@ function Formatacao() {
           <p className="text-sm font-medium">Processamento antigo · {antigo.nome}</p>
           <p className="my-2 text-xs text-muted-foreground">{nomeAba(antigo.destino.aba)} · {antigo.layoutNome} · {antigo.linhas.length} linhas. Resultado salvo; arquivos originais precisam ser reenviados. Nenhum registro será sobrescrito.</p>
           <div className="mb-3 flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => baixarAneel(antigo.destino, antigo.linhas, `Processamento_${antigo.id}_ANEEL.xlsx`)}>Baixar resultado salvo</Button>
+            <Button variant="outline" onClick={() => baixarAneel(antigo.destino, antigo.linhas, `Processamento_${antigo.id}_ANEEL.xlsx`, politicaDoMapa(antigo.mapa))}>Baixar resultado salvo</Button>
             <Button disabled={!fontes.length || lendo || !!ocupado} onClick={reaproveitarAntigo}>Reaproveitar configurações</Button>
             <Button variant="ghost" onClick={() => setAntigo(null)}>Fechar revisão</Button>
           </div>
@@ -1017,8 +1019,8 @@ function Formatacao() {
             {antigo.mapa.map((m) => <p key={m.codigo} className="text-xs">{m.codigo}: {m.calculo ? descreverCalculo(m.calculo) : m.origem ? `${m.origem.fonte} · ${m.origem.coluna}` : "Sem origem"}</p>)}
           </details>
           <p className="my-2 text-xs text-muted-foreground">Prévia do resultado salvo: {Math.min(20, antigo.linhas.length)} de {antigo.linhas.length} linhas.</p>
-          <Table><TableHeader><TableRow>{antigo.destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}{mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia&&<span className="block text-xs font-normal">Sem dado: {mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia}</span>}</TableHead>)}</TableRow></TableHeader>
-            <TableBody>{antigo.linhas.slice(0, 20).map((linha, i) => <TableRow key={i}>{antigo.destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(linha[c.codigo], tipoSugerido(c))}</TableCell>)}</TableRow>)}</TableBody>
+          <Table><TableHeader><TableRow>{antigo.destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}{antigo.mapa.find(m=>m.codigo===c.codigo)?.semValorSaida&&<span className="block text-xs font-normal">Sem dado: {antigo.mapa.find(m=>m.codigo===c.codigo)?.semValorSaida}</span>}</TableHead>)}</TableRow></TableHeader>
+            <TableBody>{antigo.linhas.slice(0, 20).map((linha, i) => <TableRow key={i}>{antigo.destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(valorCampoPrevia(antigo.destino.aba, antigo.mapa.find(m=>m.codigo===c.codigo), linha[c.codigo]), tipoSugerido(c))}</TableCell>)}</TableRow>)}</TableBody>
           </Table>
         </Card>
       )}

@@ -218,6 +218,13 @@
       "when": 1797295376060,
       "tag": "0030_periodo_entregas",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797300517924,
+      "tag": "0031_politica_sem_valor_roa_v5",
+      "breakpoints": true
     }
   ]
 }

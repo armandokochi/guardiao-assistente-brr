@@ -20,3 +20,5 @@ export type ValidacaoTiposPerfil = z.infer<typeof validacaoTiposPerfilSchema>;
 export function destinoRetornoRegistrado(vigente: number, evento: EventoPerfil | undefined): number | null {
   return evento?.tipo === "ativacao" && evento.versao_ativada === vigente ? evento.versao_anterior : null;
 }
+export const validacaoSemValorPerfilSchema = validacaoTiposPerfilSchema.omit({ tipo: true }).extend({ tipo: z.literal("sem_valor_roa"), ausenciasVerificadas: z.literal(25), origemHash: z.string() });
+export type ValidacaoSemValorPerfil = z.infer<typeof validacaoSemValorPerfilSchema>;

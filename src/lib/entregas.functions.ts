@@ -204,16 +204,17 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     if (!abas.length) throw new Error("Habilite pelo menos uma aba para preparar ou concluir a entrega.");
     const fs = await lerFrentesModelo(l.arquivo_path, original);
     const layout = original.map((a) => ({ ...a, colunas: fs[a.aba]?.[0]?.colunas ?? a.colunas }));
-    const { data: ps, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,dados_path,layout_id,cobertura").is("excluido_em", null).eq("entrega_id", data.id);
+    const { data: ps, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,dados_path,layout_id,cobertura,mapeamento").is("excluido_em", null).eq("entrega_id", data.id);
     if (error) throw new Error("Não foi possível ler os preenchimentos.");
     const { escolherPorAba } = await import("./entregas");
     const selecionados = escolherPorAba((ps ?? []).filter(p => abas.includes(p.aba)).map((p) => ({ ...p, achados: 0, pendentes: 0 })), (e.escolhas ?? {}) as Record<string, string>);
-    const fontes: { aba: string; url: string; partes?: string[] }[] = [];
+    const { politicaDoMapa } = await import("./sem-valor-roa");
+    const fontes: { aba: string; url: string; partes?: string[]; politicaSemValor: import("./sem-valor-roa").PoliticaSemValor }[] = [];
     const procs: (ProcEntrega & { cobertura: Cobertura | null })[] = [];
     for (const p of selecionados.values()) {
       const original = ps?.find((x) => x.id === p.id), aba = layout.find((a) => a.aba === p.aba);
       if (!aba || !original?.dados_path || original.layout_id !== e.layout_id) throw new Error("Preenchimento incompatível com o layout da entrega.");
-      fontes.push({ aba: p.aba, ...(await linksLinhas(original.dados_path)) });
+      fontes.push({ aba: p.aba, ...(await linksLinhas(original.dados_path)), politicaSemValor: politicaDoMapa(original.mapeamento) });
       const cobertura = original.cobertura as unknown as Cobertura | null;
       const esperadas = fs[p.aba]?.map((f) => f.nome) ?? ["Principal"];
       const compativel = cobertura?.frentesEsperadas?.join("\u001f") === esperadas.join("\u001f") && (fs[p.aba] ?? []).every((f) => {

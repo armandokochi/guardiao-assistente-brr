@@ -2,7 +2,7 @@ import { z } from "zod";
 import { colunaDerivadaSchema, filtroBaseSchema, itemMapaSchema, ligacaoSchema, paresLigacao, type Fonte, type ItemMapa, type Juncao } from "./formatacao";
 import { CAMPO_ANEEL, referenciasRegra, remapearRegra, type Regra } from "./regras-campo";
 import type { AbaLayout } from "./layout-aneel";
-import type { ValidacaoTiposPerfil } from "./perfis-ativacao";
+import type { ValidacaoSemValorPerfil, ValidacaoTiposPerfil } from "./perfis-ativacao";
 import { indicacaoSemValorRoa } from "./sem-valor-roa";
 
 /** Papel de cada arquivo no perfil. */
@@ -48,7 +48,7 @@ export type ValidacaoT10 = z.infer<typeof validacaoT10Schema>;
 /** T13 evidence is distinct from immutable T10 validation and never authorizes activation. */
 export const validacaoT13Schema = validacaoT10Schema.omit({ t10Hash: true }).extend({ tipo: z.literal("T13"), destinoHash: z.string(), celulas: z.array(z.object({ perfil: z.string(), campo: z.string(), texto: z.number(), numero: z.number(), vazio: z.number(), amostras: z.string() })).optional() });
 export type ValidacaoT13 = z.infer<typeof validacaoT13Schema>;
-export type VersaoPerfil = { versao: number; criadoPor: string; motivo: string; criadoEm: string; definicao: DefinicaoPerfil; estado: string; origemVersao: number | null; validacao: ValidacaoT10 | null; validacaoT13?: ValidacaoT13; validacaoTipos?: ValidacaoTiposPerfil };
+export type VersaoPerfil = { versao: number; criadoPor: string; motivo: string; criadoEm: string; definicao: DefinicaoPerfil; estado: string; origemVersao: number | null; validacao: ValidacaoT10 | null; validacaoT13?: ValidacaoT13; validacaoTipos?: ValidacaoTiposPerfil; validacaoSemValor?: ValidacaoSemValorPerfil };
 export const criarT10Schema = z.object({ perfilId: z.string().uuid(), versaoAnterior: z.number().int().positive() });
 export const selecionarT10Schema = criarT10Schema.extend({ destino: z.number().int().positive(), confirmado: z.literal(true), retorno: z.boolean() });
 
@@ -140,7 +140,7 @@ export function aplicarPerfil(nomePerfil: string, d: DefinicaoPerfil, rec: Recon
     const origem = p.origem ? { fonte: trocar(p.origem), coluna: p.origem.coluna } : null;
     if (faltasCampo.length) { faltasCampo.forEach((m) => faltas.add(`${c.codigo}: ${m}`)); return { codigo: c.codigo, origem: null, justificativa: `Pendente (perfil ${nomePerfil}): ${faltasCampo.join("; ")}.` }; }
     configurados++;
-    return { codigo: c.codigo, origem: regra ? null : origem, ...(regra ? { regra } : {}), ...(p.tipoSaida ? { tipoSaida: p.tipoSaida } : {}), propostaPerfil: true, revisado: false, justificativa: `Proposta do perfil ${nomePerfil}${p.justificativa ? `: ${p.justificativa}` : ""}`.slice(0, 1000) };
+    return { codigo: c.codigo, origem: regra ? null : origem, ...(regra ? { regra } : {}), ...(p.tipoSaida ? { tipoSaida: p.tipoSaida } : {}), ...(p.semValorSaida ? { semValorSaida: p.semValorSaida } : {}), propostaPerfil: true, revisado: false, justificativa: `Proposta do perfil ${nomePerfil}${p.justificativa ? `: ${p.justificativa}` : ""}`.slice(0, 1000) };
   });
   return { juncao, mapa: mapa.map(m => { const semValorPrevia = indicacaoSemValorRoa(nomePerfil, destino.aba, m.codigo); return semValorPrevia ? { ...m, semValorPrevia } : m; }), configurados, total: destino.colunas.length, faltas: [...faltas], base: baseId };
 }

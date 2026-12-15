@@ -67,8 +67,8 @@ export function ControleVersaoRegistrada({ perfil, versoes, eventos }: { perfil:
   const [acao, setAcao] = useState<{ tipo: "ativar" | "retornar"; esperada: number; destino: number; eventoId?: string } | null>(null);
   const [confirmado, setConfirmado] = useState(false), [motivo, setMotivo] = useState("");
   const ultimo = eventos[0], anterior = destinoRetornoRegistrado(perfil.versao, ultimo);
-  const alvo = versoes.find(v => v.versao === 4 && v.versao !== perfil.versao);
-  const evid = alvo?.validacaoTipos;
+  const alvo = versoes.find(v => v.versao === 5 && perfil.versao === 4 && v.validacaoSemValor) ?? versoes.find(v => v.versao === 4 && perfil.versao !== 5 && v.versao !== perfil.versao);
+  const evid = alvo?.validacaoSemValor ?? alvo?.validacaoTipos;
   const evidenciaDisponivel = !!evid?.suiteVerde && evid.celulasV4.length === 32 && evid.gabaritos.some(g => g.versao === alvo?.versao && g.antes === 100 && g.relido === 100 && g.linhas === 2786);
   const mudanca = useMutation({ mutationFn: () => {
     if (!acao || !confirmado || motivo.trim().length < 3) throw new Error("Confirmação e motivo obrigatórios.");

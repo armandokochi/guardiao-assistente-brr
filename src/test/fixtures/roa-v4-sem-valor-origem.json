@@ -1,0 +1,1216 @@
+{
+  "aba": "ROA",
+  "campos": [
+    {
+      "regra": {
+        "passos": [
+          {
+            "tipo": "sequencia"
+          }
+        ]
+      },
+      "codigo": "IDE_RO_ANALITICO",
+      "origem": null,
+      "justificativa": "Sequência 1..n."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "codcps"
+            },
+            "tipo": "valor"
+          }
+        ]
+      },
+      "codigo": "CD_ODI",
+      "origem": null,
+      "justificativa": "codcps."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "subodi_perfil"
+            },
+            "tipo": "valor"
+          }
+        ]
+      },
+      "codigo": "CD_SUBODI",
+      "origem": null,
+      "justificativa": "codreg_ano & \"-\" & codobra."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "codarea_lct"
+            },
+            "tipo": "valor"
+          }
+        ]
+      },
+      "codigo": "CD_CLS_CUSTO",
+      "origem": null,
+      "justificativa": "codarea_lct."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "cod_material"
+            },
+            "tipo": "valor"
+          },
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "dsccpm_his_lct"
+            },
+            "tipo": "regex",
+            "grupo": 1,
+            "padrao": "^2/(\\d+)",
+            "seVazio": true
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "COD_ITEM",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: COD_ITEM somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. coalesce(cod_material, número após 2/ em dsccpm_his_lct); só NG 1/2."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "tipo": "dominio",
+            "chaves": [
+              {
+                "tipo": "coluna",
+                "fonte": "movimento-obra-odi",
+                "coluna": "codntz_lct_lct"
+              }
+            ],
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "codntz_lct_lct"
+                },
+                "valor": "11",
+                "operador": "diferente"
+              }
+            ],
+            "tabelaId": "",
+            "tabelaNome": "Natureza x NG/CA",
+            "colunaResultado": "CD_NG",
+            "rastrearPremissa": true
+          },
+          {
+            "tipo": "condicional",
+            "casos": [
+              {
+                "condicoes": [
+                  {
+                    "de": {
+                      "tipo": "coluna",
+                      "fonte": "movimento-obra-odi",
+                      "coluna": "local_quantidade"
+                    },
+                    "valor": "UC",
+                    "operador": "igual"
+                  }
+                ],
+                "resultado": {
+                  "tipo": "constante",
+                  "valor": 1
+                }
+              },
+              {
+                "condicoes": [
+                  {
+                    "de": {
+                      "tipo": "coluna",
+                      "fonte": "movimento-obra-odi",
+                      "coluna": "local_quantidade"
+                    },
+                    "valor": "COM",
+                    "operador": "igual"
+                  }
+                ],
+                "resultado": {
+                  "tipo": "constante",
+                  "valor": 2
+                }
+              }
+            ],
+            "senao": {
+              "tipo": "constante",
+              "valor": null
+            },
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "codntz_lct_lct"
+                },
+                "valor": "11",
+                "operador": "igual"
+              }
+            ]
+          }
+        ]
+      },
+      "codigo": "CD_NG",
+      "origem": null,
+      "justificativa": "T10: Natureza x NG/CA por codntz_lct_lct; chave exata prevalece sobre \"*\". Natureza 11 mantém UC/COM. Naturezas sem NG retornam vazio com contagem/valor; não excluem linhas."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "dsccpm_his_lct"
+            },
+            "tipo": "regex",
+            "grupo": 1,
+            "padrao": "(NAT\\.18\\d)",
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "codntz_lct_lct"
+                },
+                "valor": "62",
+                "operador": "igual"
+              }
+            ],
+            "ignorarCaixa": true
+          },
+          {
+            "tipo": "limpeza",
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "codntz_lct_lct"
+                },
+                "valor": "62",
+                "operador": "igual"
+              }
+            ],
+            "operacao": "maiusculas"
+          },
+          {
+            "tipo": "dominio",
+            "chaves": [
+              {
+                "tipo": "atual"
+              }
+            ],
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "codntz_lct_lct"
+                },
+                "valor": "62",
+                "operador": "igual"
+              },
+              {
+                "de": {
+                  "tipo": "atual"
+                },
+                "operador": "preenchido"
+              }
+            ],
+            "tabelaId": "",
+            "tabelaNome": "Natureza x NG/CA",
+            "colunaResultado": "CD_CA",
+            "rastrearPremissa": true
+          },
+          {
+            "tipo": "constante",
+            "valor": 5,
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "codntz_lct_lct"
+                },
+                "valor": "62",
+                "operador": "igual"
+              }
+            ],
+            "seVazio": true
+          },
+          {
+            "tipo": "dominio",
+            "chaves": [
+              {
+                "tipo": "coluna",
+                "fonte": "movimento-obra-odi",
+                "coluna": "codntz_lct_lct"
+              }
+            ],
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "codntz_lct_lct"
+                },
+                "valor": "62",
+                "operador": "diferente"
+              }
+            ],
+            "tabelaId": "",
+            "tabelaNome": "Natureza x NG/CA",
+            "colunaResultado": "CD_CA",
+            "rastrearPremissa": true
+          }
+        ]
+      },
+      "codigo": "CD_CA",
+      "origem": null,
+      "justificativa": "T10: Natureza x NG/CA; NAT.181–NAT.185 do complemento só na natureza 62; chave exata prevalece sobre \"*\". Demais passos, inclusive fallback CA 5 e seus avisos, preservados."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "tipo": "constante",
+            "valor": null
+          }
+        ]
+      },
+      "codigo": "FLG_PLPT",
+      "origem": null,
+      "justificativa": "Sempre vazio."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "qtdund_fsc_lct"
+            },
+            "tipo": "valor",
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "Campo Aneel",
+                  "coluna": "CD_NG"
+                },
+                "valor": "1;2",
+                "operador": "igual"
+              }
+            ]
+          },
+          {
+            "tipo": "sinal",
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "Campo Aneel",
+                  "coluna": "CD_NG"
+                },
+                "valor": "1;2",
+                "operador": "igual"
+              }
+            ],
+            "indicador": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "inddeb_crd_lct"
+            },
+            "negativos": "C",
+            "positivos": "D"
+          },
+          {
+            "tipo": "constante",
+            "valor": 0,
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "Campo Aneel",
+                  "coluna": "CD_NG"
+                },
+                "valor": "1;2",
+                "operador": "diferente"
+              }
+            ]
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2;3;4;5;6",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "QTD",
+      "origem": null,
+      "justificativa": "T13: QTD usa valor × sinal atual só em NG 1/2; zero numérico só em NG 3/4/5/6; NG vazio ou inexistente deixa nulo."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "tipo": "dominio",
+            "chaves": [
+              {
+                "tipo": "coluna",
+                "fonte": "movimento-obra-odi",
+                "coluna": "tuc"
+              },
+              {
+                "tipo": "coluna",
+                "fonte": "movimento-obra-odi",
+                "coluna": "tb"
+              },
+              {
+                "tipo": "coluna",
+                "fonte": "movimento-obra-odi",
+                "coluna": "a2"
+              }
+            ],
+            "quando": [
+              {
+                "de": {
+                  "tipo": "coluna",
+                  "fonte": "movimento-obra-odi",
+                  "coluna": "tuc"
+                },
+                "operador": "preenchido"
+              }
+            ],
+            "tabelaId": "",
+            "tabelaNome": "Unidade de Medida",
+            "colunaResultado": "UNIDADE",
+            "rastrearPremissa": true
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "UNIDADE",
+      "origem": null,
+      "justificativa": "T13: UNIDADE somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. T10: Unidade de Medida por (tuc, tb de 2 dígitos, a2 de 2 dígitos ou \"*\"). A linha mais exata prevalece; a tabela prevalece sobre dscund_med_uc. Premissa só de linhas encontradas (COM sem atributos: UN; TUC 190: M). Sem correspondência: vazio."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "vallct_lct"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "sinal",
+            "indicador": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "inddeb_crd_lct"
+            },
+            "negativos": "C",
+            "positivos": "D"
+          }
+        ]
+      },
+      "codigo": "VL_TOT",
+      "origem": null,
+      "justificativa": "vallct_lct × sinal (D = +1, C = −1)."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "ano": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "anoctz_lct"
+            },
+            "dia": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "diactz_lct"
+            },
+            "mes": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "mesctz_lct"
+            },
+            "tipo": "data"
+          }
+        ]
+      },
+      "codigo": "DT_LCMTO",
+      "origem": null,
+      "tipoSaida": "data",
+      "justificativa": "data(anoctz_lct, mesctz_lct, diactz_lct)."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "tipo": "constante",
+            "valor": null
+          }
+        ]
+      },
+      "codigo": "CD_PEDIDO",
+      "origem": null,
+      "justificativa": "Sempre vazio."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "chave_primaria"
+            },
+            "tipo": "valor"
+          }
+        ]
+      },
+      "codigo": "TXT_DOC",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "chave_primaria."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "numtip_ist"
+            },
+            "tipo": "valor"
+          }
+        ]
+      },
+      "codigo": "NR_TI",
+      "origem": null,
+      "justificativa": "numtip_ist."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "tuc"
+            },
+            "tipo": "valor"
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "NR_TUC",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: NR_TUC somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. tuc."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "tb"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "zeros",
+            "parametro": 2
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "NR_A1",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: NR_A1 somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. tb com 2 dígitos (atributo A1); só NG 1/2."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "a2"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "zeros",
+            "parametro": 2
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "NR_A2",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: NR_A2 somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. a2 com 2 dígitos (atributo A2); só NG 1/2."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "a3"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "zeros",
+            "parametro": 2
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "NR_A3",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: NR_A3 somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. a3 com 2 dígitos (atributo A3); só NG 1/2."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "a4"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "zeros",
+            "parametro": 2
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "NR_A4",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: NR_A4 somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. a4 com 2 dígitos (atributo A4); só NG 1/2."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "a5"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "zeros",
+            "parametro": 2
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "NR_A5",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: NR_A5 somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. a5 com 2 dígitos (atributo A5); só NG 1/2."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "a6"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "zeros",
+            "parametro": 2
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1;2",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "NR_A6",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "T13: NR_A6 somente em NG 1/2; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. a6 com 2 dígitos (atributo A6); só NG 1/2."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "nomecdr"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "truncar",
+            "parametro": 40
+          }
+        ]
+      },
+      "codigo": "TXT_NOM_FORN",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "nomecdr (40 posições)."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "numdoc_obr"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "remover",
+            "parametro": "+"
+          }
+        ]
+      },
+      "codigo": "TXT_NF",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "numdoc_obr sem \"+\"."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "tipo": "constante",
+            "valor": null
+          }
+        ]
+      },
+      "codigo": "TXT_ITEMNF",
+      "origem": null,
+      "justificativa": "Sempre vazio."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "serie_nf"
+            },
+            "tipo": "valor"
+          }
+        ]
+      },
+      "codigo": "NR_SERIENF",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "serie_nf (texto)."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "doccdr"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "digitos"
+          }
+        ]
+      },
+      "codigo": "CNPJ_FORN",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "doccdr só dígitos."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "tipo": "constante",
+            "valor": 0
+          }
+        ]
+      },
+      "codigo": "FLG_DOA_OE",
+      "origem": null,
+      "justificativa": "Sempre 0."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "em": {
+              "fonte": "origem-86",
+              "coluna": "chave_perfil_86"
+            },
+            "tipo": "existencia",
+            "chave": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "chave_primaria"
+            }
+          }
+        ]
+      },
+      "codigo": "FLG_INCOR_OE",
+      "origem": null,
+      "justificativa": "Existência da chave_primaria na origem-86."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "dschis_lct"
+            },
+            "tipo": "valor"
+          },
+          {
+            "tipo": "limpeza",
+            "operacao": "truncar",
+            "parametro": 25
+          }
+        ]
+      },
+      "codigo": "DESCRICAO",
+      "origem": null,
+      "tipoSaida": "texto",
+      "justificativa": "dschis_lct (25 posições)."
+    },
+    {
+      "regra": {
+        "senao": null,
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "uar"
+            },
+            "tipo": "valor"
+          }
+        ],
+        "aplicarSe": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "Campo Aneel",
+              "coluna": "CD_NG"
+            },
+            "valor": "1",
+            "operador": "igual"
+          }
+        ]
+      },
+      "codigo": "Cod_UAR",
+      "origem": null,
+      "justificativa": "T13: Cod_UAR somente em NG 1; fora da condição, inclusive NG vazio, deixa nulo antes dos passos. uar; só NG 1."
+    },
+    {
+      "regra": {
+        "passos": [
+          {
+            "de": {
+              "tipo": "coluna",
+              "fonte": "movimento-obra-odi",
+              "coluna": "codntz_lct_lct"
+            },
+            "tipo": "valor"
+          }
+        ]
+      },
+      "codigo": "Codigo da Natureza dos Gasto",
+      "origem": null,
+      "justificativa": "codntz_lct_lct."
+    }
+  ],
+  "juncao": {
+    "base": "movimento-obra-odi",
+    "filtros": [
+      {
+        "acao": "excluir",
+        "valor": "9",
+        "coluna": "codntz_lct_lct",
+        "operador": "igual"
+      }
+    ],
+    "ligacoes": [
+      {
+        "fonte": "materiais",
+        "chaveBase": "cod_material",
+        "chaveFonte": "codmat"
+      },
+      {
+        "fonte": "origem-86",
+        "chaveBase": "chave_primaria",
+        "chaveFonte": "chave_perfil_86"
+      }
+    ],
+    "derivadas": [
+      {
+        "nome": "subodi_perfil",
+        "fonte": "movimento-obra-odi",
+        "partes": [
+          {
+            "coluna": "codreg_ano"
+          },
+          {
+            "texto": "-"
+          },
+          {
+            "coluna": "codobra"
+          }
+        ]
+      },
+      {
+        "nome": "chave_perfil_86",
+        "fonte": "origem-86",
+        "partes": [
+          {
+            "texto": "0"
+          },
+          {
+            "coluna": "anoctz_lct",
+            "digitos": 4
+          },
+          {
+            "texto": "-"
+          },
+          {
+            "coluna": "mesctz_lct",
+            "digitos": 5
+          },
+          {
+            "texto": "-"
+          },
+          {
+            "coluna": "codorg_lct_lct",
+            "digitos": 5
+          },
+          {
+            "texto": "-"
+          },
+          {
+            "coluna": "numflc_lct",
+            "digitos": 10
+          },
+          {
+            "texto": "-"
+          },
+          {
+            "coluna": "numfol_lct",
+            "digitos": 5
+          },
+          {
+            "texto": "-"
+          },
+          {
+            "coluna": "numlin_lct",
+            "digitos": 5
+          }
+        ]
+      }
+    ]
+  },
+  "arquivos": [
+    {
+      "chave": "movimento-obra-odi",
+      "papel": "base",
+      "colunas": [
+        "chave_primaria",
+        "codreg_ano",
+        "codobra",
+        "codntz_lct_lct",
+        "vallct_lct",
+        "inddeb_crd_lct"
+      ],
+      "padraoNome": "movimento-obra-odi",
+      "obrigatorio": true
+    },
+    {
+      "chave": "materiais",
+      "papel": "cadastro",
+      "colunas": [
+        "codmat"
+      ],
+      "observacao": "Cadastro por codmat.",
+      "padraoNome": "materiais",
+      "obrigatorio": true
+    },
+    {
+      "chave": "origem-65",
+      "papel": "conciliacao",
+      "colunas": [
+        "codorg_lct_lct",
+        "vallct_lct"
+      ],
+      "observacao": "Conciliação: codorg_lct_lct = 65.",
+      "padraoNome": "origem-65",
+      "obrigatorio": true
+    },
+    {
+      "chave": "origem-86",
+      "papel": "existencia",
+      "colunas": [
+        "anoctz_lct",
+        "mesctz_lct",
+        "codorg_lct_lct",
+        "numflc_lct",
+        "numfol_lct",
+        "numlin_lct"
+      ],
+      "observacao": "Existência por chave composta.",
+      "padraoNome": "origem-86",
+      "obrigatorio": true
+    },
+    {
+      "chave": "origem-51",
+      "papel": "ignorado",
+      "colunas": [],
+      "observacao": "Ignorada no ROA.",
+      "padraoNome": "origem-51",
+      "obrigatorio": false
+    },
+    {
+      "chave": "origem-52",
+      "papel": "ignorado",
+      "colunas": [],
+      "observacao": "Ignorada no ROA.",
+      "padraoNome": "origem-52",
+      "obrigatorio": false
+    },
+    {
+      "chave": "origem-54",
+      "papel": "ignorado",
+      "colunas": [],
+      "observacao": "Ignorada no ROA.",
+      "padraoNome": "origem-54",
+      "obrigatorio": false
+    },
+    {
+      "chave": "origem-55",
+      "papel": "ignorado",
+      "colunas": [],
+      "observacao": "Ignorada no ROA.",
+      "padraoNome": "origem-55",
+      "obrigatorio": false
+    },
+    {
+      "chave": "origem-60",
+      "papel": "ignorado",
+      "colunas": [],
+      "observacao": "Ignorada no ROA.",
+      "padraoNome": "origem-60",
+      "obrigatorio": false
+    }
+  ],
+  "dominios": [
+    "Natureza x NG/CA",
+    "Unidade de Medida"
+  ],
+  "sinonimos": {
+    "NR_TI": [
+      "numtip_ist"
+    ],
+    "CD_ODI": [
+      "codcps"
+    ],
+    "NR_TUC": [
+      "tuc"
+    ],
+    "COD_UAR": [
+      "uar"
+    ],
+    "TXT_DOC": [
+      "chave_primaria"
+    ],
+    "CNPJ_FORN": [
+      "doccdr"
+    ],
+    "DESCRICAO": [
+      "dschis_lct"
+    ],
+    "CD_CLS_CUSTO": [
+      "codarea_lct"
+    ],
+    "TXT_NOM_FORN": [
+      "nomecdr"
+    ]
+  },
+  "layoutNome": "Layout_Quadros ANEEL"
+}

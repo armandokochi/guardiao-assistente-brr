@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import snapshots from "./fixtures/conformidade-roa-tipos-saida-casos.json";
 import relatorio from "./fixtures/conformidade-roa-relatorio-tipos-saida.json";
+import { acrescentarPoliticaSemValor } from "@/lib/sem-valor-roa";
 
 // Every SQL command targets this isolated socket/database, never Cloud or inherited PG settings.
 const dir = mkdtempSync(join(tmpdir(), "perfis-pg-"));
@@ -25,7 +26,7 @@ beforeAll(() => {
   run("initdb", "-D", join(dir, "data"), "-A", "trust", "--no-locale", "--encoding=UTF8");
   run("pg_ctl", "-D", join(dir, "data"), "-l", join(dir, "postgres.log"), "-o", `-F -k ${dir} -h '' -p 55434`, "-w", "start"); iniciado = true;
   sql("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;");
-  for (const name of ["0020_perfis_configuracao", "0021_perfil_t10_rascunho_ativacao", "0022_perfil_t10_confirmacao_validada", "0023_historico_ativacao_retorno_perfis", "0024_corrigir_conferencia_auditoria_v4"]) sql(readFileSync(join(process.cwd(), "drizzle/migrations", `${name}.sql`), "utf8"));
+  for (const name of ["0020_perfis_configuracao", "0021_perfil_t10_rascunho_ativacao", "0022_perfil_t10_confirmacao_validada", "0023_historico_ativacao_retorno_perfis", "0024_corrigir_conferencia_auditoria_v4", "0031_politica_sem_valor_roa_v5"]) sql(readFileSync(join(process.cwd(), "drizzle/migrations", `${name}.sql`), "utf8"));
 }, 20000);
 afterAll(() => { if (iniciado) run("pg_ctl", "-D", join(dir, "data"), "-m", "immediate", "-w", "stop"); rmSync(dir, { recursive: true, force: true }); });
 beforeEach(() => {
@@ -55,4 +56,36 @@ describe("Procedimentos reais em PostgreSQL isolado — nenhuma chamada ao Cloud
   it("registra autor, data, motivo, anterior, destino e hash coerente", () => { ativar(); const e = JSON.parse(sql("SELECT row_to_json(e) FROM public.perfis_configuracao_ativacoes e;")); expect(e).toMatchObject({ versao_ativada: 4, versao_anterior: 2, tipo: "ativacao", autor: "Luis simulado", motivo: "Ativação confirmada em teste isolado" }); expect(Number.isFinite(Date.parse(e.created_at))).toBe(true); expect(e.hash_definicao).toBe(sql("SELECT md5(definicao::text) FROM public.perfis_configuracao_versoes WHERE versao=4;")); });
   it("preserva fallback T10 sem registro e o ciclo v1→v2→v1", () => { expect(sql(`SELECT public.selecionar_versao_perfil_t10('${id}',2,1,true,'Luis simulado',true);`)).toBe("t"); expect(vigente()).toBe(1); expect(sql(`SELECT public.selecionar_versao_perfil_t10('${id}',1,2,true,'Luis simulado',false);`)).toBe("t"); expect(vigente()).toBe(2); expect(sql("SELECT count(*) FROM public.perfis_configuracao_ativacoes;")).toBe("0"); });
   it("falha na inserção do evento desfaz toda a operação", () => { sql("CREATE FUNCTION public.recusar_evento_teste() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Falha simulada'; END $$; CREATE TRIGGER recusar_evento BEFORE INSERT ON public.perfis_configuracao_ativacoes FOR EACH ROW EXECUTE FUNCTION public.recusar_evento_teste();"); try { const h = hashes(); expect(() => ativar()).toThrow(); expect(vigente()).toBe(2); expect(hashes()).toBe(h); } finally { sql("DROP TRIGGER recusar_evento ON public.perfis_configuracao_ativacoes; DROP FUNCTION public.recusar_evento_teste();"); } });
+});
+function prepararV5() {
+  ativar();
+  const v4 = JSON.parse(sql("SELECT definicao FROM public.perfis_configuracao_versoes WHERE versao=4;"));
+  const v5 = acrescentarPoliticaSemValor(v4);
+  sql(`INSERT INTO public.perfis_configuracao_versoes(perfil_id,versao,definicao,estado,origem_versao) VALUES('${id}',5,${literal(v5)},'rascunho_sem_valor',4);`);
+  sql(`UPDATE public.perfis_configuracao_versoes SET validacao=jsonb_build_object('tipo','sem_valor_roa','suiteVerde',true,'ausenciasVerificadas',25,'destinoHash',md5(definicao::text),'origemHash',(SELECT md5(definicao::text) FROM public.perfis_configuracao_versoes WHERE versao=4),'gabaritos','[{"versao":5,"antes":100,"relido":100,"linhas":2786}]'::jsonb,'celulasV4',${literal(campos)}) WHERE versao=5;`);
+}
+function ativarV5(esperada = 4, confirmado = true) { return sql(`SELECT public.ativar_politica_sem_valor_roa('${id}',${esperada},5,${confirmado},'Luis simulado','Política confirmada em teste isolado');`); }
+describe("v5: ativação específica, preservação da v4 e retorno registrado", () => {
+  it("ativa v5, retorna à v4 e reativa sem mudar definições/validações", () => {
+    prepararV5(); const h = hashes(); expect(ativarV5()).toBe('t'); expect(vigente()).toBe(5);
+    expect(sql("SELECT versao_anterior FROM public.perfis_configuracao_ativacoes ORDER BY ordem DESC LIMIT 1;")).toBe('4');
+    expect(retornar(evento(), 5)).toBe('t'); expect(vigente()).toBe(4);
+    expect(ativarV5()).toBe('t'); expect(vigente()).toBe(5); expect(hashes()).toBe(h);
+  });
+  it("recusa concorrência e confirmação ausente sem evento adicional", () => {
+    prepararV5(); expect(ativarV5(2)).toBe('f'); expect(() => ativarV5(4, false)).toThrow(); expect(vigente()).toBe(4);
+    expect(sql('SELECT count(*) FROM public.perfis_configuracao_ativacoes;')).toBe('1');
+  });
+  it.each(["jsonb_set(definicao,'{campos,1,semValorSaida}','\"Vazio\"')", "jsonb_set(definicao,'{campos,1,tipoSaida}','\"texto\"')", "jsonb_set(definicao,'{campos,22,semValorSaida}','\"N/A\"')"])('recusa política ou regra fora do escopo: %s', expr => {
+    prepararV5(); sql(`UPDATE public.perfis_configuracao_versoes SET definicao=${expr} WHERE versao=5;`);
+    expect(() => ativarV5()).toThrow(); expect(vigente()).toBe(4);
+  });
+  it.each(["jsonb_set(validacao,'{destinoHash}','\"errado\"')", "jsonb_set(validacao,'{origemHash}','\"errado\"')", "jsonb_set(validacao,'{ausenciasVerificadas}','24')", "jsonb_set(validacao,'{suiteVerde}','false')", "jsonb_set(validacao,'{gabaritos,0,relido}','99')", "jsonb_set(validacao,'{celulasV4,0,2}','999')"])('recusa evidência inválida: %s', expr => {
+    prepararV5(); sql(`UPDATE public.perfis_configuracao_versoes SET validacao=${expr} WHERE versao=5;`);
+    expect(() => ativarV5()).toThrow(); expect(vigente()).toBe(4);
+  });
+  it('recusa a execução direta de visitantes e usuários comuns', () => {
+    prepararV5(); for (const papel of ['anon','authenticated']) expect(() => sql(`SET ROLE ${papel}; SELECT public.ativar_politica_sem_valor_roa('${id}',4,5,true,'Visitante','Sem autorização');`)).toThrow();
+    expect(vigente()).toBe(4);
+  });
 });

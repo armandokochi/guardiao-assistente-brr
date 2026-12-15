@@ -9,7 +9,7 @@ import { CAMPO_ANEEL, executarRegra, referenciasRegra, regraSchema, remapearRegr
 import type { TabelaDominioEntrada } from "./dominios";
 import { campoDoPerfilROA, criarAvisosROA, type ReferenciaAvisoROA } from "./avisos-roa";
 import { converterCodigoROA, temContratoSaidaROA, valorEscritaROA } from "./tipos-saida-roa";
-import { valorSemDadoPrevia, type IndicacaoSemValor } from "./sem-valor-roa";
+import { valorSemDadoPrevia, valorExportacaoRoa, type PoliticaSemValor, type IndicacaoSemValor } from "./sem-valor-roa";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
 export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[]; /** Arquivos enviados em partes e consolidados nesta origem. */ partes?: { arquivo: string; registros: number }[]; /** Cabeçalho completo do arquivo quando a memória guarda só as colunas usadas (lote em partes). */ colunasOriginais?: string[] };
@@ -30,6 +30,8 @@ export const itemMapaSchema = z.object({
   confianca: z.enum(["alta", "media", "baixa"]).optional(),
   /** Aplicado por um perfil de configuração e ainda não confirmado pelo usuário (opcional). */
   propostaPerfil: z.boolean().optional(),
+  /** Approved absence policy, used only after calculations, in preview/export. */
+  semValorSaida: z.enum(["N/A", "Vazio"]).optional(),
 });
 /** chaveBase/chaveFonte seguem obrigatórias (compatibilidade); chavesBase/chavesFonte opcionais definem uma chave composta, em ordem. */
 export const ligacaoSchema = z.object({ fonte: z.string().max(400), chaveBase: z.string().max(300), chaveFonte: z.string().max(300), chavesBase: z.array(z.string().max(300)).max(8).optional(), chavesFonte: z.array(z.string().max(300)).max(8).optional() });
@@ -100,7 +102,7 @@ export function filtrarBaseComContagem(linhas: Linha[], filtros: FiltroBase[] = 
 // Session-only presentation metadata: deliberately excluded from the persisted schema.
 export type ItemMapa = z.infer<typeof itemMapaSchema> & { semValorPrevia?: IndicacaoSemValor };
 export function valorCampoPrevia(aba: string, item: ItemMapa | undefined, valor: unknown): unknown {
-  return valorSemDadoPrevia(aba, valor, item?.semValorPrevia);
+  return valorSemDadoPrevia(aba, valor, item?.semValorSaida ?? item?.semValorPrevia);
 }
 export type Juncao = z.infer<typeof juncaoSchema>;
 
@@ -530,7 +532,7 @@ export function validarMapa(mapa: ItemMapa[], fontesOriginais: Fonte[], destino:
     const invalidado = !!((m?.origem && !ok) || (m?.calculo && !calculo) || (m?.regra && !regra));
     return { codigo: c.codigo, origem: calculo || regra ? null : ok ? m!.origem : null,
       justificativa: invalidado ? `Pendente: origem, cálculo ou regra não disponível nas extrações atuais. ${m?.justificativa ?? ""}` : m?.justificativa ?? "Pendente: sem informação suficiente para preencher.",
-      ...(m?.calculo ? { calculo } : {}), ...(regra ? { regra } : {}), ...(m?.tipoSaida ? { tipoSaida: m.tipoSaida } : {}), ...(m?.propostaIA && !invalidado && (ok || calculo || regra) ? { propostaIA: true, ...(m.confianca ? { confianca: m.confianca } : {}) } : {}), ...(m?.revisado !== undefined ? { revisado: invalidado ? false : m.revisado } : {}) };
+      ...(m?.calculo ? { calculo } : {}), ...(regra ? { regra } : {}), ...(m?.tipoSaida ? { tipoSaida: m.tipoSaida } : {}), ...(m?.semValorSaida ? { semValorSaida: m.semValorSaida } : {}), ...(m?.propostaIA && !invalidado && (ok || calculo || regra) ? { propostaIA: true, ...(m.confianca ? { confianca: m.confianca } : {}) } : {}), ...(m?.revisado !== undefined ? { revisado: invalidado ? false : m.revisado } : {}) };
   });
 }
 
@@ -576,9 +578,13 @@ export function reaproveitarConfiguracoes(anterior: { juncao: Juncao; mapa: Item
   return { juncao, mapa: reaproveitarMapa(anterior.mapa, fontes, destino, juncao.derivadas) };
 }
 
-export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string) {
+export function baixarAneel(destino: AbaLayout, linhas: Linha[], nome: string, politica?: PoliticaSemValor) {
   const aoa: unknown[][] = [[destino.titulo], [], destino.colunas.map((c) => c.nome), destino.colunas.map((c) => c.codigo)];
-  for (const [i, l] of linhas.entries()) aoa.push(destino.colunas.map((c, j) => valorEscritaROA(destino.aba, c.codigo, l[c.codigo] ?? null, XLSX.utils.encode_cell({ r: i + 4, c: j }))));
+  for (const [i, l] of linhas.entries()) aoa.push(destino.colunas.map((c, j) => {
+    const original = l[c.codigo] ?? null;
+    const v = valorExportacaoRoa(destino.aba, c.codigo, original, politica);
+    return (original == null || original === "") && v === "N/A" ? v : valorEscritaROA(destino.aba, c.codigo, v, XLSX.utils.encode_cell({ r: i + 4, c: j }));
+  }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), destino.aba.slice(0, 31));
   XLSX.writeFile(wb, nome);

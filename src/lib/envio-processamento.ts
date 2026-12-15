@@ -2,6 +2,8 @@ import { compactar, LINHAS_POR_ARQUIVO_EXPORTADO, lerParte, partesCompactadas, p
 import { preencherLayoutAsync, type FormatosData } from "./preencher-layout";
 import type { AbaLayout } from "./layout-aneel";
 
+import type { PoliticaSemValor, PoliticasSemValor } from "./sem-valor-roa";
+
 export type Progresso = { etapa: string; feitas: number; total: number; inicio: number };
 
 /** Compacta e envia as linhas em partes pelos endereços temporários; devolve a referência do envio. */
@@ -37,7 +39,7 @@ export async function baixarLinhasFonte(f: { url: string; partes?: string[] }): 
 }
 
 /** Gera um ou mais arquivos (até 400 mil linhas por aba em cada parte), com progresso. */
-export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string, quadrosFixos: string[], progresso?: (feitas: number, total: number) => void, porArquivo?: number, formatosData?: FormatosData) {
+export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[], dados: Record<string, Record<string, unknown>[]>, nome: string, quadrosFixos: string[], progresso?: (feitas: number, total: number) => void, porArquivo?: number, formatosData?: FormatosData, politicasSemValor?: PoliticasSemValor) {
   const maior = Math.max(0, ...Object.values(dados).map((l) => l.length));
   const fatias = partesExportacao(Array.from({ length: Math.max(1, maior) }, (_, i) => i), nome, porArquivo);
   const total = Object.values(dados).reduce((t, l) => t + l.length, 0);
@@ -47,7 +49,7 @@ export async function gerarArquivosLayout(modelo: Uint8Array, layout: AbaLayout[
     const ini = k * (porArquivo ?? LINHAS_POR_ARQUIVO_EXPORTADO), fim = ini + f.linhas.length;
     const parte = Object.fromEntries(Object.entries(dados).map(([aba, l]) => [aba, l.slice(ini, fim)]));
     const linhasParte = Object.values(parte).reduce((t, l) => t + l.length, 0);
-    const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, formatosData, progresso: (p) => progresso?.(base + p.feitas, total) });
+    const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, formatosData, politicasSemValor, progresso: (p) => progresso?.(base + p.feitas, total) });
     base += linhasParte;
     arquivos.push({ nome: f.nome, bytes });
   }
@@ -61,7 +63,7 @@ export function tempoRestante(p: Progresso, agora = Date.now()): string {
   return s < 60 ? `cerca de ${Math.max(1, s)} s restantes` : `cerca de ${Math.round(s / 60)} min restantes`;
 }
 
-type FonteSalvaLinks = { aba: string; url: string; partes?: string[] };
+type FonteSalvaLinks = { aba: string; url: string; partes?: string[]; politicaSemValor?: PoliticaSemValor };
 export type ValidacaoFluxo = { aba: string; coluna?: string; valor?: string };
 
 /**
@@ -70,13 +72,14 @@ export type ValidacaoFluxo = { aba: string; coluna?: string; valor?: string };
  * IDE contínuo 1..n e a mesma contagem e soma de VL_TOT entre a leitura de conferência e a de geração.
  */
 export async function gerarArquivosPorFluxo(modelo: Uint8Array, layout: AbaLayout[], fontes: FonteSalvaLinks[], nome: string, quadrosFixos: string[], opcoes: { progresso?: (feitas: number, total: number) => void; porArquivo?: number; formatosData?: FormatosData; validar?: ValidacaoFluxo; buscar?: typeof fetch } = {}) {
+  const politicasSemValor = Object.fromEntries(fontes.map(f => [f.aba, f.politicaSemValor ?? {}]));
   const buscar = opcoes.buscar ?? fetch;
   const porArquivo = opcoes.porArquivo ?? LINHAS_POR_ARQUIVO_EXPORTADO;
   const grande = [...fontes].filter((f) => f.partes?.length).sort((a, b) => (b.partes!.length - a.partes!.length))[0];
   const lerBytes = async (u: string) => { const r = await buscar(u); if (!r.ok) throw new Error("Não foi possível ler um preenchimento salvo."); return new Uint8Array(await r.arrayBuffer()); };
   const outras: Record<string, LinhaSalva[]> = {};
   for (const f of fontes) if (f !== grande) outras[f.aba] = await baixarLinhasFonte(f);
-  if (!grande) return gerarArquivosLayout(modelo, layout, outras, nome, quadrosFixos, opcoes.progresso, porArquivo, opcoes.formatosData);
+  if (!grande) return gerarArquivosLayout(modelo, layout, outras, nome, quadrosFixos, opcoes.progresso, porArquivo, opcoes.formatosData, politicasSemValor);
   const coluna = opcoes.validar?.coluna ?? "IDE_RO_ANALITICO", valor = opcoes.validar?.valor ?? "VL_TOT";
   const validar = opcoes.validar?.aba === grande.aba;
   // Passada 1: só conta (e confere), sem guardar linhas.
@@ -100,7 +103,7 @@ export async function gerarArquivosPorFluxo(modelo: Uint8Array, layout: AbaLayou
     const parte: Record<string, LinhaSalva[]> = { [grande.aba]: buffer };
     for (const [aba, l] of Object.entries(outras)) parte[aba] = l.slice(ini, fim);
     const linhasParte = Object.values(parte).reduce((t, l) => t + l.length, 0);
-    const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, formatosData: opcoes.formatosData, progresso: (p) => opcoes.progresso?.(feitas + p.feitas, total) });
+    const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, formatosData: opcoes.formatosData, politicasSemValor, progresso: (p) => opcoes.progresso?.(feitas + p.feitas, total) });
     feitas += linhasParte;
     arquivos.push({ nome: nArquivos === 1 ? `${base}.xlsx` : `${base}-pt${k + 1}.xlsx`, bytes });
     buffer = []; k++;

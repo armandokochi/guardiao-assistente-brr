@@ -1245,6 +1245,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ativar_politica_sem_valor_roa: {
+        Args: {
+          p_confirmado: boolean
+          p_destino: number
+          p_esperada: number
+          p_motivo: string
+          p_perfil: string
+          p_quem: string
+        }
+        Returns: boolean
+      }
       ativar_versao_perfil_registrada: {
         Args: {
           p_confirmado: boolean
