@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import type { Fonte } from "@/lib/formatacao";
 import { mudarContexto } from "@/lib/contexto-trabalho";
@@ -10,10 +10,10 @@ vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async (
 vi.mock("@/lib/lote-fracionado.functions", () => ({ obterLoteFracionado: vi.fn(async () => null), criarLoteFracionado: vi.fn(), atualizarGrupoLote: vi.fn() }));
 vi.mock("@/lib/perfis.functions", () => ({ listarPerfis: vi.fn(async () => []), listarVersoesPerfil: vi.fn(async () => []), salvarPerfil: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => <a href={to} {...props}>{children}</a> }));
-const etapaTeste = vi.hoisted(() => ({ ultima: false }));
+const etapaTeste = vi.hoisted(() => ({ ultima: false, previa: false }));
 vi.mock("@/lib/passos-formatacao", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/passos-formatacao")>();
-  return { ...original, passoVisivel: (...args: Parameters<typeof original.passoVisivel>) => etapaTeste.ultima ? 6 : original.passoVisivel(...args) };
+  return { ...original, passoVisivel: (...args: Parameters<typeof original.passoVisivel>) => etapaTeste.ultima ? 6 : etapaTeste.previa ? 3 : original.passoVisivel(...args) };
 });
 vi.mock("@/lib/configuracao-de-para.functions", () => ({registrarCatalogo:vi.fn(async()=>({ok:true}))}));
 vi.mock("@/lib/exclusao-processamento.functions", () => ({ previaExclusaoProcessamento: vi.fn(), excluirProcessamento: vi.fn() }));
@@ -38,7 +38,7 @@ function abrir() {
   fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" }));
   return tela;
 }
-afterEach(() => { cleanup(); etapaTeste.ultima = false; vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
+afterEach(() => { cleanup(); etapaTeste.ultima = false; etapaTeste.previa = false; vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
 
 describe("carregamento de arquivos na Formatação", () => {
   it("oferece Finalizar formatação no último passo como navegação para Entregas", () => {
@@ -110,3 +110,30 @@ describe("carregamento de arquivos na Formatação", () => {
 });
 // A confirmação de IA é testada em passos-formatacao.test.tsx; aqui ela já foi aceita nesta sessão.
 beforeEach(() => { window.sessionStorage.setItem("guardiao-ia-confirmada", "1"); });
+
+
+describe("proposta N/A/Vazio na prévia", () => {
+  it("aplica a indicação da referência v4 por clique sem mudar resultado ou versão", async () => {
+    etapaTeste.previa = true;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const campos = ["IDE_RO_ANALITICO", "CD_ODI", "COD_ITEM", "CD_NG", "CD_CA", "QTD", "VL_TOT", "DT_LCMTO"];
+    const destino = { aba: "ROA", titulo: "ROA", colunas: campos.map(codigo => ({ codigo, nome: codigo })) };
+    const mov: Fonte = { id: "mov.csv › mov", arquivo: "mov.csv", aba: "mov", colunas: ["odi"], linhas: [{ odi: null }] };
+    const mapa = campos.map(codigo => ({ codigo, origem: null, regra: { passos: [{ tipo: "constante" as const, valor: null }] } }));
+    const definicao = { aba: "ROA", layoutNome: "ROA", arquivos: [{ chave: "mov", padraoNome: "mov", papel: "base", obrigatorio: true, colunas: ["odi"] }], juncao: { base: "mov", ligacoes: [] }, campos: mapa, dominios: [], sinonimos: {} };
+    const antes = JSON.stringify(definicao);
+    const linha = { IDE_RO_ANALITICO: 1, CD_ODI: null, COD_ITEM: null, CD_NG: null, CD_CA: "5", QTD: 0, VL_TOT: null, DT_LCMTO: null };
+    client.setQueryData(["layouts-aneel"], [{ id: "00000000-0000-4000-8000-000000000002", atual: true, estrutura: [destino] }]);
+    client.setQueryData(["perfis-configuracao"], [{ id: "perfil", nome: "ROA · padrão", aba: "ROA", versao: 4, definicao }]);
+    for (const key of ["documentos", "processamentos-aneel", "entregas-aneel"]) client.setQueryData([key], []);
+    client.setQueryData(["espaco-formatacao"], { fontes: [mov], selecionadas: ["ROA"], abaNome: "ROA", dist: "Teste", juncao: { base: mov.id, ligacoes: [] }, mapa, saida: { linhas: [linha], semLigacao: 0 }, estados: {}, estadosFrentes: {}, frentePorAba: {} });
+    mudarContexto({ passo: 3 });
+    render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar N/A/Vazio na prévia", hidden: true }));
+    const tabela = screen.getByRole("table", { name: "Prévia do resultado" });
+    await waitFor(() => expect(within(tabela).getAllByRole("cell").map(c => c.textContent)).toEqual(["1", "N/A", "", "N/A", "5", "0", "N/A", "N/A"]));
+    expect(client.getQueryData<{ saida: { linhas: unknown[] } }>(["espaco-formatacao"])?.saida.linhas).toEqual([linha]);
+    expect(JSON.stringify(definicao)).toBe(antes);
+    expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+  });
+});

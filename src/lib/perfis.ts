@@ -3,6 +3,7 @@ import { colunaDerivadaSchema, filtroBaseSchema, itemMapaSchema, ligacaoSchema, 
 import { CAMPO_ANEEL, referenciasRegra, remapearRegra, type Regra } from "./regras-campo";
 import type { AbaLayout } from "./layout-aneel";
 import type { ValidacaoTiposPerfil } from "./perfis-ativacao";
+import { indicacaoSemValorRoa } from "./sem-valor-roa";
 
 /** Papel de cada arquivo no perfil. */
 export const PAPEIS = ["base", "cadastro", "conciliacao", "existencia", "ignorado"] as const;
@@ -141,7 +142,7 @@ export function aplicarPerfil(nomePerfil: string, d: DefinicaoPerfil, rec: Recon
     configurados++;
     return { codigo: c.codigo, origem: regra ? null : origem, ...(regra ? { regra } : {}), ...(p.tipoSaida ? { tipoSaida: p.tipoSaida } : {}), propostaPerfil: true, revisado: false, justificativa: `Proposta do perfil ${nomePerfil}${p.justificativa ? `: ${p.justificativa}` : ""}`.slice(0, 1000) };
   });
-  return { juncao, mapa, configurados, total: destino.colunas.length, faltas: [...faltas], base: baseId };
+  return { juncao, mapa: mapa.map(m => { const semValorPrevia = indicacaoSemValorRoa(nomePerfil, destino.aba, m.codigo); return semValorPrevia ? { ...m, semValorPrevia } : m; }), configurados, total: destino.colunas.length, faltas: [...faltas], base: baseId };
 }
 
 const ehCampo = (fonte: string) => fonte === CAMPO_ANEEL;
@@ -162,7 +163,7 @@ export function perfilDaConfiguracao(layoutNome: string, aba: string, fontes: Pi
   const arquivos = fontes.map((f): ArquivoPerfil => ({ chave: chave(f.id), padraoNome: chave(f.id), papel: f.id === juncao.base ? "base" : existencias.has(f.id) ? "existencia" : usadas.has(f.id) || juncao.ligacoes.some((l) => l.fonte === f.id) ? "cadastro" : "ignorado", colunas: [...(usadas.get(f.id) ?? [])].filter((c) => !nomesDerivadas.has(`${f.id}\0${c}`) && f.colunas.includes(c)), obrigatorio: f.id === juncao.base || usadas.has(f.id) }));
   const troca = (r: { fonte: string }) => chave(r.fonte);
   const campos = mapa.filter((m) => m.regra || m.origem || m.tipoSaida).map((m) => {
-    const { propostaIA: _a, propostaPerfil: _b, confianca: _c, revisado: _d, calculo: _e, ...resto } = m;
+    const { propostaIA: _a, propostaPerfil: _b, confianca: _c, revisado: _d, calculo: _e, semValorPrevia: _p, ...resto } = m;
     return { ...resto, origem: m.origem ? { ...m.origem, fonte: chave(m.origem.fonte) } : null, ...(m.regra ? { regra: remapearRegra(m.regra, troca) } : {}) };
   });
   const nomesDominio = [...new Set(mapa.flatMap((m) => m.regra?.passos.flatMap((p) => (p.tipo === "dominio" ? [dominios.find((d) => d.id === p.tabelaId)?.nome ?? p.tabelaNome] : [])) ?? []))];

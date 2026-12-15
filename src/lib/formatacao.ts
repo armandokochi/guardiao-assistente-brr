@@ -9,6 +9,7 @@ import { CAMPO_ANEEL, executarRegra, referenciasRegra, regraSchema, remapearRegr
 import type { TabelaDominioEntrada } from "./dominios";
 import { campoDoPerfilROA, criarAvisosROA, type ReferenciaAvisoROA } from "./avisos-roa";
 import { converterCodigoROA, temContratoSaidaROA, valorEscritaROA } from "./tipos-saida-roa";
+import { valorSemDadoPrevia, type IndicacaoSemValor } from "./sem-valor-roa";
 
 /** Uma fonte = uma aba de um arquivo de extração. */
 export type Fonte = { id: string; arquivo: string; aba: string; colunas: string[]; linhas: Linha[]; linhasExcel?: number[]; /** Arquivos enviados em partes e consolidados nesta origem. */ partes?: { arquivo: string; registros: number }[]; /** Cabeçalho completo do arquivo quando a memória guarda só as colunas usadas (lote em partes). */ colunasOriginais?: string[] };
@@ -96,7 +97,11 @@ export function filtrarBaseComContagem(linhas: Linha[], filtros: FiltroBase[] = 
   });
   return { linhas: out, excluidasPorFiltro };
 }
-export type ItemMapa = z.infer<typeof itemMapaSchema>;
+// Session-only presentation metadata: deliberately excluded from the persisted schema.
+export type ItemMapa = z.infer<typeof itemMapaSchema> & { semValorPrevia?: IndicacaoSemValor };
+export function valorCampoPrevia(aba: string, item: ItemMapa | undefined, valor: unknown): unknown {
+  return valorSemDadoPrevia(aba, valor, item?.semValorPrevia);
+}
 export type Juncao = z.infer<typeof juncaoSchema>;
 
 export type ValorCelula = string | number | boolean | null;

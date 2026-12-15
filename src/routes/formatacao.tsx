@@ -10,6 +10,7 @@ import { autoVincular, avaliarVolumeLote, verificarChavesLigacoes, type Relatori
 import { RelatorioAutoVinculo } from "@/components/RelatorioAutoVinculo";
 import { CartaoPerfilReconhecido } from "@/components/CartaoPerfilReconhecido";
 import { aplicarPerfil, reconhecer } from "@/lib/perfis";
+import { indicacaoSemValorRoa } from "@/lib/sem-valor-roa";
 import { listarPerfis } from "@/lib/perfis.functions";
 import { descreverItem, statusCampo } from "@/lib/editor-de-para-vista";
 import { avisarErro } from "@/lib/erros-ui";
@@ -27,7 +28,7 @@ import { colunasSaoRoa } from "@/lib/roa";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
 import { useTabelasDominio } from "@/components/TabelasDominio";
-import { paresLigacao, type SemMapeamento, type ResumoLigacao } from "@/lib/formatacao";
+import { valorCampoPrevia, paresLigacao, type SemMapeamento, type ResumoLigacao } from "@/lib/formatacao";
 import { abasPermitidas } from "@/lib/configuracao-administrativa";
 import { ESPACO_FORMATACAO, catalogar, fontesAusentes, type EspacoFormatacao } from "@/lib/configuracao-de-para";
 import { registrarCatalogo } from "@/lib/configuracao-de-para.functions";
@@ -909,10 +910,15 @@ function Formatacao() {
       <div className={visivel === 3 ? "" : "hidden"}>
         {titulo(3, "Gere a prévia, confira contagens e avisos e, se tiver um PARA esperado, compare célula a célula.")}
         <Button variant="outline" onClick={gerar} disabled={!destino || !juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
+        {perfilReconhecido?.perfil.versao === 4 && indicacaoSemValorRoa(`${perfilReconhecido.perfil.nome} v4`, destino?.aba ?? "", "CD_ODI") && <Button className="ml-2" variant="outline" disabled={lendo || !!ocupado} onClick={() => setMapa(atual => atual.map(m => {
+          const semValorPrevia = indicacaoSemValorRoa(`${perfilReconhecido.perfil.nome} v4`, destino?.aba ?? "", m.codigo);
+          return semValorPrevia ? { ...m, semValorPrevia } : m;
+        }))}>Aplicar N/A/Vazio na prévia</Button>}
       {saida && destino && (
         <Card className="mt-6 overflow-x-auto p-2">
           <p className="p-3 text-sm text-muted-foreground">
             Prévia: {Math.min(20, saida.linhas.length)} de {saida.linhas.length} linhas.
+            {mapa.some(m=>m.semValorPrevia)&&<span className="block text-primary">Proposta N/A/Vazio baseada na v4 · somente prévia. Cálculos, críticas, downloads e versões salvas permanecem com os valores originais.</span>}
             {saida.semLigacao > 0 && <span className="text-destructive"> {saida.semLigacao} linhas sem correspondência em alguma planilha ligada.</span>}
             {!!saida.filtradas && <span className="text-muted-foreground"> {saida.filtradas} linhas da base excluídas pelos filtros.</span>}
           </p>
@@ -920,10 +926,10 @@ function Formatacao() {
           {saida.chavesLigacao?.map((c) => <p key={`chave-${c.fonte}`} className={`px-3 pb-1 text-xs ${c.repetidas || c.vazias ? "text-destructive" : "text-muted-foreground"}`}>Verificação completa da chave {c.chave} em {c.fonte} ({c.linhas.toLocaleString("pt-BR")} linhas): {c.repetidas || c.vazias ? `${c.repetidas} repetição(ões)${c.exemplos.length ? `, ex.: ${c.exemplos.join("; ")}` : ""}; ${c.vazias} vazia(s)` : "única em todas as linhas"}.</p>)}
           {saida.avisos?.map((aviso) => <p key={aviso} className="px-3 pb-2 text-xs text-destructive">{aviso}</p>)}
           {!!saida.semMapeamento?.length && <div className="px-3 pb-3"><AlertaSemMapeamento itens={saida.semMapeamento} tabelas={dominios.data ?? []} /></div>}
-          <Table>
-            <TableHeader><TableRow>{destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}</TableHead>)}</TableRow></TableHeader>
+          <Table aria-label="Prévia do resultado">
+            <TableHeader><TableRow>{destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}{mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia&&<span className="block text-xs font-normal">Sem dado: {mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia}</span>}</TableHead>)}</TableRow></TableHeader>
             <TableBody>
-              {saida.linhas.slice(0, 20).map((l, i) => <TableRow key={i}>{destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(l[c.codigo], mapa.find((m) => m.codigo === c.codigo)?.tipoSaida ?? tipoSugerido(c))}</TableCell>)}</TableRow>)}
+              {saida.linhas.slice(0, 20).map((l, i) => <TableRow key={i}>{destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(valorCampoPrevia(destino.aba, mapa.find((m) => m.codigo === c.codigo), l[c.codigo]), mapa.find((m) => m.codigo === c.codigo)?.tipoSaida ?? tipoSugerido(c))}</TableCell>)}</TableRow>)}
             </TableBody>
           </Table>
         </Card>
@@ -1011,7 +1017,7 @@ function Formatacao() {
             {antigo.mapa.map((m) => <p key={m.codigo} className="text-xs">{m.codigo}: {m.calculo ? descreverCalculo(m.calculo) : m.origem ? `${m.origem.fonte} · ${m.origem.coluna}` : "Sem origem"}</p>)}
           </details>
           <p className="my-2 text-xs text-muted-foreground">Prévia do resultado salvo: {Math.min(20, antigo.linhas.length)} de {antigo.linhas.length} linhas.</p>
-          <Table><TableHeader><TableRow>{antigo.destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}</TableHead>)}</TableRow></TableHeader>
+          <Table><TableHeader><TableRow>{antigo.destino.colunas.map((c) => <TableHead key={c.codigo} title={c.nome}>{c.codigo}{mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia&&<span className="block text-xs font-normal">Sem dado: {mapa.find(m=>m.codigo===c.codigo)?.semValorPrevia}</span>}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{antigo.linhas.slice(0, 20).map((linha, i) => <TableRow key={i}>{antigo.destino.colunas.map((c) => <TableCell key={c.codigo}>{exibirValor(linha[c.codigo], tipoSugerido(c))}</TableCell>)}</TableRow>)}</TableBody>
           </Table>
         </Card>

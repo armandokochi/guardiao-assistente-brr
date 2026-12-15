@@ -126,6 +126,7 @@
 - `entregas_aneel.periodo_inicio/periodo_fim` are nullable; `referencia` (aaaa-mm, month of the end date) stays for processings, context and names; legacy rows derive the period via `periodo-entrega.ts` (Anual/Final = full year, Mensal = month); duplicates block only new deliveries, existing ones are flagged — no data loss.
 
 # Fractioned batch memory (Option A)
+- ROA v4 image absence policy is session-only `ItemMapa.semValorPrevia`, applied by `valorCampoPrevia` at rendering, never by consolidation; persisted schemas and profile serialization omit it — keeps N/A out of calculations, saved results and immutable versions.
 - While a fractioned batch runs, only the active group's movement parts stay in browser memory; the batch plan/volume is frozen in `reduzido` and later groups re-read their part files from the session with size/signature and per-part count checks (`montarMovimentoDoGrupo`) — keeps peak memory to one group.
 - Large-tab downloads use `gerarArquivosPorFluxo`: one counting/validation pass over saved parts, then one file at a time with at most `porArquivo` rows in memory, same split and names as `gerarArquivosLayout` — avoids loading the whole tab.
 - ROA split download uses `linhasPorArquivo` in criticas_config (default 500,000, max 1,000,000) with IDE/count/VL_TOT checks first. Option B (in-database processing) is a pilot only: `supabase/piloto/lote_banco.sql` runs in isolated PostgreSQL tests, not Cloud; per-entrega mode defaults to the current browser flow — no Cloud resize or 15M scale without explicit approval.
