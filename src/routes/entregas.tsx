@@ -18,6 +18,7 @@ import { Selecao } from "@/components/Selecao";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { progressoEntrega } from "@/lib/entregas";
+import { TIPOS_LAUDO, periodoPadrao, rotuloPeriodo, usaAnoInteiro, validarPeriodo, type TipoLaudo } from "@/lib/periodo-entrega";
 import { baixarBytesLayout } from "@/lib/preencher-layout";
 import { baixarLinhasFonte, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
@@ -39,7 +40,6 @@ export const Route = createFileRoute("/entregas")({
   component: Entregas,
 });
 
-const mes = (r: string) => r.split("-").reverse().join("/");
 
 function Entregas() {
   const qc = useQueryClient();
@@ -59,7 +59,7 @@ function Entregas() {
   useEffect(() => { if (ctx.entregaId && entregas.data?.some((e) => e.id === ctx.entregaId)) setId(ctx.entregaId); else if (id && entregas.data && !entregas.data.some((e) => e.id === id)) setId(entregas.data[0]?.id ?? ""); }, [ctx.entregaId, ctx.distribuidora, entregas.data]);
   useEffect(() => { if (!id && entregas.data?.[0]) setId(entregas.data.find((e) => e.id === lerContexto().entregaId)?.id ?? entregas.data[0].id); }, [entregas.data]);
   const escolhida = entregas.data?.find((e) => e.id === id);
-  useEspelharContexto(escolhida ? { entregaId: escolhida.id, referencia: escolhida.referencia, tipoLaudo: escolhida.tipo_laudo, distribuidora: escolhida.distribuidora } : {}, !!escolhida);
+  useEspelharContexto(escolhida ? { entregaId: escolhida.id, referencia: escolhida.referencia, tipoLaudo: escolhida.tipo_laudo, periodo: rotuloPeriodo(escolhida), distribuidora: escolhida.distribuidora } : {}, !!escolhida);
   const det = useQuery({ queryKey: ["entrega", id], queryFn: () => detalhar({ data: { id } }), enabled: !!id, retry: false });
 
   const [distribuidoras] = useDistribuidoras();
@@ -68,10 +68,19 @@ function Entregas() {
   useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) { const c = lerContexto().distribuidora; setDist(opcoesDist.includes(c) ? c : opcoesDist[0]); } }, [opcoesDist.join("|")]);
   useEffect(() => { if (ctx.distribuidora && opcoesDist.includes(ctx.distribuidora)) setDist(ctx.distribuidora); }, [ctx.distribuidora]);
   const [ref, setRef] = useState(new Date().toISOString().slice(0, 7));
-  const [tipo, setTipo] = useState<"Anual" | "Prévio" | "Final">("Anual");
+  const [tipo, setTipo] = useState<TipoLaudo>("Anual");
+  const [ano, setAno] = useState(new Date().getFullYear());
+  const [periodo, setPeriodo] = useState(() => periodoPadrao("Anual", new Date().toISOString().slice(0, 7), new Date().getFullYear()));
+  useEffect(() => { setPeriodo(periodoPadrao(tipo, ref, ano)); }, [tipo, ref, ano]);
+  const erroPeriodo = validarPeriodo(periodo);
   const nova = useMutation({
-    mutationFn: () => criar({ data: { distribuidora: dist, referencia: ref, tipo_laudo: tipo } }),
-    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setId(r.id); toast.success("Entrega aberta."); },
+    mutationFn: async () => {
+      const r = await criar({ data: { distribuidora: dist, tipo_laudo: tipo, inicio: periodo.inicio, fim: periodo.fim, confirmarSobreposicao: false } });
+      if (r.id || !r.sobreposicao.length) return r;
+      if (!window.confirm(`O período se sobrepõe a outra entrega ${tipo} desta distribuidora: ${r.sobreposicao.join("; ")}. Abrir mesmo assim?`)) return r;
+      return criar({ data: { distribuidora: dist, tipo_laudo: tipo, inicio: periodo.inicio, fim: periodo.fim, confirmarSobreposicao: true } });
+    },
+    onSuccess: (r) => { if (!r.id) return; qc.invalidateQueries({ queryKey: ["entregas-aneel"] }); setId(r.id); toast.success("Entrega aberta."); },
     onError: (e) => avisarErro(e instanceof Error ? e.message : "Falha ao abrir a entrega."),
   });
   const trocar = useMutation({
@@ -124,25 +133,33 @@ function Entregas() {
       <Cabecalho titulo="Entregas Aneel" subtitulo="Acompanhe a cópia preenchida do layout por abas/frentes, colunas e linhas. Campos vazios ficam pendentes até preenchimento ou aprovação de uma justificativa de não aplicabilidade." />
       <section className="work-toolbar">
         {ctx.distribuidora && opcoesDist.includes(ctx.distribuidora) ? <div className="space-y-1.5 text-xs"><span className="font-medium text-muted-foreground">Distribuidora</span><p className="flex h-9 items-center rounded-md border border-input bg-muted px-2 text-sm" aria-label="Distribuidora do contexto">{ctx.distribuidora}</p></div> : <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />}
-        <label className="space-y-1.5">
-          <span className="text-xs font-medium text-muted-foreground">Mês de referência</span>
-          <Input type="month" aria-label="Mês de referência" value={ref} onChange={(e) => setRef(e.target.value)} className="h-9 w-44" />
-        </label>
-        <Selecao label="Tipo de laudo" valor={tipo} onChange={(v) => setTipo(v as typeof tipo)} opcoes={["Anual", "Prévio", "Final"]} />
-        <Button onClick={() => nova.mutate()} disabled={!dist || !ref || nova.isPending}><Plus className="h-4 w-4" /> Abrir entrega</Button>
+        <Selecao label="Tipo de laudo" valor={tipo} onChange={(v) => setTipo(v as TipoLaudo)} opcoes={[...TIPOS_LAUDO]} />
+        {tipo === "Mensal" ? (
+          <label className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground">Mês de referência</span>
+            <Input type="month" aria-label="Mês de referência" value={ref} onChange={(e) => setRef(e.target.value)} className="h-9 w-44" />
+          </label>
+        ) : (
+          <>
+            {usaAnoInteiro(tipo) && <label className="space-y-1.5"><span className="text-xs font-medium text-muted-foreground">Ano</span><Input type="number" aria-label="Ano" min={2000} max={2100} value={ano} onChange={(e) => setAno(Number(e.target.value) || ano)} className="h-9 w-24" /></label>}
+            <label className="space-y-1.5"><span className="text-xs font-medium text-muted-foreground">Data início</span><Input type="date" aria-label="Data início" value={periodo.inicio} onChange={(e) => setPeriodo({ ...periodo, inicio: e.target.value })} className="h-9 w-40" /></label>
+            <label className="space-y-1.5"><span className="text-xs font-medium text-muted-foreground">Data fim</span><Input type="date" aria-label="Data fim" value={periodo.fim} onChange={(e) => setPeriodo({ ...periodo, fim: e.target.value })} className="h-9 w-40" /></label>
+          </>
+        )}
+        <Button onClick={() => nova.mutate()} disabled={!dist || !!erroPeriodo || nova.isPending} title={erroPeriodo ?? undefined}><Plus className="h-4 w-4" /> Abrir entrega</Button>
+        {erroPeriodo && tipo !== "Mensal" && <p role="status" className="self-end pb-2 text-xs text-destructive">{erroPeriodo}</p>}
       </section>
 
       {!!resumos.data?.length && (
         <Card className="mt-6 p-2">
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2"><p className="text-sm font-semibold">Acompanhamento das entregas</p>{ctx.distribuidora && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={verTodas} onChange={(e) => setVerTodas(e.target.checked)} />Ver todas as entregas</label>}</div>
           <Table>
-            <TableHeader><TableRow><TableHead>Distribuidora</TableHead><TableHead>Mês</TableHead><TableHead>Laudo</TableHead><TableHead>Progresso</TableHead><TableHead>Abas faltando</TableHead><TableHead>Situação</TableHead><TableHead>Download</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Distribuidora</TableHead><TableHead colSpan={2}>Período · Laudo</TableHead><TableHead>Progresso</TableHead><TableHead>Abas faltando</TableHead><TableHead>Situação</TableHead><TableHead>Download</TableHead></TableRow></TableHeader>
             <TableBody>
               {resumos.data.map((e) => (
                 <TableRow key={e.id} className={`cursor-pointer ${e.id === id ? "bg-muted/60" : ""}`} onClick={() => setId(e.id)}>
                   <TableCell className="font-medium">{e.distribuidora}</TableCell>
-                  <TableCell>{mes(e.referencia)}</TableCell>
-                  <TableCell>{e.tipo_laudo}</TableCell>
+                  <TableCell colSpan={2}>{rotuloPeriodo(e)}{e.duplicada && <Badge variant="outline" className="ml-2 border-amber-600 text-[10px] text-amber-800" title="Mesma distribuidora, tipo e período de outra entrega; tratar depois.">Duplicada</Badge>}</TableCell>
                   <TableCell>
                     <span className="text-xs">{e.percentual}% medido · {e.feitas} de {e.total} completas</span>
                     <div className="mt-1 h-1.5 w-24 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${e.percentual}%` }} /></div>
@@ -165,7 +182,7 @@ function Entregas() {
         <label className="mt-6 block w-full space-y-1.5 sm:w-96">
           <span className="text-xs font-medium text-muted-foreground">Entrega</span>
           <select aria-label="Entrega" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={id} onChange={(e) => setId(e.target.value)}>
-            {entregas.data.map((e) => <option key={e.id} value={e.id}>{e.distribuidora} · {mes(e.referencia)} · {e.tipo_laudo}</option>)}
+            {entregas.data.map((e) => <option key={e.id} value={e.id}>{e.distribuidora} · {rotuloPeriodo(e)}{e.duplicada ? " · duplicada" : ""}</option>)}
           </select>
         </label>
       )}

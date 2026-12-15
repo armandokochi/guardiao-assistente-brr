@@ -43,6 +43,10 @@ describe("Contexto de trabalho", () => {
     expect(lerContexto().entregaId).toBe("e1");
     expect(resumoContexto(lerContexto())).toBe("390 - ENEL · Entrega Anual · 11/2026 · ROA");
   });
+  it("mostra o período legível da entrega no contexto", () => {
+    mudarContexto({ distribuidora: "390 - ENEL", entregaId: "e1", referencia: "2026-09", tipoLaudo: "Prévio", periodo: "10/03/2026 a 25/09/2026 · Prévio", aba: "ROA" });
+    expect(resumoContexto(lerContexto())).toBe("390 - ENEL · Entrega 10/03/2026 a 25/09/2026 · Prévio · ROA");
+  });
   it("mudança parcial preserva o resto", () => {
     mudarContexto({ distribuidora: "D", aba: "ROA" });
     mudarContexto({ aba: "RCO" });

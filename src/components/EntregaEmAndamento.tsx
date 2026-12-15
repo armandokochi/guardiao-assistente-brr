@@ -28,7 +28,7 @@ export function EntregaEmAndamento() {
           {ctx.entregaId ? (
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
               <div className="min-w-0"><dt className="text-muted-foreground">Distribuidora</dt><dd className="truncate font-medium">{ctx.distribuidora || "—"}</dd></div>
-              <div><dt className="text-muted-foreground">Mês</dt><dd className="font-medium">{ctx.referencia ? mesReferencia(ctx.referencia) : "—"}</dd></div>
+              <div><dt className="text-muted-foreground">Período</dt><dd className="font-medium">{ctx.periodo || (ctx.referencia ? mesReferencia(ctx.referencia) : "—")}</dd></div>
               <div><dt className="text-muted-foreground">Passo atual</dt><dd className="font-medium">{ctx.passo !== undefined ? `${ctx.passo + 1} · ${PASSOS[ctx.passo] ?? ""}` : "—"}</dd></div>
               <div><dt className="text-muted-foreground">Cobertura da aba ROA</dt><dd className="font-medium">{det.isLoading ? "…" : pct === null ? "Sem ROA aprovado" : `${pct}%`}</dd></div>
             </dl>

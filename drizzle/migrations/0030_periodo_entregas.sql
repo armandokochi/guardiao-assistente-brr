@@ -1,0 +1,4 @@
+ALTER TABLE public.entregas_aneel ADD COLUMN periodo_inicio date, ADD COLUMN periodo_fim date;
+ALTER TABLE public.entregas_aneel ADD CONSTRAINT entregas_aneel_periodo_ordem CHECK (periodo_inicio IS NULL OR periodo_fim IS NULL OR periodo_fim >= periodo_inicio);
+UPDATE public.entregas_aneel SET periodo_inicio = make_date(split_part(referencia,'-',1)::int,1,1), periodo_fim = make_date(split_part(referencia,'-',1)::int,12,31) WHERE periodo_inicio IS NULL AND tipo_laudo IN ('Anual','Final') AND referencia ~ '^\d{4}-\d{2}$';
+UPDATE public.entregas_aneel SET periodo_inicio = to_date(referencia||'-01','YYYY-MM-DD'), periodo_fim = (to_date(referencia||'-01','YYYY-MM-DD') + interval '1 month - 1 day')::date WHERE periodo_inicio IS NULL AND tipo_laudo = 'Mensal' AND referencia ~ '^\d{4}-\d{2}$';

@@ -657,6 +657,8 @@ export type Database = {
           escolhas: NonNullable<Json>
           id: string
           layout_id: string | null
+          periodo_fim: string | null
+          periodo_inicio: string | null
           referencia: string
           tipo_laudo: string
         }
@@ -669,6 +671,8 @@ export type Database = {
           escolhas?: NonNullable<Json>
           id?: string
           layout_id?: string | null
+          periodo_fim?: string | null
+          periodo_inicio?: string | null
           referencia: string
           tipo_laudo?: string
         }
@@ -680,6 +684,8 @@ export type Database = {
           escolhas?: NonNullable<Json>
           id?: string
           layout_id?: string | null
+          periodo_fim?: string | null
+          periodo_inicio?: string | null
           referencia?: string
           tipo_laudo?: string
         }

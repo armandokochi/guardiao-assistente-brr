@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /** Preferência de tela (só neste navegador): distribuidora · entrega · mês · aba. Não altera dados nem regras. */
-export type ContextoTrabalho = { distribuidora: string; entregaId: string; referencia: string; tipoLaudo: string; aba: string; passo?: number };
+export type ContextoTrabalho = { distribuidora: string; entregaId: string; referencia: string; tipoLaudo: string; aba: string; passo?: number; periodo?: string };
 export const CONTEXTO_VAZIO: ContextoTrabalho = { distribuidora: "", entregaId: "", referencia: "", tipoLaudo: "", aba: "" };
 const CHAVE = "guardiao-contexto-trabalho";
 const EVENTO = "guardiao-contexto-trabalho";
@@ -37,7 +37,7 @@ export function useContextoTrabalho(): ContextoTrabalho {
 
 export const mesReferencia = (ref: string) => (/^\d{4}-\d{2}/.test(ref) ? `${ref.slice(5, 7)}/${ref.slice(0, 4)}` : ref);
 export function resumoContexto(c: ContextoTrabalho): string {
-  const partes = [c.distribuidora, c.entregaId ? `Entrega ${c.tipoLaudo || ""}`.trim() : "", c.referencia ? mesReferencia(c.referencia) : "", c.aba].filter(Boolean);
+  const partes = [c.distribuidora, c.entregaId ? (c.periodo ? `Entrega ${c.periodo}` : `Entrega ${c.tipoLaudo || ""}`.trim()) : "", c.entregaId && c.periodo ? "" : c.referencia ? mesReferencia(c.referencia) : "", c.aba].filter(Boolean);
   return partes.length ? partes.join(" · ") : "Nenhum contexto escolhido";
 }
 

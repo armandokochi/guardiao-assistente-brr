@@ -121,3 +121,6 @@
 
 # Manual delivery completion
 - `entrega_conclusoes` is append-only (trigger) and service-role only; the latest row decides "Concluída (manual)"; it stores measured percent and pending summary, never overwrites coverage; final export allows 100% measured or a current manual completion (`finalLiberado`), and reopening restores the 100% rule — the Aneel file gets no mark, only the filename and a separate terms file do.
+
+# Delivery period
+- `entregas_aneel.periodo_inicio/periodo_fim` are nullable; `referencia` (aaaa-mm, month of the end date) stays for processings, context and names; legacy rows derive the period via `periodo-entrega.ts` (Anual/Final = full year, Mensal = month); duplicates block only new deliveries, existing ones are flagged — no data loss.

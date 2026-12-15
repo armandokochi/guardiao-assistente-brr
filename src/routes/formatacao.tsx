@@ -1,4 +1,5 @@
 import { ResumoConfiguracao } from "@/components/ResumoConfiguracao";
+import { rotuloPeriodo } from "@/lib/periodo-entrega";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
 import { ProgressoLote } from "@/components/ProgressoLote";
 import { ExcluirProcessamento } from "@/components/ExcluirProcessamento";
@@ -148,7 +149,7 @@ function Formatacao() {
   useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) setDist(opcoesDist[0]); }, [opcoesDist.join("|")]);
   // Contexto de trabalho: só preenche o que a tela ainda não tem (nunca troca trabalho em andamento).
   useEffect(() => { if (inicial) return; const c = lerContexto(); if (c.distribuidora && opcoesDist.includes(c.distribuidora)) setDist(c.distribuidora); if (c.entregaId) setEntregaId(c.entregaId); if (c.aba) setAbaNome(c.aba); }, []);
-  useEspelharContexto({ distribuidora: dist, entregaId, referencia: entregaSelecionada?.referencia ?? "", tipoLaudo: entregaSelecionada?.tipo_laudo ?? "", aba: abaNome }, !!dist && (!entregaId || !!entregaSelecionada));
+  useEspelharContexto({ distribuidora: dist, entregaId, referencia: entregaSelecionada?.referencia ?? "", tipoLaudo: entregaSelecionada?.tipo_laudo ?? "", periodo: entregaSelecionada ? rotuloPeriodo(entregaSelecionada) : "", aba: abaNome }, !!dist && (!entregaId || !!entregaSelecionada));
 
   const [fontesLidas, setFontes] = useState<Fonte[]>(inicial?.fontes ?? []);
   // Processar em partes: plano salvo e grupo em processamento nesta tela.
@@ -771,7 +772,7 @@ function Formatacao() {
           <span className="block text-xs font-medium text-muted-foreground">Entrega Aneel</span>
           <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} disabled={!!ctx.entregaId} title={ctx.entregaId ? "Definida pelo contexto de trabalho; use Trocar no topo." : undefined} onChange={(e) => setEntregaId(e.target.value)}>
             <option value="">Sem entrega</option>
-            {entregas.data?.filter((e) => e.distribuidora === dist).map((e) => <option key={e.id} value={e.id}>{e.referencia.split("-").reverse().join("/")} · {e.tipo_laudo}</option>)}
+            {entregas.data?.filter((e) => e.distribuidora === dist).map((e) => <option key={e.id} value={e.id}>{rotuloPeriodo(e)}</option>)}
           </select>
         </label>
         </div>

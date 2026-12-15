@@ -15,19 +15,30 @@ const idSchema = z.object({ id: z.string().uuid() });
 export const listarEntregas = createServerFn({ method: "GET" }).handler(async () => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,referencia,tipo_laudo,abas,created_at").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,referencia,tipo_laudo,periodo_inicio,periodo_fim,abas,created_at").order("created_at", { ascending: false }).limit(200);
   if (error) throw new Error("Não foi possível listar as entregas.");
   const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
   const scopes = new Map<string | null, string[]>();
   for (const e of data ?? []) if (!scopes.has(e.layout_id)) scopes.set(e.layout_id, (await lerAbasAtivas(e.layout_id)).map(a => a.aba));
-  return (data ?? []).map(e => ({ ...e, abas: scopes.get(e.layout_id) ?? [] }));
+  const { idsDuplicados } = await import("./periodo-entrega");
+  const dup = idsDuplicados(data ?? []);
+  return (data ?? []).map(e => ({ ...e, abas: scopes.get(e.layout_id) ?? [], duplicada: dup.has(e.id) }));
 });
 
 export const criarEntrega = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ distribuidora: z.string().trim().min(1).max(200), referencia: z.string().regex(/^\d{4}-\d{2}$/), tipo_laudo: z.enum(["Anual", "Prévio", "Final"]) }).parse(d))
-  .handler(async ({ data }) => {
+  .inputValidator((d: unknown) => z.object({ distribuidora: z.string().trim().min(1).max(200), tipo_laudo: z.enum(["Mensal", "Anual", "Prévio", "Final"]), inicio: z.string().max(10), fim: z.string().max(10), confirmarSobreposicao: z.boolean().default(false) }).parse(d))
+  .handler(async ({ data: entrada }) => {
     const user = await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { validarPeriodo, referenciaDoPeriodo, conflitosPeriodo, rotuloPeriodo } = await import("./periodo-entrega");
+    const erroPeriodo = validarPeriodo(entrada);
+    if (erroPeriodo) throw new Error(erroPeriodo);
+    const { data: existentes, error: erroEx } = await supabaseAdmin.from("entregas_aneel").select("id,distribuidora,referencia,tipo_laudo,periodo_inicio,periodo_fim").eq("distribuidora", entrada.distribuidora).eq("tipo_laudo", entrada.tipo_laudo);
+    if (erroEx) throw new Error("Não foi possível verificar as entregas existentes.");
+    const c = conflitosPeriodo(entrada, existentes ?? []);
+    if (c.duplicada.length) throw new Error(`Já existe uma entrega ${rotuloPeriodo(c.duplicada[0]!)} para ${entrada.distribuidora}.`);
+    if (c.sobrepostas.length && !entrada.confirmarSobreposicao) return { id: null as string | null, sobreposicao: c.sobrepostas.map(rotuloPeriodo) };
+    const data = { distribuidora: entrada.distribuidora, tipo_laudo: entrada.tipo_laudo, referencia: referenciaDoPeriodo(entrada), periodo_inicio: entrada.inicio, periodo_fim: entrada.fim };
     const { data: l } = await supabaseAdmin.from("layouts_aneel").select("id,estrutura,abas_habilitadas").eq("atual", true).maybeSingle();
     if (!l) throw new Error("Carregue o layout Aneel antes de abrir uma entrega.");
     const { abasPermitidas } = await import("./configuracao-administrativa");
@@ -35,7 +46,7 @@ export const criarEntrega = createServerFn({ method: "POST" })
     if (!abas.length) throw new Error("Habilite pelo menos uma aba no painel administrativo antes de abrir a entrega.");
     const { data: e, error } = await supabaseAdmin.from("entregas_aneel").insert({ ...data, layout_id: l.id, abas, criado_por: user.displayName ?? user.userId }).select("id").single();
     if (error || !e) throw new Error("Falha ao abrir a entrega.");
-    return { id: e.id };
+    return { id: e.id as string | null, sobreposicao: [] as string[] };
   });
 
 export const detalharEntrega = createServerFn({ method: "POST" })
@@ -127,7 +138,7 @@ export const resumirEntregas = createServerFn({ method: "GET" }).handler(async (
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { progressoEntrega } = await import("./entregas");
-  const { data: es } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,referencia,tipo_laudo,abas,escolhas,created_at").order("created_at", { ascending: false }).limit(200);
+  const { data: es } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,referencia,tipo_laudo,periodo_inicio,periodo_fim,abas,escolhas,created_at").order("created_at", { ascending: false }).limit(200);
   const ids = (es ?? []).map((e) => e.id);
   const { data: ps, error: erroPs } = ids.length ? await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,entrega_id,cobertura").is("excluido_em", null).in("entrega_id", ids) : { data: [], error: null };
   const { data: js, error: erroJs } = ids.length ? await supabaseAdmin.from("entrega_justificativas").select("entrega_id,aba,coluna,justificativa,aprovado_por,aprovado_em").in("entrega_id", ids) : { data: [], error: null };
@@ -135,6 +146,8 @@ export const resumirEntregas = createServerFn({ method: "GET" }).handler(async (
   const { lerConclusoes } = await import("./conclusao-manual.server");
   const { situacaoEntrega } = await import("./conclusao-manual");
   const conclusoes = await lerConclusoes(ids);
+  const { idsDuplicados } = await import("./periodo-entrega");
+  const dup = idsDuplicados(es ?? []);
   const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
   const scopes = new Map<string | null, string[]>();
   for (const e of es ?? []) if (!scopes.has(e.layout_id)) scopes.set(e.layout_id, (await lerAbasAtivas(e.layout_id)).map(a => a.aba));
@@ -142,7 +155,7 @@ export const resumirEntregas = createServerFn({ method: "GET" }).handler(async (
     const abas = scopes.get(e.layout_id) ?? [];
     const procs = (ps ?? []).filter((p) => p.entrega_id === e.id).map((p) => ({ id: p.id, aba: p.aba, created_at: p.created_at, cobertura: p.cobertura as unknown as Cobertura | null, achados: 0, pendentes: 0 }));
     const r = progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, (js ?? []).filter((j) => j.entrega_id === e.id));
-    return { id: e.id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, total: abas.length, feitas: r.feitas, faltam: r.faltam, completa: r.completa, percentual: r.percentual, situacao: situacaoEntrega(r.completa, conclusoes.filter((c) => c.entrega_id === e.id)) };
+    return { id: e.id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, periodo_inicio: e.periodo_inicio, periodo_fim: e.periodo_fim, duplicada: dup.has(e.id), total: abas.length, feitas: r.feitas, faltam: r.faltam, completa: r.completa, percentual: r.percentual, situacao: situacaoEntrega(r.completa, conclusoes.filter((c) => c.entrega_id === e.id)) };
   });
 });
 

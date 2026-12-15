@@ -9,6 +9,7 @@ import { rotuloDist, useDistribuidoras } from "@/lib/store";
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { exigeContexto, semContexto } from "@/lib/filtro-contexto";
+import { rotuloPeriodo } from "@/lib/periodo-entrega";
 import { mesReferencia, mudarContexto, podeTrocarContexto, resumoContexto, useContextoTrabalho, CONTEXTO_VAZIO } from "@/lib/contexto-trabalho";
 
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
@@ -46,10 +47,10 @@ export function ContextoTrabalho() {
                 {distribuidoras.map((d) => <option key={rotuloDist(d)} value={rotuloDist(d)}>{rotuloDist(d)}</option>)}
               </select>
             </label>
-            <label className="block space-y-1 text-xs">Entrega (mês)
-              <select className={sel} value={rascunho.entregaId} onChange={(e) => { const x = entregas.data?.find((y) => y.id === e.target.value); setRascunho({ ...rascunho, entregaId: e.target.value, referencia: x?.referencia ?? "", tipoLaudo: x?.tipo_laudo ?? "", distribuidora: x?.distribuidora ?? rascunho.distribuidora, aba: "" }); }}>
+            <label className="block space-y-1 text-xs">Entrega (período)
+              <select className={sel} value={rascunho.entregaId} onChange={(e) => { const x = entregas.data?.find((y) => y.id === e.target.value); setRascunho({ ...rascunho, entregaId: e.target.value, referencia: x?.referencia ?? "", tipoLaudo: x?.tipo_laudo ?? "", periodo: x ? rotuloPeriodo(x) : "", distribuidora: x?.distribuidora ?? rascunho.distribuidora, aba: "" }); }}>
                 <option value="">Nenhuma</option>
-                {daDist.map((e) => <option key={e.id} value={e.id}>{mesReferencia(e.referencia)} · {e.tipo_laudo}{rascunho.distribuidora ? "" : ` · ${e.distribuidora}`}</option>)}
+                {daDist.map((e) => <option key={e.id} value={e.id}>{rotuloPeriodo(e)}{rascunho.distribuidora ? "" : ` · ${e.distribuidora}`}</option>)}
               </select>
               {entregas.isLoading && <span className="text-muted-foreground">Carregando entregas…</span>}
             </label>
