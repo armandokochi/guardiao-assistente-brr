@@ -561,6 +561,51 @@ export type Database = {
         }
         Relationships: []
       }
+      entrega_conclusoes: {
+        Row: {
+          acao: string
+          autor: string
+          autor_user_id: string
+          created_at: string
+          entrega_id: string
+          id: string
+          motivo: string
+          pendencias: NonNullable<Json>
+          percentual_medido: number
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          autor: string
+          autor_user_id: string
+          created_at?: string
+          entrega_id: string
+          id?: string
+          motivo: string
+          pendencias?: NonNullable<Json>
+          percentual_medido: number
+        }
+        Update: {
+          acao?: string
+          autor?: string
+          autor_user_id?: string
+          created_at?: string
+          entrega_id?: string
+          id?: string
+          motivo?: string
+          pendencias?: NonNullable<Json>
+          percentual_medido?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entrega_conclusoes_entrega_id_fkey"
+            columns: ["entrega_id"]
+            isOneToOne: false
+            referencedRelation: "entregas_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entrega_justificativas: {
         Row: {
           aba: string

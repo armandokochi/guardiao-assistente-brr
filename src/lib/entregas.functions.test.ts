@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { usuario, from, chamadas } = vi.hoisted(() => ({ usuario: vi.fn(), from: vi.fn(), chamadas: [] as string[] }));
 vi.mock("./auth.server", () => ({ getSessionUser: usuario }));
+const reg = vi.hoisted(() => ({ conclusoes: [] as unknown[] }));
+vi.mock("./conclusao-manual.server", () => ({ lerConclusoes: async () => reg.conclusoes }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from } }));
 vi.mock("./formatacao.server", () => ({ ler: async () => JSON.stringify([{ ID: 1, VALOR: null }]), lerLinhas: async () => [{ ID: 1, VALOR: null }], linksLinhas: async (p: string) => ({ url: `https://example.org/${p}` }), link: async (p: string) => `https://example.org/${p}`, lerFrentesModelo: async () => ({ AIS: [{ nome: "Principal", colunas: [{ nome: "ID", codigo: "ID" }, { nome: "Valor", codigo: "VALOR" }] }] }) }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
@@ -17,7 +19,7 @@ let js: typeof justificativa[] = [];
 let ativas: string[] = ["AIS"];
 const rod = { ...layout[0]!, aba: "ROD" };
 beforeEach(() => {
-  usuario.mockResolvedValue({ userId: id, displayName: "Equipe" }); chamadas.length = 0; js = []; ativas = ["AIS"];
+  usuario.mockResolvedValue({ userId: id, displayName: "Equipe" }); chamadas.length = 0; js = []; reg.conclusoes = []; ativas = ["AIS"];
   from.mockImplementation((t: string) => {
     chamadas.push(t);
     const result = () => ({ data: t === "entregas_aneel" ? { id, layout_id: id, distribuidora: "Empresa", referencia: "2026-12", tipo_laudo: "Anual", abas: ["AIS", "ROD"], escolhas: {} } : t === "layouts_aneel" ? { id, estrutura: [...layout, rod], abas_habilitadas: ativas, arquivo_path: "modelo.xlsx" } : t === "processamentos_aneel" ? [{ id, entrega_id: id, aba: "AIS", created_at: "2026-12-01", dados_path: "dados.json", layout_id: id, cobertura: medirCobertura(layout[0]!, [{ ID: 1, VALOR: null }], ["Principal"], { Principal: layout[0]!.colunas }) }, { id: "rod-antigo", entrega_id: id, aba: "ROD", created_at: "2026-12-01", dados_path: "rod.json", layout_id: id, cobertura: null }] : t === "analise_achados" ? [] : js.map(j => ({ ...j, entrega_id: id })), error: null });
@@ -82,5 +84,13 @@ describe("abas ativas em entregas existentes", () => {
   });
   it("não permite justificar uma aba desativada por chamada direta", async () => {
     await expect(aprovarNaoAplicavel({ data: { id, aba: "ROD", coluna: "", justificativa: "Não aplicável conforme referência" } })).rejects.toThrow("desabilitada");
+  });
+  it("conclusão manual vigente libera a final; reaberta volta a exigir 100% medido", async () => {
+    await expect(prepararCopiaEntrega({ data: { id, final: true } })).rejects.toThrow("pendentes");
+    const concluir = { entrega_id: id, acao: "concluir", motivo: "ROA entregue em separado", autor: "Luis", created_at: "2026-12-14T10:00:00Z", percentual_medido: 50, pendencias: { percentual: 50, faltam: ["AIS"], abas: [] } };
+    reg.conclusoes = [concluir];
+    await expect(prepararCopiaEntrega({ data: { id, final: true } })).resolves.toBeTruthy();
+    reg.conclusoes = [{ ...concluir, acao: "reabrir", created_at: "2026-12-14T11:00:00Z" }, concluir];
+    await expect(prepararCopiaEntrega({ data: { id, final: true } })).rejects.toThrow("pendentes");
   });
 });

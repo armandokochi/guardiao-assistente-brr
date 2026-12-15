@@ -118,3 +118,6 @@
 
 # Work context
 - The top-bar work context (browser storage) filters every operational list via `filtro-contexto.ts` (delivery, else distributor; tab only on per-tab screens); screens never write context from automatic selection; Formatação remounts on distributor/delivery change after a `definirGuardaTroca` confirmation — navigation only, no data changes.
+
+# Manual delivery completion
+- `entrega_conclusoes` is append-only (trigger) and service-role only; the latest row decides "Concluída (manual)"; it stores measured percent and pending summary, never overwrites coverage; final export allows 100% measured or a current manual completion (`finalLiberado`), and reopening restores the 100% rule — the Aneel file gets no mark, only the filename and a separate terms file do.

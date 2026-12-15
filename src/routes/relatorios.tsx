@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Cabecalho, Markdown } from "@/components/Markdown";
+import { SituacaoEntregaContexto } from "@/components/ConclusaoManual";
 import { relatorioRiscoIA } from "@/lib/ai.functions";
 import { baixarPlanilha } from "@/lib/planilha";
 import { baixarRelatorioDocx, gerarRelatorioDocx } from "@/lib/relatorio-docx";
@@ -131,6 +132,7 @@ function Relatorios() {
   return (
     <div className="workspace-page">
       <Cabecalho titulo="Risco de glosa — auditoria" subtitulo="Todos os itens apontados na análise do processamento, com status, valor original, decisão e valor final." />
+      {ctx.entregaId && <div className="mb-3 flex flex-wrap items-center gap-2 text-xs"><span className="text-muted-foreground">Situação da entrega:</span><SituacaoEntregaContexto entregaId={ctx.entregaId} /></div>}
       <section className="work-toolbar">
         <label className="w-full space-y-1.5 sm:w-80">
           <span className="text-xs font-medium text-muted-foreground">Processamento</span>

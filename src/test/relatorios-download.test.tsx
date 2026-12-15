@@ -11,6 +11,7 @@ vi.mock("@/lib/analise.functions", () => ({ listarAchados: vi.fn(), obterProcess
 vi.mock("@/lib/ai.functions", () => ({ relatorioRiscoIA: mocks.gerar }));
 vi.mock("@/lib/relatorio-docx", () => ({ gerarRelatorioDocx: mocks.converter, baixarRelatorioDocx: mocks.baixar }));
 vi.mock("@/lib/planilha", () => ({ baixarPlanilha: mocks.excel }));
+vi.mock("@/components/ConclusaoManual", () => ({ SituacaoEntregaContexto: () => null }));
 import { Route } from "@/routes/relatorios";
 const Relatorios = Route.options.component as ComponentType;
 const texto = "# Relatório executivo\n\n**Recomendação:** revisar os apontamentos.";

@@ -21,6 +21,8 @@ import { progressoEntrega } from "@/lib/entregas";
 import { baixarBytesLayout } from "@/lib/preencher-layout";
 import { baixarLinhasFonte, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
+import { ConclusaoManual, SeloSituacao } from "@/components/ConclusaoManual";
+import { finalLiberado, conclusaoVigente } from "@/lib/conclusao-manual";
 import { criarEntrega, prepararCopiaEntrega, aprovarNaoAplicavel, detalharEntrega, escolherProcessamento, listarEntregas, resumirEntregas } from "@/lib/entregas.functions";
 
 export const Route = createFileRoute("/entregas")({
@@ -91,6 +93,8 @@ function Entregas() {
 
   const d = det.data;
   const r = d ? progressoEntrega(d.entrega.abas, d.procs, d.entrega.escolhas, d.justificativas) : null;
+  const liberada = !!r && !!d && finalLiberado(r.completa, d.conclusoes);
+  const manual = !!d && !!r && !r.completa && !!conclusaoVigente(d.conclusoes);
 
   async function baixar(final: boolean) {
     if (!d || !r) return;
@@ -107,7 +111,7 @@ function Entregas() {
       }
       const base = `${d.entrega.distribuidora}_${d.entrega.referencia}_${d.entrega.tipo_laudo}`.replace(/[^\w-]+/g, "_");
       const inicio = Date.now();
-      setArquivoPronto(await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), undefined, copia.formatosData));
+      setArquivoPronto(await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? (manual ? "FINAL_CONCLUIDA_MANUAL" : "FINAL") : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), undefined, copia.formatosData));
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
     } finally {
@@ -132,7 +136,7 @@ function Entregas() {
         <Card className="mt-6 p-2">
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2"><p className="text-sm font-semibold">Acompanhamento das entregas</p>{ctx.distribuidora && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={verTodas} onChange={(e) => setVerTodas(e.target.checked)} />Ver todas as entregas</label>}</div>
           <Table>
-            <TableHeader><TableRow><TableHead>Distribuidora</TableHead><TableHead>Mês</TableHead><TableHead>Laudo</TableHead><TableHead>Progresso</TableHead><TableHead>Abas faltando</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Distribuidora</TableHead><TableHead>Mês</TableHead><TableHead>Laudo</TableHead><TableHead>Progresso</TableHead><TableHead>Abas faltando</TableHead><TableHead>Situação</TableHead><TableHead>Download</TableHead></TableRow></TableHeader>
             <TableBody>
               {resumos.data.map((e) => (
                 <TableRow key={e.id} className={`cursor-pointer ${e.id === id ? "bg-muted/60" : ""}`} onClick={() => setId(e.id)}>
@@ -140,11 +144,12 @@ function Entregas() {
                   <TableCell>{mes(e.referencia)}</TableCell>
                   <TableCell>{e.tipo_laudo}</TableCell>
                   <TableCell>
-                    <span className="text-xs">{e.percentual}% · {e.feitas} de {e.total} completas</span>
+                    <span className="text-xs">{e.percentual}% medido · {e.feitas} de {e.total} completas</span>
                     <div className="mt-1 h-1.5 w-24 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${e.percentual}%` }} /></div>
                   </TableCell>
                   <TableCell><div className="flex max-w-md flex-wrap gap-1">{e.faltam.slice(0, 6).map((a) => <Badge key={a} variant="outline" className="text-[10px]">{a}</Badge>)}{e.faltam.length > 6 && <Badge variant="secondary" className="text-[10px]">+{e.faltam.length - 6}</Badge>}</div></TableCell>
-                  <TableCell><Badge variant={e.completa ? "default" : "secondary"}>{e.completa ? "Pronta para baixar" : "Em andamento"}</Badge></TableCell>
+                  <TableCell><SeloSituacao situacao={e.situacao} />{e.situacao === "Concluída (manual)" && <p className="mt-1 text-[10px] text-muted-foreground">100% confirmado manualmente</p>}</TableCell>
+                  <TableCell className="text-xs">{e.situacao === "Em andamento" ? "Só parcial" : "Pronta para baixar"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -171,17 +176,18 @@ function Entregas() {
           <Card className="mt-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold">{r.percentual}% de avanço · {r.feitas} de {d.entrega.abas.length} abas completas</p>
+                <p className="text-sm font-semibold">{r.percentual}% de avanço medido · {r.feitas} de {d.entrega.abas.length} abas completas</p>
                 <p className="mt-1 text-xs text-muted-foreground">Somente abas atualmente ativas do layout. A seleção administrativa também vale para entregas existentes. Média da cobertura das abas, com igual peso por aba. Linhas e células consideram os registros conhecidos; abas ainda sem dados permanecem pendentes.</p>
                 <div className="mt-2 h-2 w-64 max-w-full overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${r.percentual}%` }} /></div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => baixar(false)} disabled={baixando || !d.entrega.abas.length}><Download className="h-4 w-4" /> Baixar parcial</Button>
-                <Button onClick={() => baixar(true)} disabled={!r.completa || baixando} title={r.completa ? undefined : "Disponível quando todas as abas ativas estiverem completas ou dispensadas."}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar final</Button>
+                <Button onClick={() => baixar(true)} disabled={!liberada || baixando} title={liberada ? undefined : "Disponível quando todas as abas ativas estiverem completas ou dispensadas."}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar final</Button>
                 {arquivoPronto && <Button variant="outline" onClick={() => { for (const a of arquivoPronto) baixarBytesLayout(a.bytes, a.nome); }}>{arquivoPronto.length > 1 ? `Baixar ${arquivoPronto.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
                 {progresso && <div className="w-full sm:w-80"><BarraProgresso p={progresso} /></div>}
               </div>
             </div>
+            {!!d.entrega.abas.length && <ConclusaoManual entrega={d.entrega} completa={r.completa} percentual={r.percentual} faltam={r.faltam} conclusoes={d.conclusoes} onMudou={() => setArquivoPronto(null)} />}
             {!d.entrega.abas.length && <p role="status" className="mt-4 text-sm">Nenhuma aba ativa. Habilite uma aba na Configuração administrativa para processar ou concluir esta entrega.</p>}
             {r.faltam.length > 0 && (
               <div className="mt-4">

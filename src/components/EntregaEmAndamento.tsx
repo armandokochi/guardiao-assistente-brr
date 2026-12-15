@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { detalharEntrega } from "@/lib/entregas.functions";
 import { mesReferencia, useContextoTrabalho } from "@/lib/contexto-trabalho";
 import { PASSOS } from "@/lib/passos-formatacao";
+import { SituacaoEntregaContexto } from "@/components/ConclusaoManual";
 
 /** % de cobertura da aba ROA a partir da cobertura já salva no processamento mais recente da aba. */
 export function coberturaRoa(procs: { aba: string; created_at: string; cobertura: { total: number; preenchidas: number } | null }[]): number | null {
@@ -31,7 +32,9 @@ export function EntregaEmAndamento() {
               <div><dt className="text-muted-foreground">Passo atual</dt><dd className="font-medium">{ctx.passo !== undefined ? `${ctx.passo + 1} · ${PASSOS[ctx.passo] ?? ""}` : "—"}</dd></div>
               <div><dt className="text-muted-foreground">Cobertura da aba ROA</dt><dd className="font-medium">{det.isLoading ? "…" : pct === null ? "Sem ROA aprovado" : `${pct}%`}</dd></div>
             </dl>
-          ) : <p className="mt-2 text-xs text-muted-foreground">Nenhuma entrega escolhida. Abra uma entrega para começar.</p>}
+          ) : null}
+          {ctx.entregaId && <div className="mt-3"><SituacaoEntregaContexto entregaId={ctx.entregaId} /></div>}
+          {ctx.entregaId ? null : <p className="mt-2 text-xs text-muted-foreground">Nenhuma entrega escolhida. Abra uma entrega para começar.</p>}
         </div>
         {ctx.entregaId
           ? <Button asChild><Link to="/formatacao">Continuar de onde parei <ArrowRight /></Link></Button>

@@ -87,7 +87,9 @@ export const detalharEntrega = createServerFn({ method: "POST" })
         if (erroCobertura || !gravada) throw new Error("O preenchimento mudou durante a leitura da cobertura. Reabra a entrega.");
       }
     }
-    return { entrega: { id: e.id, layout_id: e.layout_id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, abas: nomesAtivos, escolhas: (e.escolhas ?? {}) as Record<string, string> }, procs: procs.map(({ dados_path, ...p }) => p), layout, justificativas: (justificativas ?? []).filter(j => nomesAtivos.includes(j.aba)) };
+    const { lerConclusoes } = await import("./conclusao-manual.server");
+    const conclusoes = await lerConclusoes([e.id]);
+    return { conclusoes, entrega: { id: e.id, layout_id: e.layout_id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, abas: nomesAtivos, escolhas: (e.escolhas ?? {}) as Record<string, string> }, procs: procs.map(({ dados_path, ...p }) => p), layout, justificativas: (justificativas ?? []).filter(j => nomesAtivos.includes(j.aba)) };
   });
 
 export const escolherProcessamento = createServerFn({ method: "POST" })
@@ -130,6 +132,9 @@ export const resumirEntregas = createServerFn({ method: "GET" }).handler(async (
   const { data: ps, error: erroPs } = ids.length ? await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,entrega_id,cobertura").is("excluido_em", null).in("entrega_id", ids) : { data: [], error: null };
   const { data: js, error: erroJs } = ids.length ? await supabaseAdmin.from("entrega_justificativas").select("entrega_id,aba,coluna,justificativa,aprovado_por,aprovado_em").in("entrega_id", ids) : { data: [], error: null };
   if (erroPs || erroJs) throw new Error("Não foi possível calcular o progresso das entregas.");
+  const { lerConclusoes } = await import("./conclusao-manual.server");
+  const { situacaoEntrega } = await import("./conclusao-manual");
+  const conclusoes = await lerConclusoes(ids);
   const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
   const scopes = new Map<string | null, string[]>();
   for (const e of es ?? []) if (!scopes.has(e.layout_id)) scopes.set(e.layout_id, (await lerAbasAtivas(e.layout_id)).map(a => a.aba));
@@ -137,7 +142,7 @@ export const resumirEntregas = createServerFn({ method: "GET" }).handler(async (
     const abas = scopes.get(e.layout_id) ?? [];
     const procs = (ps ?? []).filter((p) => p.entrega_id === e.id).map((p) => ({ id: p.id, aba: p.aba, created_at: p.created_at, cobertura: p.cobertura as unknown as Cobertura | null, achados: 0, pendentes: 0 }));
     const r = progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, (js ?? []).filter((j) => j.entrega_id === e.id));
-    return { id: e.id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, total: abas.length, feitas: r.feitas, faltam: r.faltam, completa: r.completa, percentual: r.percentual };
+    return { id: e.id, distribuidora: e.distribuidora, referencia: e.referencia, tipo_laudo: e.tipo_laudo, total: abas.length, feitas: r.feitas, faltam: r.faltam, completa: r.completa, percentual: r.percentual, situacao: situacaoEntrega(r.completa, conclusoes.filter((c) => c.entrega_id === e.id)) };
   });
 });
 
@@ -206,7 +211,9 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     }
     const { data: js, error: erroJs } = await supabaseAdmin.from("entrega_justificativas").select("aba,coluna,justificativa,aprovado_por,aprovado_em").eq("entrega_id", data.id);
     if (erroJs) throw new Error("Não foi possível verificar as justificativas.");
-    if (data.final && !progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, js ?? []).completa) throw new Error("A entrega ainda possui campos ou abas pendentes.");
+    const { lerConclusoes } = await import("./conclusao-manual.server");
+    const { finalLiberado } = await import("./conclusao-manual");
+    if (data.final && !finalLiberado(progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, js ?? []).completa, await lerConclusoes([data.id]))) throw new Error("A entrega ainda possui campos ou abas pendentes.");
     const { formatosDataExportacao } = await import("./criticas-config");
     return { layout, fontes, url: await link(l.arquivo_path), quadrosFixos: l.quadros_fixos, formatosData: formatosDataExportacao(l.criticas_config, layout) };
   });
