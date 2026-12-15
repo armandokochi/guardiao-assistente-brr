@@ -757,7 +757,7 @@ function Formatacao() {
         </label>
         </div>
       <Card className="mt-6 p-4">
-        <details className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+        <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. O vínculo automático preenche as origens de confiança alta em cada aba selecionada, sem IA. Use Completar com IA somente para os campos ainda pendentes. Cada aba tem seu DE × PARA e sua aprovação. A entrega acumula o preenchimento numa cópia do layout original, sem alterar o modelo.</p>
         {fontes.length > 0 && (
           <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
@@ -913,7 +913,7 @@ function Formatacao() {
 
 
       <Card className="mt-6 overflow-x-auto p-2">
-        <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary p-3"><span className="min-w-0">Processamentos gerados ({processamentos.data?.length ?? 0})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+        <details className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary p-3"><span className="min-w-0">Processamentos gerados ({processamentos.data?.length ?? 0})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         {processamentos.isError && <p className="p-3 text-sm text-destructive">Não foi possível carregar os processamentos.</p>}
         {processamentos.data && !processamentos.data.length && <p className="p-3 text-sm text-muted-foreground">Nenhum processamento ainda.</p>}
         {!!processamentos.data?.length && (

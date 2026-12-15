@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 const { query, from } = vi.hoisted(() => {
- const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), in: vi.fn() };
+ const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), in: vi.fn(), is: vi.fn() };
  const from = vi.fn(() => query);
  return { query, from };
 });
@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from 
 import { contextoMapeamentos } from "./mapeamento-contexto.server";
 afterEach(() => vi.clearAllMocks());
 function preparar(rows: unknown[]) {
- query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
+ query.select.mockReturnValue(query); query.is.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
  query.limit.mockResolvedValue({ data: rows, error: null });
 }
 describe("contexto de mapeamentos aprovados", () => {

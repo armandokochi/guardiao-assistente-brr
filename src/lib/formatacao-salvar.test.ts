@@ -22,7 +22,7 @@ beforeEach(() => {
   let update = false;
   const result = () => ({ data: t === "layouts_aneel" ? { estrutura: [{ aba: "5A", titulo: "5A", colunas: [{ codigo: "ID", nome: "Identificador Linha" }, { codigo: "CONTA", nome: "Conta" }, { codigo: "VALOR", nome: "Valor" }] }], arquivo_path: "modelo", quadros_fixos: ["5A"] } : t === "entregas_aneel" ? { id, layout_id: id, distribuidora: "Empresa", abas: ["5A"], escolhas: {} } : antigo.linhas.length ? { id, dados_path: "anterior", chaves_complementacao: [], chaves_por_frente: {}, arquivos: ["anterior.txt"], mapeamento: [] } : null, error: null });
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "order", "limit", "delete"]) q[m] = vi.fn(() => q);
+  for (const m of ["select", "order", "limit", "delete", "is"]) q[m] = vi.fn(() => q);
   q["eq"] = vi.fn((...args: unknown[]) => { filters.push(args); return q; });
   q["insert"] = vi.fn((v: Record<string, unknown>) => { inserts.push(v); return q; });
   q["update"] = vi.fn(() => { update = true; return q; });

@@ -22,7 +22,7 @@ beforeEach(() => {
     chamadas.push(t);
     const result = () => ({ data: t === "entregas_aneel" ? { id, layout_id: id, distribuidora: "Empresa", referencia: "2026-12", tipo_laudo: "Anual", abas: ["AIS", "ROD"], escolhas: {} } : t === "layouts_aneel" ? { id, estrutura: [...layout, rod], abas_habilitadas: ativas, arquivo_path: "modelo.xlsx" } : t === "processamentos_aneel" ? [{ id, entrega_id: id, aba: "AIS", created_at: "2026-12-01", dados_path: "dados.json", layout_id: id, cobertura: medirCobertura(layout[0]!, [{ ID: 1, VALOR: null }], ["Principal"], { Principal: layout[0]!.colunas }) }, { id: "rod-antigo", entrega_id: id, aba: "ROD", created_at: "2026-12-01", dados_path: "rod.json", layout_id: id, cobertura: null }] : t === "analise_achados" ? [] : js.map(j => ({ ...j, entrega_id: id })), error: null });
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "delete", "upsert", "order", "limit", "in"]) q[m] = vi.fn(() => q);
+    for (const m of ["select", "eq", "delete", "upsert", "order", "limit", "in", "is"]) q[m] = vi.fn(() => q);
     q["single"] = q["maybeSingle"] = async () => result(); q["then"] = (resolve: (v: unknown) => unknown) => { const r = result(); return Promise.resolve(t === "entregas_aneel" ? { ...r, data: [r.data] } : r).then(resolve); };
     return q;
   });

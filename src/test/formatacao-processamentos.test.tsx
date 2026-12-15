@@ -8,6 +8,7 @@ vi.mock("@/lib/lote-fracionado.functions", () => ({ obterLoteFracionado: vi.fn(a
 vi.mock("@/lib/perfis.functions", () => ({ listarPerfis: vi.fn(async () => []), listarVersoesPerfil: vi.fn(async () => []), salvarPerfil: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
 vi.mock("@/lib/configuracao-de-para.functions", () => ({registrarCatalogo:vi.fn(async()=>({ok:true}))}));
+vi.mock("@/lib/exclusao-processamento.functions", () => ({ previaExclusaoProcessamento: vi.fn(), excluirProcessamento: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarLayouts: vi.fn(async () => []), listarProcessamentos: vi.fn(async () => []), carregarConfiguracoesProcessamento: vi.fn(), prepararComplementoBlocos: vi.fn(), salvarComplementoBlocos: vi.fn(), carregarProcessamentoAntigo: vi.fn(), linkLayout: vi.fn(), configurarQuadrosFixos: vi.fn(), listarFrentesLayout: vi.fn(async () => ({})), salvarProcessamento: vi.fn(), prepararEnvioProcessamento: vi.fn(), sugerirMapeamentoIA: vi.fn(), ultimoMapeamento: vi.fn() }));
 vi.mock("@/lib/entregas.functions", () => ({ prepararCopiaEntrega: vi.fn(), listarEntregas: vi.fn(async () => []) }));
@@ -30,38 +31,14 @@ function abrir() {
 }
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 describe("revisão de processamento antigo", () => {
- it("recupera resultado e layout antigo sem salvar ou exigir extrações", async () => {
-  vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
-  abrir(); fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
-  await waitFor(() => expect(screen.getByRole("region", { name: "Processamento antigo em revisão" })).toBeInTheDocument());
-  expect(screen.getByRole("cell", { name: "100" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeDisabled();
-  expect(salvarProcessamento).not.toHaveBeenCalled();
- });
- it("permite reaproveitar configurações após reenvio e preserva o registro antigo", async () => {
-  const confirmacao = vi.spyOn(window, "confirm").mockReturnValue(true);
-  vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
-  vi.mocked(carregarFontes).mockResolvedValue([{ id: "novo.xlsx › bens", arquivo: "novo.xlsx", aba: "bens", colunas: ["ODI"], linhas: [{ ODI: 200 }] }]);
-  abrir(); fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeInTheDocument());
-  fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" }));
-  fireEvent.change(screen.getByLabelText("Extrações (várias)"), { target: { files: [new File(["dados"], "novo.xlsx")] } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Reaproveitar configurações" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Reaproveitar configurações" }));
-  expect(screen.getByRole("cell", { name: /^novo\.xlsx › bens · ODI(?: |$)/ })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Aprovar e salvar" })).toBeDisabled();
-  expect(salvarProcessamento).not.toHaveBeenCalled();
-  confirmacao.mockRestore();
- });
- it("recusar confirmação mantém a revisão anterior", async () => {
-  vi.mocked(carregarProcessamentoAntigo).mockResolvedValue(antigo);
-  const confirmacao = vi.spyOn(window, "confirm").mockReturnValue(false);
-  abrir(); fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
-  await waitFor(() => expect(screen.getByRole("region", { name: "Processamento antigo em revisão" })).toBeInTheDocument());
-  fireEvent.click(screen.getByRole("button", { name: "Carregar processamento" }));
-  expect(carregarProcessamentoAntigo).toHaveBeenCalledOnce();
-  expect(confirmacao).toHaveBeenCalledOnce();
-  confirmacao.mockRestore();
+ it("seção inicia recolhida, sem Carregar processamento, com Carregar só configurações e Excluir processamento", () => {
+  abrir();
+  const resumo = screen.getByText(/^Processamentos gerados \(1\)$/);
+  expect(resumo.closest("details")).not.toHaveAttribute("open");
+  expect(screen.queryByRole("button", { name: "Carregar processamento" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Carregar só configurações", hidden: true })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Excluir processamento", hidden: true })).toBeInTheDocument();
+  expect(carregarProcessamentoAntigo).not.toHaveBeenCalled();
  });
 });
 

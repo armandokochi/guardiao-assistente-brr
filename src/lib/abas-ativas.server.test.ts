@@ -13,7 +13,7 @@ beforeEach(() => {
     chamadas.push(table); let selectedId = '';
     const result = () => ({ data: table === 'layouts_aneel' ? [{ id: 'l', atual: true, estrutura, abas_habilitadas: ativas }] : rows, error: null });
     const q: Record<string, unknown> = {};
-    for (const method of ['select', 'limit', 'in', 'order']) q[method] = vi.fn(() => q);
+    for (const method of ["select", "limit", "in", "order", "is"]) q[method] = vi.fn(() => q);
     q['eq'] = vi.fn((key: string, value: string) => { if (key === 'id') selectedId = value; return q; });
     q['single'] = async () => ({ data: rows.find(p => p.id === selectedId), error: null });
     q['maybeSingle'] = async () => ({ data: result().data[0], error: null });
