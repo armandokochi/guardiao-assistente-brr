@@ -3,7 +3,7 @@ import { rotuloPeriodo } from "@/lib/periodo-entrega";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
 import { ProgressoLote } from "@/components/ProgressoLote";
 import { ExcluirProcessamento } from "@/components/ExcluirProcessamento";
-import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, montarMovimentoDoGrupo, temPartesDoGrupo, LINHAS_POR_ARQUIVO_FRACIONADO, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
+import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, montarMovimentoDoGrupo, temPartesDoGrupo, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
 import { atualizarGrupoLote, criarLoteFracionado, obterLoteFracionado } from "@/lib/lote-fracionado.functions";
 import { partesExportacao } from "@/lib/processamento-compacto";
 import { autoVincular, avaliarVolumeLote, verificarChavesLigacoes, type RelatorioVinculo } from "@/lib/auto-vinculo";
@@ -79,7 +79,7 @@ export const Route = createFileRoute("/formatacao")({
 });
 
 import { baixarBytesLayout } from "@/lib/preencher-layout";
-import { formatosDataExportacao } from "@/lib/criticas-config";
+import { formatosDataExportacao, linhasPorArquivoExportacao } from "@/lib/criticas-config";
 import { baixarLinhasFonte, enviarBlocos, enviarLinhas, gerarArquivosLayout, gerarArquivosPorFluxo, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
 import { ConferenciaComplemento, type Conferencia } from "@/components/ConferenciaComplemento";
@@ -552,8 +552,8 @@ function Formatacao() {
       const inicioGeracao = Date.now();
       const nomeBase = /^ROA$/i.test(destino.aba) ? "razao-analitico" : `${nome.replace(/[^\w-]+/g, "_")}_ANEEL`;
       const fracionado = !!lote && /^ROA$/i.test(destino.aba);
-      if (fracionado && !preparado) { const ls = dados[destino.aba] ?? []; const partes = partesExportacao(ls, nomeBase, LINHAS_POR_ARQUIVO_FRACIONADO); let vl = 0; for (const l of ls) { const n = Number(l["VL_TOT"]); if (Number.isFinite(n)) vl += n; } const erroIde = validarIdeContinuo(partes) ?? validarSomaPartes(partes, { linhas: ls.length, vlTot: vl }); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde} O download não foi liberado.`); }
-      const arquivos = fracionado && preparado ? await gerarArquivosPorFluxo(modelo, preparado.layout, preparado.fontes, nomeBase, preparado.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout (parte a parte)", feitas, total, inicio: inicioGeracao }), porArquivo: LINHAS_POR_ARQUIVO_FRACIONADO, formatosData: formatosDataExportacao(layout?.criticas_config ?? null, preparado.layout), validar: { aba: destino.aba } }) : await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? LINHAS_POR_ARQUIVO_FRACIONADO : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo));
+      if (fracionado && !preparado) { const ls = dados[destino.aba] ?? []; const partes = partesExportacao(ls, nomeBase, linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba)); let vl = 0; for (const l of ls) { const n = Number(l["VL_TOT"]); if (Number.isFinite(n)) vl += n; } const erroIde = validarIdeContinuo(partes) ?? validarSomaPartes(partes, { linhas: ls.length, vlTot: vl }); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde} O download não foi liberado.`); }
+      const arquivos = fracionado && preparado ? await gerarArquivosPorFluxo(modelo, preparado.layout, preparado.fontes, nomeBase, preparado.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout (parte a parte)", feitas, total, inicio: inicioGeracao }), porArquivo: linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba), formatosData: formatosDataExportacao(layout?.criticas_config ?? null, preparado.layout), validar: { aba: destino.aba } }) : await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba) : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo));
       const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });

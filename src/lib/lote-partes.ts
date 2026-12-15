@@ -2,8 +2,8 @@ import type { Fonte } from "./formatacao";
 
 /** Limite seguro de linhas por grupo (fixas + partes do movimento), o mesmo do lote. */
 export const LIMITE_LINHAS_GRUPO = 1_500_000;
-/** Linhas por arquivo Excel no ROA fracionado (o Excel aceita 1.048.576 por aba). */
-export const LINHAS_POR_ARQUIVO_FRACIONADO = 1_000_000;
+/** Linhas por arquivo Excel no ROA fracionado: padrão 500.000, configurável até 1.000.000 (`linhasPorArquivo`). */
+export const LINHAS_POR_ARQUIVO_FRACIONADO = 500_000;
 
 export type StatusGrupo = "pendente" | "processando" | "aprovado" | "erro";
 export type ParteArquivo = { arquivo: string; registros: number; tamanho?: number; assinatura?: string };

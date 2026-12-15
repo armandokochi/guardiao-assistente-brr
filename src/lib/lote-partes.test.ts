@@ -58,11 +58,11 @@ describe("Processar em partes", () => {
   });
   it("saída em partes de até 1.000.000 com IDE contínuo validado", () => {
     const ls = Array.from({ length: 2_500_000 }, (_, i) => ({ IDE_RO_ANALITICO: i + 1 }));
-    const partes = partesExportacao(ls, "razao-analitico", LINHAS_POR_ARQUIVO_FRACIONADO);
+    const partes = partesExportacao(ls, "razao-analitico", 1_000_000);
     expect(partes.map((p) => [p.nome, p.linhas.length])).toEqual([["razao-analitico-pt1.xlsx", 1_000_000], ["razao-analitico-pt2.xlsx", 1_000_000], ["razao-analitico-pt3.xlsx", 500_000]]);
     expect(validarIdeContinuo(partes)).toBeNull();
     ls[1_200_000] = { IDE_RO_ANALITICO: 5 };
-    expect(validarIdeContinuo(partesExportacao(ls, "r", LINHAS_POR_ARQUIVO_FRACIONADO))).toContain("parte 2");
+    expect(validarIdeContinuo(partesExportacao(ls, "r", 1_000_000))).toContain("parte 2");
   });
   it("download só é liberado com linhas e VL_TOT das partes iguais ao total", () => {
     const ls = Array.from({ length: 2_500 }, (_, i) => ({ IDE_RO_ANALITICO: i + 1, VL_TOT: 1.25 }));

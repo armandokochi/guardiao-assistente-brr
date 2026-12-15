@@ -138,6 +138,10 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
               </select>
               <span className="block text-muted-foreground">A célula continua sendo data; muda só a exibição. Vale para novas cópias e downloads.</span>
             </label>
+            <label className="space-y-1 text-xs">Linhas por arquivo no download em partes (padrão 500.000; máximo 1.000.000)
+              <Input type="number" min={1} max={1000000} value={config.linhasPorArquivo ?? 500000} onChange={(e) => { const n = Math.trunc(Number(e.target.value)); setRascunho({ ...config, linhasPorArquivo: Math.min(1_000_000, Math.max(1, Number.isFinite(n) ? n : 500_000)) }); }} />
+              <span className="block text-muted-foreground">As conferências de IDE contínuo, contagem e soma de VL_TOT continuam antes de gerar.</span>
+            </label>
           </div>
           <p className="text-xs text-muted-foreground">Referências das críticas: alterações locais; persistem somente ao clicar em Salvar configuração.</p>
           <div className="grid gap-3 md:grid-cols-2">

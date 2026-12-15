@@ -227,6 +227,6 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     const { lerConclusoes } = await import("./conclusao-manual.server");
     const { finalLiberado } = await import("./conclusao-manual");
     if (data.final && !finalLiberado(progressoEntrega(abas, procs, (e.escolhas ?? {}) as Record<string, string>, js ?? []).completa, await lerConclusoes([data.id]))) throw new Error("A entrega ainda possui campos ou abas pendentes.");
-    const { formatosDataExportacao } = await import("./criticas-config");
-    return { layout, fontes, url: await link(l.arquivo_path), quadrosFixos: l.quadros_fixos, formatosData: formatosDataExportacao(l.criticas_config, layout) };
+    const { formatosDataExportacao, linhasPorArquivoExportacao, ehColunasRoa } = await import("./criticas-config");
+    return { layout, fontes, url: await link(l.arquivo_path), quadrosFixos: l.quadros_fixos, formatosData: formatosDataExportacao(l.criticas_config, layout), porArquivo: linhasPorArquivoExportacao(l.criticas_config, layout.find((a) => ehColunasRoa(a.colunas.map((c) => c.codigo)))?.aba) };
   });

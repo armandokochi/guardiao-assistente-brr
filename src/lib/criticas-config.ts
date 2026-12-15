@@ -27,6 +27,8 @@ export const configAbaSchema = z.object({
   vaziosEsperados: z.array(vazioEsperadoSchema).max(100).optional(),
   /** Formato de exibição da data de lançamento (DT_LCMTO) no Excel; a célula continua sendo data real. Opcional: ausente = padrão aaaa/mm/dd. */
   formatoDataLancamento: z.enum(["aaaa/mm/dd", "aaaa-mm-dd", "dd/mm/aaaa"]).optional(),
+  /** Linhas por arquivo no download fracionado da aba. Opcional: ausente = 500.000; máximo 1.000.000. */
+  linhasPorArquivo: z.number().int().min(1).max(1_000_000).optional(),
 });
 export type ConfigCriticasAba = z.infer<typeof configAbaSchema>;
 export const configCriticasSchema = z.record(z.string().max(120), configAbaSchema);
@@ -56,6 +58,15 @@ export function formatosDataExportacao(config: unknown, layout: { aba: string; c
     out[a.aba] = { DT_LCMTO: FORMATOS_DATA[f] };
   }
   return out;
+}
+
+export const LINHAS_POR_ARQUIVO_PADRAO = 500_000;
+export const LINHAS_POR_ARQUIVO_MAXIMO = 1_000_000;
+/** Linhas por arquivo no download fracionado: a configurada na aba ROA (limitada a 1.000.000) ou 500.000. */
+export function linhasPorArquivoExportacao(config: unknown, aba?: string): number {
+  const r = configCriticasSchema.safeParse(config ?? {});
+  const v = r.success && aba ? r.data[aba]?.linhasPorArquivo : undefined;
+  return Math.min(LINHAS_POR_ARQUIVO_MAXIMO, Math.max(1, v ?? LINHAS_POR_ARQUIVO_PADRAO));
 }
 
 const ROA_COLS = ["IDE_RO_ANALITICO", "CD_ODI", "VL_TOT", "DT_LCMTO"];
