@@ -51,7 +51,7 @@ import { conferirRgo, ehRgo } from "@/lib/rgo-roa";
 import { ConferenciaRgo } from "@/components/ConferenciaRgo";
 import { nomeCombina } from "@/lib/perfis";
 import { listarEntregas, prepararCopiaEntrega } from "@/lib/entregas.functions";
-import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, configurarQuadrosFixos, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, prepararEnvioProcessamento, salvarProcessamento, prepararComplementoBlocos, salvarComplementoBlocos, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
+import { carregarConfiguracoesProcessamento, carregarProcessamentoAntigo, listarFrentesLayout, linkLayout, listarLayouts, listarProcessamentos, prepararEnvioProcessamento, salvarProcessamento, prepararComplementoBlocos, salvarComplementoBlocos, sugerirMapeamentoIA, ultimoMapeamento } from "@/lib/formatacao.functions";
 
 export const Route = createFileRoute("/formatacao")({
   validateSearch: (search: Record<string, unknown>): { crBusca?: string; crRegra?: string; crSeveridade?: string; crCampo?: string; crVisao?: string; crPagina?: number } => ({
@@ -118,11 +118,9 @@ function Formatacao() {
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const entregaSelecionada = entregas.data?.find((e) => e.id === entregaId);
   const layout = entregaSelecionada?.layout_id ? layouts.data?.find((l) => l.id === entregaSelecionada.layout_id) : layouts.data?.find((l) => l.atual);
-  const configurarFixos = useServerFn(configurarQuadrosFixos);
   const obterFrentes = useServerFn(listarFrentesLayout);
   const frentes = useQuery({ queryKey: ["frentes-layout", layout?.id], queryFn: () => obterFrentes({ data: { id: layout!.id } }), enabled: !!layout, retry: false });
   const [frentePorAba, setFrentePorAba] = useState<Record<string, number>>(inicial?.frentePorAba ?? {});
-  const fixos = useMutation({ mutationFn: (quadros: string[]) => configurarFixos({ data: { id: layout!.id, quadros } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["layouts-aneel"] }); setCopiaPronta(null); toast.success("Linhas fixas do modelo atualizadas."); }, onError: (e) => avisarErro(e instanceof Error ? e.message : "Falha ao salvar linhas fixas.") });
   const abas = layout ? abasPermitidas(layout.estrutura, layout.abas_habilitadas).filter(a => a.colunas.length) : [];
   const [abaNome, setAbaNome] = useState(inicial?.abaNome ?? "");
   const destinoBase = abas.find((a) => a.aba === abaNome);
@@ -900,6 +898,7 @@ function Formatacao() {
           {entregaId && <Button variant="outline" disabled={baixandoEntrega} onClick={() => baixarEntrega(false)}>Baixar entrega parcial</Button>}
           {entregaId && <Button variant="outline" disabled={baixandoEntrega} onClick={() => baixarEntrega(true)}>Baixar entrega final</Button>}
         </div>
+        {layout && <p className="mt-3 text-xs"><Link to="/configuracao-administrativa" search={{ layout: layout.id }} className="text-muted-foreground underline hover:text-primary">Configurar linhas fixas do modelo</Link></p>}
       </div>
       {progresso && <div className="mt-3"><BarraProgresso p={progresso} /></div>}
       {volumeBruto.excede && (visivel === 1 || visivel === PASSOS.length - 1 || grupoAtivo != null) && <ProgressoLote plano={planoExibido} salvo={!!lote || !!planoSalvo} ativo={grupoAtivo} problemas={problemasRetomada} erroPlano={planoNovo.erro} ocupado={!!ocupado || lendo || (grupoAtivo != null && !copiaPronta && lote?.plano.grupos[grupoAtivo]?.status !== "erro")} onProcessar={processarGrupo} />}
@@ -911,9 +910,6 @@ function Formatacao() {
       </div>
       </Card>
 
-      <details className="mt-6 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Avançado</summary>
-      {layout && <details className="mt-3 rounded-md border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-medium text-primary">Linhas fixas do modelo · configuração</summary><p className="my-3 text-xs text-muted-foreground">Inicialmente apenas 5A preserva contas e atividades. Quadros desmarcados têm seus registros de exemplo removidos da cópia, sem alterar cabeçalhos, fórmulas ou o original. A mudança vale para as próximas cópias deste layout.</p><div className="flex flex-wrap gap-4">{abas.map((a) => <label key={a.aba} className="flex items-center gap-2 text-xs"><input type="checkbox" aria-label={`Preservar linhas fixas de ${a.aba}`} checked={(layout.quadros_fixos ?? ["5A"]).includes(a.aba)} disabled={fixos.isPending || !!ocupado} onChange={(e) => { const atuais = layout.quadros_fixos ?? ["5A"]; fixos.mutate(e.target.checked ? [...atuais, a.aba] : atuais.filter((q) => q !== a.aba)); }} />{nomeAba(a.aba)}</label>)}</div></details>}
-      </details>
 
       <Card className="mt-6 overflow-x-auto p-2">
         <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary p-3"><span className="min-w-0">Processamentos gerados ({processamentos.data?.length ?? 0})</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>

@@ -8,6 +8,7 @@ import { Cabecalho } from '@/components/Markdown';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { TemplatesDePara } from '@/components/TemplatesDePara';
+import { LinhasFixasModelo } from '@/components/LinhasFixasModelo';
 import { listarLayouts, listarFrentesLayout, type LayoutResumo } from '@/lib/formatacao.functions';
 import { salvarAbasHabilitadas } from '@/lib/configuracao-administrativa.functions';
 import { abasPermitidas } from '@/lib/configuracao-administrativa';
@@ -35,6 +36,7 @@ function Administracao() {
     {!layout ? <Card className="p-5">Cadastre primeiro o <Link to="/layout-aneel" className="text-primary underline">Layout Aneel</Link>.</Card> : <>
       <Card className="mb-5 p-5"><label className="block space-y-2 text-sm"><span>Layout administrado</span><select aria-label="Layout administrado" className={sel} disabled={busy} value={layout.id} onChange={e => navigate({ to: '.', search: { layout: e.target.value } })}>{layouts.map(l => <option key={l.id} value={l.id}>{l.nome}{l.atual ? ' · atual' : ''}</option>)}</select></label></Card>
       <Habilitacao key={`${layout.id}/${layout.versao_configuracao ?? 0}`} layout={layout} busy={busy} />
+      <LinhasFixasModelo layout={layout} busy={busy} />
       <Card className="my-5 p-5"><div className="grid gap-4 sm:grid-cols-2"><label className="block space-y-2 text-sm"><span>Aba dos templates</span><select aria-label="Aba dos templates" className={sel} disabled={busy || !ativas.length} value={aba?.aba ?? ''} onChange={e => navigate({ to: '.', search: { layout: layout.id, aba: e.target.value, frente: 0 } })}>{ativas.map(a => <option key={a.aba} value={a.aba}>{nomeAba(a.aba)}</option>)}</select></label><label className="block space-y-2 text-sm"><span>Frente dos templates</span><select aria-label="Frente dos templates" className={sel} disabled={busy || !aba || frentes.isPending || frentes.isError} value={indice} onChange={e => navigate({ to: '.', search: { layout: layout.id, aba: aba!.aba, frente: Number(e.target.value) } })}>{fs.map((f, i) => <option key={i} value={i}>{f.nome}</option>)}</select></label></div>{frentes.isPending && <p className="mt-3 text-sm">Conferindo frentes do layout…</p>}{frentes.isError && <p role="alert" className="mt-3 text-sm text-destructive">Não foi possível carregar as frentes do modelo.</p>}</Card>
       {!ativas.length && <p role="status" className="my-5 text-sm">Nenhuma aba ativa para templates. Habilite uma aba e salve a seleção acima.</p>}
       {aba && frente && <TemplatesDePara key={`${layout.id}/${aba.aba}/${indice}`} layoutId={layout.id} destino={{ ...aba, colunas: frente.colunas }} frente={indice} habilitada={abasPermitidas(layout.estrutura, layout.abas_habilitadas).some(a => a.aba === aba.aba)} onBusy={setBusy} />}
