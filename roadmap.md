@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Reduzir/Maximizar somente a lista de campos do Passo 3; contagens, cartão do perfil e edição preservados no navegador; 23 testes afetados passaram
 - [x] Prévia opcional para avançar a Críticas; geração explícita no Passo 5 e aprovação protegida, conferidas no navegador; 918 testes passaram, 1 pulado
 - [x] ROA entre empresas: nome movimento-obra-odi 1 e 2 reconhecido; proposta 32/32 e avanço conferidos nas duas empresas com dados simulados
 - [x] Proposta do perfil no Passo 3 restaurada com Aplicar e continuar, detalhes e explicações de carregamento/falha/base não reconhecida

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -27,6 +28,21 @@ function Decisao({campo, fontes, onDecidir}: {campo: Campo; fontes: Fonte[]; onD
   </Card>;
 }
 export function ResumoConfiguracao({resumo,fontes,onDecidir}: {resumo: ReturnType<typeof resumirConfiguracao>; fontes: Fonte[]; onDecidir:(m:ItemMapa)=>void}) {
+  const [aberto, setAberto] = useState(true);
+  const listaId = useId();
   const automaticos = resumo.campos.filter(c=>c.vinculado && !c.item?.revisado && (c.item?.propostaPerfil || c.item?.justificativa?.startsWith("Vínculo automático:"))).length;
-  return <div className="my-3 space-y-3"><p role="status" className="text-sm font-semibold">{resumo.vinculados} de {resumo.campos.length} campos vinculados{automaticos === resumo.vinculados && automaticos > 0 ? " automaticamente" : ""} · {resumo.atencao} precisam de atenção · {resumo.pendentes} pendentes{resumo.vazios ? ` · ${resumo.vazios} vazios justificados` : ''}</p><p className="text-xs text-muted-foreground">Perfil e vínculo automático não consomem IA. As propostas permanecem disponíveis para a revisão final antes de aprovar e salvar.</p>{resumo.faltam.map(c=><Decisao key={c.codigo} campo={c} fontes={fontes} onDecidir={onDecidir}/>)}<details><summary className="cursor-pointer text-xs text-primary">Ver campos vinculados e justificativas</summary><ul className="mt-2 space-y-2 text-xs">{resumo.campos.filter(c=>c.resolvido).map(c=><li key={c.codigo}><strong>{c.codigo}</strong> · {c.vazio?'Vazio justificado':descreverItem(c.item)}<p className="text-muted-foreground">{c.item?.justificativa}</p></li>)}</ul></details></div>;
+  return <div className="my-3 space-y-3">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+      <p role="status" className="min-w-0 text-sm font-semibold">{resumo.vinculados} de {resumo.campos.length} campos vinculados{automaticos === resumo.vinculados && automaticos > 0 ? " automaticamente" : ""} · {resumo.atencao} precisam de atenção · {resumo.pendentes} pendentes{resumo.vazios ? ` · ${resumo.vazios} vazios justificados` : ''}</p>
+      <Button type="button" variant="outline" size="sm" className="shrink-0" aria-expanded={aberto} aria-controls={listaId} onClick={()=>setAberto(!aberto)}>
+        {aberto ? <Minimize2 className="h-4 w-4" aria-hidden="true"/> : <Maximize2 className="h-4 w-4" aria-hidden="true"/>}
+        {aberto ? 'Reduzir' : 'Maximizar'}
+      </Button>
+    </div>
+    <div id={listaId} hidden={!aberto} className="space-y-3">
+      <p className="text-xs text-muted-foreground">Perfil e vínculo automático não consomem IA. As propostas permanecem disponíveis para a revisão final antes de aprovar e salvar.</p>
+      {resumo.faltam.map(c=><Decisao key={c.codigo} campo={c} fontes={fontes} onDecidir={onDecidir}/>)}
+      <details><summary className="cursor-pointer text-xs text-primary">Ver campos vinculados e justificativas</summary><ul className="mt-2 space-y-2 text-xs">{resumo.campos.filter(c=>c.resolvido).map(c=><li key={c.codigo}><strong>{c.codigo}</strong> · {c.vazio?'Vazio justificado':descreverItem(c.item)}<p className="text-muted-foreground">{c.item?.justificativa}</p></li>)}</ul></details>
+    </div>
+  </div>;
 }

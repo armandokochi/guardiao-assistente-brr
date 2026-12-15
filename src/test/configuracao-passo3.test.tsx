@@ -9,6 +9,23 @@ const destino = {aba:'ROA',titulo:'ROA',colunas:[{codigo:'COD',nome:'Código'},{
 const juncao = {base:fonte.id,ligacoes:[]};
 const mapa = [{codigo:'COD',origem:{fonte:fonte.id,coluna:'COD'}}];
 describe('Decisões do passo 3',()=>{
+  it('recolhe somente a lista e preserva contagens e justificativa ao maximizar',()=>{
+    const decidir=vi.fn();
+    render(<ResumoConfiguracao resumo={resumirConfiguracao(destino,[fonte],juncao,mapa)} fontes={[fonte]} onDecidir={decidir}/>);
+    expect(screen.getByRole('button',{name:'Reduzir'})).toHaveAttribute('aria-expanded','true');
+    expect(screen.getByRole('region',{name:'Decisão de FALTA'})).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Deixar pendente'}));
+    fireEvent.change(screen.getByLabelText('Justificativa do vazio de FALTA'),{target:{value:'Motivo em edição'}});
+    fireEvent.click(screen.getByRole('button',{name:'Reduzir'}));
+    expect(screen.getByRole('status')).toBeVisible();
+    expect(screen.queryByRole('region',{name:'Decisão de FALTA'})).toBeNull();
+    expect(screen.getByRole('button',{name:'Maximizar'})).toHaveAttribute('aria-expanded','false');
+    expect(decidir).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Maximizar'}));
+    expect(screen.getByRole('region',{name:'Decisão de FALTA'})).toBeVisible();
+    expect(screen.getByLabelText('Justificativa do vazio de FALTA')).toHaveValue('Motivo em edição');
+    expect(decidir).not.toHaveBeenCalled();
+  });
   it('separa 28 vinculados, 3 em atenção e 1 pendente sem contar baixa confiança como atenção',()=>{
     const d={...destino,colunas:Array.from({length:32},(_,i)=>({codigo:`C${i}`,nome:`Campo ${i}`}))};
     const m=d.colunas.slice(0,28).map(c=>({codigo:c.codigo,origem:{fonte:'movimento',coluna:'COD'}}));
