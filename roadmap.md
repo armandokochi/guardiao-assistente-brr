@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Críticas em blocos no segundo plano (colunas usadas, 20 mil linhas, retorno em blocos) e botão manual “Executar críticas nesta página” após falta de memória
 - [x] Críticas diretas em segundo plano no Passo 5, sem prévia visual obrigatória; execução/avanço e prévia opcional conferidos no navegador, aprovação protegida, 929 testes passaram e 1 pulado
 - [x] Reduzir/Maximizar somente a lista de campos do Passo 3; contagens, cartão do perfil e edição preservados no navegador; 23 testes afetados passaram
 - [x] Prévia opcional para avançar a Críticas; geração explícita no Passo 5 e aprovação protegida, conferidas no navegador; 918 testes passaram, 1 pulado

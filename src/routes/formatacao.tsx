@@ -25,7 +25,7 @@ import { ExemploPara } from "@/components/ExemploPara";
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { ResultadoCriticasRoa as ConsultaCriticasRoa } from "@/components/ResultadoCriticasRoa";
 import { somasC1, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
-import { validarEmSegundoPlano } from "@/lib/validacao-formatacao";
+import { calcularValidacao, ErroValidacao, validarEmSegundoPlano, type EntradaValidacao } from "@/lib/validacao-formatacao";
 import { colunasSaoRoa } from "@/lib/roa";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
 import { AlertaSemMapeamento } from "@/components/AlertaSemMapeamento";
@@ -630,12 +630,15 @@ function Formatacao() {
   const validacao = useRef<AbortController | null>(null);
   const [etapaValidacao, setEtapaValidacao] = useState("");
   const [erroValidacao, setErroValidacao] = useState("");
+  /** Só depois de falta de memória no segundo plano: oferece rodar nesta página, apenas por clique. */
+  const [faltouMemoria, setFaltouMemoria] = useState(false);
+  const [paginaArriscada, setPaginaArriscada] = useState(false);
   const [ciente, setCiente] = useState(false);
   const [baixado, setBaixado] = useState(false);
   const [baixandoEntrega, setBaixandoEntrega] = useState(false);
   useEffect(() => {
     validacao.current?.abort(); validacao.current = null;
-    setValidacaoRoa(null); setCiente(false); setEtapaValidacao(""); setErroValidacao("");
+    setValidacaoRoa(null); setCiente(false); setEtapaValidacao(""); setErroValidacao(""); setFaltouMemoria(false);
     setOcupado(atual => atual === "criticas" ? "" : atual);
   }, [fontes, juncao, mapa, abaNome, frenteAtual, opRoa, dominios.data, lote, grupoAtivo]);
   useEffect(() => { setCiente(false); }, [saida]);
@@ -648,19 +651,47 @@ function Formatacao() {
     window.addEventListener("beforeunload", aviso);
     return () => window.removeEventListener("beforeunload", aviso);
   }, [fontes.length]);
+  const entradaValidacao = (): EntradaValidacao | null => destino ? { fontes, juncao, mapa, destino, dominios: dominios.data, roa: ehRoa, opcoes: { ...opRoa, ...opcoesC1Lote() } } : null;
+  /** Aplica o resultado validado (segundo plano ou página) sem aprovar nem salvar. */
+  function usarValidacao(r: Awaited<ReturnType<typeof validarEmSegundoPlano>>) {
+    if (saida && saida === previaExibida) setPreviaExibida(r.saida);
+    setSaida(r.saida); setValidacaoRoa(r);
+    setEtapaValidacao("Validação concluída. Nenhum processamento foi salvo.");
+  }
   async function executarCriticas() {
-    if (!destino || !juncao.base || lendo || ocupado || validacao.current) return;
+    const entrada = entradaValidacao();
+    if (!entrada || !juncao.base || lendo || ocupado || validacao.current) return;
     const controle = new AbortController(); validacao.current = controle;
-    setOcupado("criticas"); setValidacaoRoa(null); setCiente(false); setErroValidacao("");
+    setOcupado("criticas"); setValidacaoRoa(null); setCiente(false); setErroValidacao(""); setFaltouMemoria(false);
     setEtapaValidacao("Preparando os dados para validação…");
     try {
-      const r = await validarEmSegundoPlano({ fontes, juncao, mapa, destino, dominios: dominios.data, roa: ehRoa, opcoes: { ...opRoa, ...opcoesC1Lote() } }, setEtapaValidacao, controle.signal);
+      const r = await validarEmSegundoPlano(entrada, setEtapaValidacao, controle.signal);
       if (controle.signal.aborted || !montado.current) return;
-      if (saida && saida === previaExibida) setPreviaExibida(r.saida);
-      setSaida(r.saida); setValidacaoRoa(r);
-      setEtapaValidacao("Validação concluída. Nenhum processamento foi salvo.");
+      usarValidacao(r);
     } catch (erro) {
-      if (!controle.signal.aborted && montado.current) setErroValidacao(erro instanceof Error ? erro.message : "Não foi possível executar as críticas. Tente novamente.");
+      if (!controle.signal.aborted && montado.current) {
+        setFaltouMemoria(erro instanceof ErroValidacao && erro.memoria);
+        setPaginaArriscada(erro instanceof ErroValidacao && erro.paginaArriscada);
+        setErroValidacao(erro instanceof Error ? erro.message : "Não foi possível executar as críticas. Tente novamente.");
+      }
+    } finally {
+      if (validacao.current === controle) { validacao.current = null; if (montado.current) setOcupado(""); }
+    }
+  }
+  /** Caminho explícito após falta de memória: mesmo cálculo da prévia, na página (pode deixá-la parada). */
+  async function executarCriticasNaPagina() {
+    const entrada = entradaValidacao();
+    if (!entrada || !juncao.base || lendo || ocupado || validacao.current) return;
+    const controle = new AbortController(); validacao.current = controle;
+    setOcupado("criticas"); setValidacaoRoa(null); setCiente(false); setErroValidacao("");
+    setEtapaValidacao("Executando nesta página. A tela pode ficar parada até terminar…");
+    try {
+      await new Promise((r) => setTimeout(r, 60)); // deixa o aviso aparecer antes do cálculo
+      if (controle.signal.aborted || !montado.current) return;
+      usarValidacao(calcularValidacao(entrada));
+      setFaltouMemoria(false);
+    } catch (erro) {
+      if (!controle.signal.aborted && montado.current) setErroValidacao(erro instanceof RangeError ? "Faltou memória também nesta página. Feche outras abas ou use “Processar em partes”." : erro instanceof Error ? erro.message : "Não foi possível executar as críticas. Tente novamente.");
     } finally {
       if (validacao.current === controle) { validacao.current = null; if (montado.current) setOcupado(""); }
     }
@@ -983,7 +1014,13 @@ function Formatacao() {
           <p className="text-sm text-muted-foreground">A prévia visual é opcional. Esta ação prepara os dados e valida em segundo plano, sem aprovar nem salvar automaticamente.</p>
           <Button onClick={executarCriticas} disabled={!destino || !juncao.base || lendo || !!ocupado}>{ocupado === "criticas" && <Loader2 className="h-4 w-4 animate-spin" />}{ehRoa ? "Executar críticas" : "Preparar dados para aprovação"}</Button>
           {etapaValidacao && !erroValidacao && <p role="status" aria-live="polite" className="text-sm text-primary">{etapaValidacao}</p>}
-          {erroValidacao && <p role="alert" className="text-sm text-destructive">{erroValidacao} Os arquivos e configurações foram preservados; tente novamente pelo botão acima.</p>}
+          {erroValidacao && !faltouMemoria && <p role="alert" className="text-sm text-destructive">{erroValidacao} Os arquivos e configurações foram preservados; tente novamente pelo botão acima.</p>}
+          {faltouMemoria && <div role="alert" aria-label="Memória insuficiente para as críticas" className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+            {erroValidacao && <p className="text-destructive">{erroValidacao}</p>}
+            <p>Os arquivos e configurações foram preservados. Você pode executar nesta página: o cálculo e o resultado são os mesmos, mas <strong>a tela pode ficar parada até terminar</strong>. Nada é aprovado nem salvo automaticamente.</p>
+            {paginaArriscada && <p className="font-medium text-destructive">Atenção: pela estimativa, também pode faltar memória nesta página e a aba pode fechar, perdendo os arquivos carregados. Para este volume, prefira “Processar em partes”.</p>}
+            <Button variant="outline" onClick={executarCriticasNaPagina} disabled={!destino || !juncao.base || lendo || !!ocupado}>{ehRoa ? "Executar críticas nesta página" : "Preparar dados nesta página"}</Button>
+          </div>}
         </div>
       </div>
       <div className={visivel === 5 ? "" : "hidden"}>

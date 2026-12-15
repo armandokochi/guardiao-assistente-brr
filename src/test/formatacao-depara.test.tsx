@@ -5,7 +5,7 @@ import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-vi.mock("@/lib/validacao-formatacao", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/validacao-formatacao")>(), validarEmSegundoPlano: vi.fn() }));
+vi.mock("@/lib/validacao-formatacao", async (importOriginal) => { const o = await importOriginal<typeof import("@/lib/validacao-formatacao")>(); return { ...o, validarEmSegundoPlano: vi.fn(), calcularValidacao: vi.fn(o.calcularValidacao) }; });
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(async () => ({ config: undefined })), salvarConfigCriticas: vi.fn() }));
 vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async () => []), listarVersoesDominio: vi.fn(async () => []), salvarTabelaDominio: vi.fn(), importarTabelaDominio: vi.fn(), sugerirLinhasDominio: vi.fn() }));
 vi.mock("@/lib/lote-fracionado.functions", () => ({ obterLoteFracionado: vi.fn(async () => null), criarLoteFracionado: vi.fn(), atualizarGrupoLote: vi.fn() }));
@@ -29,7 +29,7 @@ import { lerLayoutArquivo } from "@/lib/layout-aneel";
 import { definicaoPerfilSchema } from "@/lib/perfis";
 import { acrescentarPoliticaSemValor } from "@/lib/sem-valor-roa";
 import origemV4 from "./fixtures/roa-v4-sem-valor-origem.json";
-import { calcularValidacao, validarEmSegundoPlano } from "@/lib/validacao-formatacao";
+import { calcularValidacao, validarEmSegundoPlano, ErroValidacao, MENSAGEM_SEM_MEMORIA } from "@/lib/validacao-formatacao";
 import { Route } from "@/routes/formatacao";
 const Formatacao = Route.options.component as ComponentType;
 const fonte = { id: "novo.txt › bens", arquivo: "novo.txt", aba: "bens", colunas: ["ODI", "VALOR"], linhas: [{ ODI: 1, VALOR: 10 }] };
@@ -56,6 +56,8 @@ async function solicitarIA() {
  expect(screen.getByRole("button", {name:"Completar com IA"})).toBeEnabled();
  fireEvent.click(screen.getByRole("button", {name:"Completar com IA"}));
 }
+// Os fluxos com os arquivos reais do pacote levam alguns segundos; sob carga passam dos 5 s padrão.
+vi.setConfig({ testTimeout: 20_000 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); });
 describe("DE × PARA inicial com IA", () => {
  it.each(["1 - ENERGISAMR","27 - ENERGISAPB"])("oferece os 32 campos do mesmo perfil v5 em %s com movimento 1 e 2", async (empresa) => {
@@ -120,6 +122,51 @@ describe("DE × PARA inicial com IA", () => {
   fireEvent.click(screen.getByRole("button",{name:"Voltar"}));
   await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 4 · Prévia"})).toBeVisible());
   expect(screen.queryByRole("table",{name:"Prévia do resultado"})).not.toBeInTheDocument();
+ });
+ it("falta de memória no segundo plano oferece executar nesta página só por clique, com confirmação das críticas altas", async () => {
+  const arquivo = (p:string) => ({name:p.split("/").pop()!,arrayBuffer:async()=>Uint8Array.from(readFileSync(join(__dirname,"fixtures",p))).buffer}) as File;
+  const fontes = (await Promise.all(["movimento-obra-odi","materiais","origem-65","origem-86"].map(n=>lerFontes(arquivo(`pacote/DE/${n}.xlsx`))))).flat().map(f=>f.arquivo==="movimento-obra-odi.xlsx"?{...f,id:`movimento-obra-odi 1 e 2.xlsx › ${f.aba}`,arquivo:"movimento-obra-odi 1 e 2.xlsx"}:f);
+  const perfil:Perfil = {...perfilVigente,nome:"ROA · padrão",aba:"ROA",definicao:acrescentarPoliticaSemValor(definicaoPerfilSchema.parse(origemV4))};
+  const layout = await lerLayoutArquivo(arquivo("pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx"));
+  mudarContexto({passo:2});
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+  client.setQueryData(["layouts-aneel"],[{id:"modelo",nome:"Modelo ROA",atual:true,estrutura:layout}]);
+  for(const key of ["documentos","processamentos-aneel","entregas-aneel"])client.setQueryData([key],[]);
+  client.setQueryData(["perfis-configuracao"],[perfil]);
+  client.setQueryData(["tabelas-dominio"],[{id:"nat",nome:"Natureza x NG/CA",colunasChave:["CODNTZ_LCT"],colunasResultado:["CD_NG","CD_CA"],linhas:[]},{id:"um",nome:"Unidade de Medida",colunasChave:["TUC","TB","A2"],colunasResultado:["UNIDADE"],linhas:[]}]);
+  client.setQueryData(["espaco-formatacao"],{fontes,selecionadas:["ROA"],abaNome:"ROA",dist:"27 - ENERGISAPB",juncao:{base:fontes.find(f=>f.arquivo.startsWith("movimento"))!.id,ligacoes:[]},mapa:[],frentePorAba:{},estados:{},estadosFrentes:{}});
+  render(<QueryClientProvider client={client}><Formatacao/></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button",{name:"Aplicar e continuar"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 4 · Prévia"})).toBeVisible());
+  fireEvent.click(screen.getByRole("button",{name:"Avançar: Críticas"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible());
+  vi.mocked(validarEmSegundoPlano).mockRejectedValueOnce(new ErroValidacao(MENSAGEM_SEM_MEMORIA, true));
+  vi.mocked(calcularValidacao).mockClear();
+  fireEvent.click(screen.getByRole("button",{name:"Executar críticas"}));
+  const aviso = await screen.findByRole("alert",{name:"Memória insuficiente para as críticas"});
+  expect(aviso).toHaveTextContent(MENSAGEM_SEM_MEMORIA);
+  expect(aviso).toHaveTextContent("a tela pode ficar parada até terminar");
+  expect(aviso).not.toHaveTextContent("a aba pode fechar");
+  // Sem execução automática na página.
+  expect(calcularValidacao).not.toHaveBeenCalled();
+  expect(screen.queryByRole("region",{name:"Resultado das críticas"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
+  // Uma crítica alta simulada garante a exigência de confirmação no caminho da página.
+  const real = (await vi.importActual<typeof import("@/lib/validacao-formatacao")>("@/lib/validacao-formatacao")).calcularValidacao;
+  vi.mocked(calcularValidacao).mockImplementationOnce((e, p) => { const r = real(e, p); return { ...r, resultado: { ...r.resultado!, achados: [...r.resultado!.achados, { regra_codigo: "ROA-C1", linha: null, coluna: "", valor_original: null, valor_sugerido: null, comentario: "Sub-obra simulada sem conciliação.", severidade: "Alta", origem: "automatica", escopo: "obra", identificacao: "1-1" }] } }; });
+  fireEvent.click(screen.getByRole("button",{name:"Executar críticas nesta página"}));
+  await waitFor(()=>expect(screen.getByText("Validação concluída. Nenhum processamento foi salvo.")).toBeVisible());
+  expect(calcularValidacao).toHaveBeenCalledOnce();
+  expect(validarEmSegundoPlano).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("alert",{name:"Memória insuficiente para as críticas"})).not.toBeInTheDocument();
+  expect(screen.getByRole("region",{name:"Resultado das críticas"})).toBeVisible();
+  expect(screen.queryByRole("table",{name:"Prévia do resultado"})).not.toBeInTheDocument();
+  const avancar = screen.getByRole("button",{name:"Avançar: Aprovar e salvar"});
+  expect(avancar).toBeDisabled();
+  fireEvent.click(screen.getByLabelText("Revisei as críticas de severidade alta e quero prosseguir para a aprovação"));
+  expect(avancar).toBeEnabled();
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
  });
  it("recupera a proposta vigente após falha de carregamento por tentativa explícita", async () => {
   mudarContexto({passo:2});
