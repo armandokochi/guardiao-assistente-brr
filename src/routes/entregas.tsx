@@ -20,7 +20,7 @@ import { nomeAba } from "@/lib/siglas-aneel";
 import { progressoEntrega } from "@/lib/entregas";
 import { TIPOS_LAUDO, periodoPadrao, rotuloPeriodo, usaAnoInteiro, validarPeriodo, type TipoLaudo } from "@/lib/periodo-entrega";
 import { baixarBytesLayout } from "@/lib/preencher-layout";
-import { baixarLinhasFonte, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
+import { gerarArquivosPorFluxo, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
 import { ConclusaoManual, SeloSituacao } from "@/components/ConclusaoManual";
 import { finalLiberado, conclusaoVigente } from "@/lib/conclusao-manual";
@@ -114,13 +114,10 @@ function Entregas() {
       const resposta = await fetch(copia.url);
       if (!resposta.ok) throw new Error("Não foi possível baixar o arquivo de layout original.");
       const modelo = new Uint8Array(await resposta.arrayBuffer());
-      const dados: Record<string, Record<string, unknown>[]> = {};
-      for (const f of copia.fontes) {
-        try { dados[f.aba] = await baixarLinhasFonte(f); } catch { throw new Error(`Não foi possível ler o preenchimento de ${f.aba}.`); }
-      }
       const base = `${d.entrega.distribuidora}_${d.entrega.referencia}_${d.entrega.tipo_laudo}`.replace(/[^\w-]+/g, "_");
       const inicio = Date.now();
-      setArquivoPronto(await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? (manual ? "FINAL_CONCLUIDA_MANUAL" : "FINAL") : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), undefined, copia.formatosData));
+      // A aba grande é lida parte a parte; a divisão e os nomes dos arquivos não mudam.
+      setArquivoPronto(await gerarArquivosPorFluxo(modelo, copia.layout, copia.fontes, `${base}_ANEEL_${final ? (manual ? "FINAL_CONCLUIDA_MANUAL" : "FINAL") : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), ...(copia.formatosData ? { formatosData: copia.formatosData } : {}) }));
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao gerar a planilha.");
     } finally {

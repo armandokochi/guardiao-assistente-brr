@@ -101,3 +101,30 @@ export function validarSomaPartes(partes: { linhas: Record<string, unknown>[] }[
   }
   return null;
 }
+
+/** O movimento em memória já tem todas as partes do grupo (pode recortar sem ler de novo). */
+export function temPartesDoGrupo(fontes: Fonte[], plano: PlanoLote, indice: number): boolean {
+  const g = plano.grupos[indice]; const mov = fontes.find((f) => f.id === plano.movimento);
+  return !!g && !!mov?.partes && g.partes.every((p) => mov.partes!.some((x) => x.arquivo === p));
+}
+
+/**
+ * Monta o movimento só com as partes do grupo a partir dos arquivos relidos, mantendo o id e as
+ * colunas do movimento do plano. Cada parte precisa voltar com a mesma quantidade de registros.
+ */
+export function montarMovimentoDoGrupo(mov: Fonte, lidas: Fonte[], plano: PlanoLote, indice: number): Fonte {
+  const g = plano.grupos[indice]; if (!g) throw new Error("Grupo inexistente.");
+  const linhas: Fonte["linhas"] = [], excel: number[] = []; const partes: NonNullable<Fonte["partes"]> = [];
+  for (const nome of g.partes) {
+    const f = lidas.find((x) => x.aba === mov.aba && (x.arquivo === nome || x.partes?.some((p) => p.arquivo === nome)));
+    if (!f) throw new Error(`${nome}: a aba ${mov.aba} não foi encontrada na releitura. Nada foi processado.`);
+    let ini = 0, qtd = f.linhas.length;
+    if (f.partes) { for (const p of f.partes) { if (p.arquivo === nome) { qtd = p.registros; break; } ini += p.registros; } }
+    const esperado = plano.partes.find((p) => p.arquivo === nome)?.registros;
+    if (esperado != null && esperado !== qtd) throw new Error(`${nome}: tem ${qtd.toLocaleString("pt-BR")} registros, mas o plano registrou ${esperado.toLocaleString("pt-BR")}. O arquivo mudou; nada foi processado.`);
+    if (f.colunas.join("\u0001") !== mov.colunas.join("\u0001")) throw new Error(`${nome}: cabeçalho diferente do movimento do plano. Nada foi processado.`);
+    for (let k = ini; k < ini + qtd; k++) { linhas.push(f.linhas[k]!); if (f.linhasExcel) excel.push(f.linhasExcel[k]!); }
+    partes.push({ arquivo: nome, registros: qtd });
+  }
+  return { ...mov, linhas, ...(mov.linhasExcel ? { linhasExcel: excel } : {}), partes };
+}

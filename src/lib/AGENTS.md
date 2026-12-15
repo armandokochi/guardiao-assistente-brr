@@ -124,3 +124,7 @@
 
 # Delivery period
 - `entregas_aneel.periodo_inicio/periodo_fim` are nullable; `referencia` (aaaa-mm, month of the end date) stays for processings, context and names; legacy rows derive the period via `periodo-entrega.ts` (Anual/Final = full year, Mensal = month); duplicates block only new deliveries, existing ones are flagged — no data loss.
+
+# Fractioned batch memory (Option A)
+- While a fractioned batch runs, only the active group's movement parts stay in browser memory; the batch plan/volume is frozen in `reduzido` and later groups re-read their part files from the session with size/signature and per-part count checks (`montarMovimentoDoGrupo`) — keeps peak memory to one group.
+- Large-tab downloads use `gerarArquivosPorFluxo`: one counting/validation pass over saved parts, then one file at a time with at most `porArquivo` rows in memory, same split and names as `gerarArquivosLayout` — avoids loading the whole tab.

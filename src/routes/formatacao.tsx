@@ -3,7 +3,7 @@ import { rotuloPeriodo } from "@/lib/periodo-entrega";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
 import { ProgressoLote } from "@/components/ProgressoLote";
 import { ExcluirProcessamento } from "@/components/ExcluirProcessamento";
-import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, LINHAS_POR_ARQUIVO_FRACIONADO, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
+import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, montarMovimentoDoGrupo, temPartesDoGrupo, LINHAS_POR_ARQUIVO_FRACIONADO, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
 import { atualizarGrupoLote, criarLoteFracionado, obterLoteFracionado } from "@/lib/lote-fracionado.functions";
 import { partesExportacao } from "@/lib/processamento-compacto";
 import { autoVincular, avaliarVolumeLote, verificarChavesLigacoes, type RelatorioVinculo } from "@/lib/auto-vinculo";
@@ -80,7 +80,7 @@ export const Route = createFileRoute("/formatacao")({
 
 import { baixarBytesLayout } from "@/lib/preencher-layout";
 import { formatosDataExportacao } from "@/lib/criticas-config";
-import { baixarLinhasFonte, enviarBlocos, enviarLinhas, gerarArquivosLayout, type Progresso } from "@/lib/envio-processamento";
+import { baixarLinhasFonte, enviarBlocos, enviarLinhas, gerarArquivosLayout, gerarArquivosPorFluxo, type Progresso } from "@/lib/envio-processamento";
 import { BarraProgresso } from "@/components/BarraProgresso";
 import { ConferenciaComplemento, type Conferencia } from "@/components/ConferenciaComplemento";
 import { camposGerados, conflitosDecidiveis, mensagemBloqueioComplemento, verificarChaveUnica, type DecisaoComplemento } from "@/lib/formatacao";
@@ -155,6 +155,9 @@ function Formatacao() {
   // Processar em partes: plano salvo e grupo em processamento nesta tela.
   const [lote, setLote] = useState<{ id: string; revisao: number; plano: PlanoLote } | null>(null);
   const [grupoAtivo, setGrupoAtivo] = useState<number | null>(null);
+  // Lote fracionado: só o grupo atual fica em memória; o plano e o volume do lote inteiro ficam congelados aqui.
+  const [reduzido, setReduzido] = useState<{ plano: PlanoLote; volume: ReturnType<typeof avaliarVolumeLote> } | null>(null);
+  const arquivosSessao = useRef(new Map<string, File>());
   const [assinaturas, setAssinaturas] = useState<{ arquivo: string; tamanho: number; assinatura: string }[]>([]);
   const fontes = useMemo(() => lote && grupoAtivo != null ? fontesDoGrupo(fontesLidas, lote.plano, grupoAtivo) : fontesLidas, [fontesLidas, lote?.plano, grupoAtivo]);
   const [arquivosLeitura, setArquivosLeitura] = useState<ArquivoLeitura[]>(inicial?.arquivosLeitura ?? []);
@@ -237,7 +240,7 @@ function Formatacao() {
     setArquivosLeitura((lista) => lista.map((item) => item.situacao === "Lido" ? { ...item, situacao: "Carregado", detalhe: item.detalhe.replace(" · Aguardando sua confirmação para incluir (lote incompleto).", "") } : item));
     if (!novas.length) return;
     const todas = [...fontesLidas.filter((f) => !novas.some((n) => n.id === f.id)), ...novas];
-    setLote(null); setGrupoAtivo(null);
+    setLote(null); setGrupoAtivo(null); setReduzido(null);
     setFontes(todas);
     registro.mutate(novas);
     setSaida(null);
@@ -249,6 +252,7 @@ function Formatacao() {
     if (!selecionadas.some(nome => abas.some(a => a.aba === nome))) { avisarErro("Selecione pelo menos uma aba Aneel de destino antes de enviar as extrações."); return; }
     if (selecaoDocumentos === null) setDocumentos(documentos);
     const arquivos = [...files];
+    for (const a of arquivos) arquivosSessao.current.set(a.name, a);
     const controle = new AbortController();
     leitura.current = controle;
     setLendo(true);
@@ -538,17 +542,18 @@ function Formatacao() {
       if (!respostaModelo.ok) throw new Error("O preenchimento foi salvo, mas não foi possível abrir o modelo para download.");
       const modelo = new Uint8Array(await respostaModelo.arrayBuffer());
       const dados: Record<string, Record<string, unknown>[]> = {};
-      if (preparado) for (const fonte of preparado.fontes) {
+      const fluxo = !!lote && /^ROA$/i.test(destino.aba) && !!preparado;
+      if (preparado && !fluxo) for (const fonte of preparado.fontes) {
         try { dados[fonte.aba] = await baixarLinhasFonte(fonte); } catch { throw new Error("O preenchimento foi salvo, mas um resultado da entrega não pôde ser baixado."); }
-      } else {
+      } else if (!preparado) {
         const resultado = await recuperar({ data: { id: salvo.id } });
         dados[destino.aba] = resultado.linhas;
       }
       const inicioGeracao = Date.now();
       const nomeBase = /^ROA$/i.test(destino.aba) ? "razao-analitico" : `${nome.replace(/[^\w-]+/g, "_")}_ANEEL`;
       const fracionado = !!lote && /^ROA$/i.test(destino.aba);
-      if (fracionado) { const ls = dados[destino.aba] ?? []; const partes = partesExportacao(ls, nomeBase, LINHAS_POR_ARQUIVO_FRACIONADO); let vl = 0; for (const l of ls) { const n = Number(l["VL_TOT"]); if (Number.isFinite(n)) vl += n; } const erroIde = validarIdeContinuo(partes) ?? validarSomaPartes(partes, { linhas: ls.length, vlTot: vl }); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde} O download não foi liberado.`); }
-      const arquivos = await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? LINHAS_POR_ARQUIVO_FRACIONADO : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo));
+      if (fracionado && !preparado) { const ls = dados[destino.aba] ?? []; const partes = partesExportacao(ls, nomeBase, LINHAS_POR_ARQUIVO_FRACIONADO); let vl = 0; for (const l of ls) { const n = Number(l["VL_TOT"]); if (Number.isFinite(n)) vl += n; } const erroIde = validarIdeContinuo(partes) ?? validarSomaPartes(partes, { linhas: ls.length, vlTot: vl }); if (erroIde) throw new Error(`O grupo foi salvo, mas ${erroIde} O download não foi liberado.`); }
+      const arquivos = fracionado && preparado ? await gerarArquivosPorFluxo(modelo, preparado.layout, preparado.fontes, nomeBase, preparado.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout (parte a parte)", feitas, total, inicio: inicioGeracao }), porArquivo: LINHAS_POR_ARQUIVO_FRACIONADO, formatosData: formatosDataExportacao(layout?.criticas_config ?? null, preparado.layout), validar: { aba: destino.aba } }) : await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? LINHAS_POR_ARQUIVO_FRACIONADO : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo));
       const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
@@ -630,13 +635,10 @@ function Formatacao() {
       const resposta = await fetch(copia.url);
       if (!resposta.ok) throw new Error("Não foi possível baixar o arquivo de layout original.");
       const modelo = new Uint8Array(await resposta.arrayBuffer());
-      const dados: Record<string, Record<string, unknown>[]> = {};
-      for (const f of copia.fontes) {
-        try { dados[f.aba] = await baixarLinhasFonte(f); } catch { throw new Error(`Não foi possível ler o preenchimento de ${f.aba}.`); }
-      }
       const base = `${entregaSelecionada.distribuidora}_${entregaSelecionada.referencia}_${entregaSelecionada.tipo_laudo}`.replace(/[^\w-]+/g, "_");
       const inicio = Date.now();
-      const arquivos = await gerarArquivosLayout(modelo, copia.layout, dados, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), undefined, copia.formatosData);
+      // A aba grande é lida parte a parte; a divisão e os nomes dos arquivos não mudam.
+      const arquivos = await gerarArquivosPorFluxo(modelo, copia.layout, copia.fontes, `${base}_ANEEL_${final ? "FINAL" : "PARCIAL"}`, copia.quadrosFixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a planilha Aneel", feitas, total, inicio }), ...(copia.formatosData ? { formatosData: copia.formatosData } : {}) }).catch((e: unknown) => { throw e instanceof Error && /preenchimento salvo/.test(e.message) ? new Error("Não foi possível ler um preenchimento da entrega.") : e; });
       for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome);
       setBaixado(true);
     } catch (e) {
@@ -665,11 +667,11 @@ function Formatacao() {
   }
   // O memo acima reconhece os perfis antes deste vínculo. Espera os perfis para não inverter a ordem.
   const volumeLote = useMemo(() => avaliarVolumeLote(fontes), [fontes]);
-  const volumeBruto = useMemo(() => avaliarVolumeLote(fontesLidas), [fontesLidas]);
+  const volumeBruto = useMemo(() => reduzido?.volume ?? avaliarVolumeLote(fontesLidas), [fontesLidas, reduzido]);
   const frenteLote = destino ? frentePorAba[destino.aba] ?? 0 : 0;
   const chaveLote = { entregaId: entregaId || null, layoutId: layout?.id ?? null, aba: destino?.aba ?? "", frente: frenteLote };
   const loteSalvo = useQuery({ queryKey: ["lote-fracionado", chaveLote], queryFn: () => obterLoteFracionado({ data: chaveLote }), enabled: volumeBruto.excede && !!destino, retry: false });
-  const planoNovo = useMemo(() => volumeBruto.excede ? planejarGrupos(fontesLidas) : { plano: null, erro: null }, [volumeBruto.excede, fontesLidas]);
+  const planoNovo = useMemo(() => reduzido ? { plano: reduzido.plano, erro: null } : volumeBruto.excede ? planejarGrupos(fontesLidas) : { plano: null, erro: null }, [volumeBruto.excede, fontesLidas, reduzido]);
   // Retomada: um plano salvo só vale se as mesmas partes voltaram com nome, tamanho e assinatura iguais.
   const planoSalvo = loteSalvo.data && planoNovo.plano && loteSalvo.data.plano.movimento === planoNovo.plano.movimento && loteSalvo.data.plano.grupos.some((g) => g.status !== "aprovado") ? loteSalvo.data : null;
   const planoExibido = lote?.plano ?? (planoSalvo?.plano as PlanoLote | undefined) ?? planoNovo.plano;
@@ -683,6 +685,36 @@ function Formatacao() {
   function opcoesC1Lote() {
     if (!lote || grupoAtivo == null) return {};
     return ehUltimoGrupo(lote.plano, grupoAtivo) ? { somasC1Anteriores: somasC1Anteriores(lote.plano, grupoAtivo) } : { c1Pendente: true };
+  }
+  /** Deixa em memória só as partes do movimento deste grupo (recorta ou relê os arquivos da sessão). */
+  async function carregarSoOGrupo(plano: PlanoLote, indice: number) {
+    const mov = fontesLidas.find((f) => f.id === plano.movimento);
+    if (!mov) throw new Error("O movimento do plano não está carregado. Envie os arquivos de novo.");
+    const congelado = reduzido ?? { plano: planoNovo.plano ?? plano, volume: volumeBruto };
+    let novo: Fonte;
+    if (temPartesDoGrupo(fontesLidas, plano, indice)) novo = fontesDoGrupo([mov], plano, indice)[0]!;
+    else {
+      const g = plano.grupos[indice]!;
+      const arquivos = g.partes.map((n) => arquivosSessao.current.get(n));
+      const faltam = g.partes.filter((_, i) => !arquivos[i]);
+      if (faltam.length) throw new Error(`Para ler o grupo ${indice + 1}, envie de novo: ${faltam.join(", ")}. Nada foi processado.`);
+      const lista = arquivos as File[];
+      for (const a of lista) {
+        const p = plano.partes.find((x) => x.arquivo === a.name);
+        if (p?.tamanho != null && p.tamanho !== a.size) throw new Error(`${a.name}: o arquivo mudou (tamanho diferente do plano). Nada foi processado.`);
+        if (p?.assinatura && p.assinatura !== await assinaturaArquivo(a)) throw new Error(`${a.name}: o arquivo mudou (conteúdo diferente do plano). Nada foi processado.`);
+      }
+      // Solta as partes do grupo anterior antes de ler as do novo.
+      setFontes((x) => x.map((f) => f.id === mov.id ? { ...mov, linhas: [], linhasExcel: [], partes: [] } : f));
+      setLendo(true);
+      const controle = new AbortController(); leitura.current = controle;
+      try {
+        const lidas = await carregarFontes(lista, (i, estado) => { const nome = lista[i]!.name; setArquivosLeitura((l) => l.map((item) => item.nome === nome ? { ...item, ...estado } : item)); }, controle.signal);
+        novo = montarMovimentoDoGrupo(mov, lidas, plano, indice);
+      } finally { leitura.current = null; setLendo(false); }
+    }
+    setReduzido(congelado);
+    setFontes((x) => x.map((f) => f.id === mov.id ? novo : f));
   }
   async function processarGrupo(indice: number) {
     try {
@@ -704,6 +736,7 @@ function Formatacao() {
           atual = { id: r.id, revisao: r.revisao, plano };
         } else return;
       }
+      await carregarSoOGrupo(atual.plano, indice);
       const g = { ...atual.plano.grupos[indice]!, status: "processando" as const, erro: null };
       const r = await atualizarGrupoLote({ data: { id: atual.id, revisao: atual.revisao, grupo: g } });
       setLote({ id: atual.id, revisao: r.revisao, plano: { ...atual.plano, grupos: atual.plano.grupos.map((x) => x.indice === indice ? g : x) } });

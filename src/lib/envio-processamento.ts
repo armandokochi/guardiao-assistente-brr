@@ -60,3 +60,60 @@ export function tempoRestante(p: Progresso, agora = Date.now()): string {
   const s = Math.round(((agora - p.inicio) / p.feitas) * (p.total - p.feitas) / 1000);
   return s < 60 ? `cerca de ${Math.max(1, s)} s restantes` : `cerca de ${Math.round(s / 60)} min restantes`;
 }
+
+type FonteSalvaLinks = { aba: string; url: string; partes?: string[] };
+export type ValidacaoFluxo = { aba: string; coluna?: string; valor?: string };
+
+/**
+ * Gera os arquivos lendo a aba grande parte a parte (até `porArquivo` linhas por vez em memória),
+ * com o mesmo recorte e nomes de `gerarArquivosLayout`. Com `validar`, confere antes de liberar:
+ * IDE contínuo 1..n e a mesma contagem e soma de VL_TOT entre a leitura de conferência e a de geração.
+ */
+export async function gerarArquivosPorFluxo(modelo: Uint8Array, layout: AbaLayout[], fontes: FonteSalvaLinks[], nome: string, quadrosFixos: string[], opcoes: { progresso?: (feitas: number, total: number) => void; porArquivo?: number; formatosData?: FormatosData; validar?: ValidacaoFluxo; buscar?: typeof fetch } = {}) {
+  const buscar = opcoes.buscar ?? fetch;
+  const porArquivo = opcoes.porArquivo ?? LINHAS_POR_ARQUIVO_EXPORTADO;
+  const grande = [...fontes].filter((f) => f.partes?.length).sort((a, b) => (b.partes!.length - a.partes!.length))[0];
+  const lerBytes = async (u: string) => { const r = await buscar(u); if (!r.ok) throw new Error("Não foi possível ler um preenchimento salvo."); return new Uint8Array(await r.arrayBuffer()); };
+  const outras: Record<string, LinhaSalva[]> = {};
+  for (const f of fontes) if (f !== grande) outras[f.aba] = await baixarLinhasFonte(f);
+  if (!grande) return gerarArquivosLayout(modelo, layout, outras, nome, quadrosFixos, opcoes.progresso, porArquivo, opcoes.formatosData);
+  const coluna = opcoes.validar?.coluna ?? "IDE_RO_ANALITICO", valor = opcoes.validar?.valor ?? "VL_TOT";
+  const validar = opcoes.validar?.aba === grande.aba;
+  // Passada 1: só conta (e confere), sem guardar linhas.
+  let totalGrande = 0, soma1 = 0;
+  for (const p of grande.partes!) for (const l of lerParte(await lerBytes(p))) {
+    totalGrande++;
+    if (validar) {
+      if (Number(l[coluna]) !== totalGrande) throw new Error(`${coluna} não é contínuo: esperado ${totalGrande.toLocaleString("pt-BR")}, encontrado ${l[coluna] == null || l[coluna] === "" ? "vazio" : String(l[coluna])}. Download bloqueado.`);
+      const n = Number(l[valor]); if (Number.isFinite(n)) soma1 += n;
+    }
+  }
+  const maior = Math.max(totalGrande, ...Object.values(outras).map((l) => l.length));
+  const nArquivos = Math.max(1, Math.ceil(maior / porArquivo));
+  const base = nome.replace(/\.xlsx$/i, "");
+  const total = totalGrande + Object.values(outras).reduce((t, l) => t + l.length, 0);
+  const arquivos: { nome: string; bytes: Uint8Array }[] = [];
+  let feitas = 0, emitidas = 0, soma2 = 0, k = 0;
+  let buffer: LinhaSalva[] = [];
+  const emitir = async () => {
+    const ini = k * porArquivo, fim = ini + porArquivo;
+    const parte: Record<string, LinhaSalva[]> = { [grande.aba]: buffer };
+    for (const [aba, l] of Object.entries(outras)) parte[aba] = l.slice(ini, fim);
+    const linhasParte = Object.values(parte).reduce((t, l) => t + l.length, 0);
+    const bytes = await preencherLayoutAsync(modelo, layout, parte, { quadrosFixos, formatosData: opcoes.formatosData, progresso: (p) => opcoes.progresso?.(feitas + p.feitas, total) });
+    feitas += linhasParte;
+    arquivos.push({ nome: nArquivos === 1 ? `${base}.xlsx` : `${base}-pt${k + 1}.xlsx`, bytes });
+    buffer = []; k++;
+  };
+  // Passada 2: gera cada arquivo com no máximo `porArquivo` linhas da aba grande em memória.
+  for (const p of grande.partes!) for (const l of lerParte(await lerBytes(p))) {
+    emitidas++;
+    if (validar) { if (Number(l[coluna]) !== emitidas) throw new Error(`${coluna} mudou entre as leituras na linha ${emitidas.toLocaleString("pt-BR")}. Download bloqueado.`); const n = Number(l[valor]); if (Number.isFinite(n)) soma2 += n; }
+    buffer.push(l);
+    if (buffer.length === porArquivo) await emitir();
+  }
+  while (k < nArquivos) await emitir();
+  if (emitidas !== totalGrande) throw new Error(`as partes somam ${emitidas.toLocaleString("pt-BR")} linhas, mas a conferência leu ${totalGrande.toLocaleString("pt-BR")}. Download bloqueado.`);
+  if (validar && Math.abs(soma1 - soma2) > 0.005) throw new Error(`a soma de ${valor} das partes (${soma2.toFixed(2)}) difere da conferência (${soma1.toFixed(2)}). Download bloqueado.`);
+  return arquivos;
+}
