@@ -6,7 +6,7 @@ import { gerarArquivosPorFluxo } from "@/lib/envio-processamento";
 import { partesCompactadas } from "@/lib/processamento-compacto";
 const MB = (b: number) => Math.round(b / 2 ** 20);
 let pico = 0; const amostrar = () => { const h = process.memoryUsage().heapUsed; if (h > pico) pico = h; };
-const linha = (i: number, cols: string[]) => { const o: Record<string, unknown> = {}; for (const [k, c] of cols.entries()) o[c] = k % 3 ? `V${(i * 7 + k) % 9973}` : i * 1.0 + k; return o; };
+const linha = (i: number, cols: string[]) => { const o: Record<string, unknown> = {}; for (const [k, c] of cols.entries()) o[c] = 40000 + ((i * 7 + k) % 9973); return o; };
 it.skip("memória: lote inteiro x só o grupo", () => {
   const cols = Array.from({ length: 22 }, (_, i) => `c${i}`);
   for (const [rot, n] of [["só grupo (maior: 798.016 + 595.673 fixas)", 798_016 + 595_673], ["lote inteiro (3.253.840 + 595.673)", 3_253_840 + 595_673]] as const) {
