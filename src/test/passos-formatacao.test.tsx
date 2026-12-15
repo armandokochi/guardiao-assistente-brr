@@ -41,11 +41,26 @@ describe("Passos da Formatação", () => {
     const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configurados: 20 });
     expect(s.slice(0, 4)).toEqual(["Concluído", "Concluído", "Atenção", "Pendente"]);
     expect(passoLiberado(s, 3)).toBe(true);
-    expect(passoLiberado(s, 4)).toBe(false);
+    expect(passoLiberado(s, 4)).toBe(true);
   });
   it("pendências explícitas bloqueiam a Prévia e configuração justificada libera", () => {
     expect(passoLiberado(situacoesPassos({...base,destino:true,arquivos:5,configurados:20,configuracaoPronta:false}),3)).toBe(false);
     expect(passoLiberado(situacoesPassos({...base,destino:true,arquivos:5,configurados:20,configuracaoPronta:true}),3)).toBe(true);
+  });
+  it("abre Críticas sem concluir nem gerar prévia e mantém aprovação bloqueada", () => {
+    const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configuracaoPronta: true });
+    expect(s[3]).toBe("Pendente");
+    expect(s[4]).toBe("Pendente");
+    expect(passoLiberado(s, 4)).toBe(true);
+    expect(passoVisivel(s, 4)).toBe(4);
+    expect(passoLiberado(s, 5)).toBe(false);
+    expect(passoLiberado(s, 6)).toBe(false);
+  });
+  it("não libera Críticas com configuração pendente nem aprovação sem prévia em abas sem críticas", () => {
+    expect(passoLiberado(situacoesPassos({ ...base, destino: true, arquivos: 5, configuracaoPronta: false }), 4)).toBe(false);
+    const s = situacoesPassos({ ...base, destino: true, arquivos: 5, configuracaoPronta: true, criticasAplicaveis: false });
+    expect(passoLiberado(s, 4)).toBe(true);
+    expect(passoLiberado(s, 5)).toBe(false);
   });
   it("crítica alta bloqueia a aprovação até a revisão ser confirmada", () => {
     const pronto = { ...base, destino: true, arquivos: 5, configurados: 32, previa: true, criticasExecutadas: true, criticasAlta: 2 };

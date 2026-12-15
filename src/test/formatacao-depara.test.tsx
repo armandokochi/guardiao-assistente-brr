@@ -82,6 +82,18 @@ describe("DE × PARA inicial com IA", () => {
   expect(salvo?.mapa.filter(m=>m.semValorSaida)).toHaveLength(25);
   expect(salvarProcessamento).not.toHaveBeenCalled();
   expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Avançar: Críticas"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible());
+  expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida).toBeFalsy();
+  expect(screen.queryByRole("button",{name:"Executar críticas"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Gerar prévia para as críticas"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Executar críticas"})).toBeEnabled());
+  expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida?.linhas.length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
  });
  it("recupera a proposta vigente após falha de carregamento por tentativa explícita", async () => {
   mudarContexto({passo:2});
@@ -130,6 +142,18 @@ describe("DE × PARA inicial com IA", () => {
   expect(window.confirm).not.toHaveBeenCalled();
   expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.mapa.every(m=>m.regra?.passos[0]?.tipo==="constante")).toBe(true);
   expect(screen.getByRole("button",{name:"Gerar prévia"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:"Avançar: Críticas"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible());
+  expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida).toBeFalsy();
+  expect(screen.queryByRole("table",{name:"Prévia do resultado"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeDisabled();
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Gerar prévia para as críticas"}));
+  await waitFor(()=>expect(clientAtual!.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida).toBeTruthy());
+  expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Avançar: Aprovar e salvar"})).toBeEnabled();
+  expect(salvarProcessamento).not.toHaveBeenCalled();
  });
  it("exige aba antes da importação, inclusive no manipulador", () => {
   abrir(); expect(screen.getByLabelText("Extrações (várias)")).toBeDisabled(); enviar(); expect(carregarFontes).not.toHaveBeenCalled();

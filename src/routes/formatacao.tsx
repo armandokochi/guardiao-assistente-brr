@@ -915,7 +915,7 @@ function Formatacao() {
       </div>
       {progressoIA && visivel <= 2 && <p role="status" className="mt-3 text-sm text-primary">{ocupado === "ia" && <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />}{progressoIA}</p>}
       <div className={visivel === 3 ? "" : "hidden"}>
-        {titulo(3, "Gere a prévia, confira contagens e avisos e, se tiver um PARA esperado, compare célula a célula.")}
+        {titulo(3, "Gere a prévia se desejar conferir contagens, avisos ou comparar com um PARA esperado. Você pode avançar para Críticas sem gerá-la agora.")}
         <Button variant="outline" onClick={gerar} disabled={!destino || !juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia</Button>
         {perfilReconhecido?.perfil.versao === 4 && indicacaoSemValorRoa(`${perfilReconhecido.perfil.nome} v4`, destino?.aba ?? "", "CD_ODI") && <Button className="ml-2" variant="outline" disabled={lendo || !!ocupado} onClick={() => setMapa(atual => atual.map(m => {
           const semValorPrevia = indicacaoSemValorRoa(`${perfilReconhecido.perfil.nome} v4`, destino?.aba ?? "", m.codigo);
@@ -955,7 +955,10 @@ function Formatacao() {
             {resultadoRoa.achados.some((a) => a.severidade === "Alta") && <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Revisei as críticas de severidade alta e quero prosseguir para a aprovação</label>}
           </div>}
         </>}
-        {ehRoa && !saida && <p className="text-sm text-muted-foreground">Gere a prévia no passo 4.</p>}
+        {!saida && <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">A prévia ainda não foi gerada. Para executar as críticas e aprovar o resultado, gere-a quando desejar. Avançar até aqui não gera nem salva dados automaticamente.</p>
+          <Button variant="outline" onClick={gerar} disabled={!destino || !juncao.base || lendo || !!ocupado}><Table2 className="h-4 w-4" /> Gerar prévia para as críticas</Button>
+        </div>}
       </div>
       <div className={visivel === 5 ? "" : "hidden"}>
         {titulo(5, "Confira o resumo e aprove. O processamento é salvo com histórico e a cópia do layout é preparada.")}

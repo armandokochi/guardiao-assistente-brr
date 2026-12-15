@@ -25,7 +25,7 @@ export type EntradaPassos = {
 
 const ok = (s: SituacaoPasso) => s === "Concluído" || s === "Atenção";
 
-/** Situação de cada passo; um passo só é liberado quando o anterior está Concluído ou Atenção. */
+/** Situação de cada passo; Críticas pode abrir sem prévia, mas aprovação mantém todas as exigências. */
 export function situacoesPassos(e: EntradaPassos): SituacaoPasso[] {
   const proprio: SituacaoPasso[] = [
     e.destino ? "Concluído" : "Pendente",
@@ -37,13 +37,17 @@ export function situacoesPassos(e: EntradaPassos): SituacaoPasso[] {
     e.baixado ? "Concluído" : "Pendente",
   ];
   const out: SituacaoPasso[] = [];
-  proprio.forEach((s, i) => { out.push(i > 0 && !ok(out[i - 1]!) && s !== "Concluído" ? "Bloqueado" : s); });
+  proprio.forEach((s, i) => {
+    const anteriorPronto = i === 4 ? out.slice(0, 3).every(ok) : i === 0 || ok(out[i - 1]!);
+    out.push(!anteriorPronto && s !== "Concluído" ? "Bloqueado" : s);
+  });
   return out;
 }
 
 /** Pode abrir o passo n (0..6)? Passos concluídos sempre podem ser reabertos. */
 export function passoLiberado(sit: SituacaoPasso[], n: number): boolean {
   if (n <= 0) return true;
+  if (n === 4) return sit[n] === "Concluído" || sit.slice(0, 3).every(ok);
   return sit[n] === "Concluído" || sit.slice(0, n).every(ok);
 }
 
