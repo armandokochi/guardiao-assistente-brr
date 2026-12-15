@@ -2,7 +2,9 @@ import { LinhaTempo } from "@/components/LinhaTempo";
 import { etapasProcessamento } from "@/lib/resultados-vista";
 import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/Estados";
 import { descreverCalculo } from "@/lib/calculos-formatacao";
-import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { lerContexto, useContextoTrabalho } from "@/lib/contexto-trabalho";
+import { filtrarPorContexto } from "@/lib/filtro-contexto";
+
 import { paresLigacao, temPreenchimento } from "@/lib/formatacao";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -46,11 +48,12 @@ function Passo({ n, titulo, children }: { n: number; titulo: string; children: R
 function Processamentos() {
   const listar = useServerFn(listarProcessamentos);
   const detalhar = useServerFn(detalharProcessamento);
-  const lista = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listar(), retry: false });
+  const ctx = useContextoTrabalho();
+  const lista = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listar(), retry: false, select: (l) => filtrarPorContexto(l, ctx, { porAba: true }) });
   const [id, setId] = useState("");
   useEffect(() => { if (lista.data && !lista.data.some(p => p.id === id)) { const c = lerContexto(); const l = lista.data; setId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [lista.data]);
   const escolhido = lista.data?.find((p) => p.id === id);
-  useEspelharContexto(escolhido ? { aba: escolhido.aba, ...(escolhido.distribuidora ? { distribuidora: escolhido.distribuidora } : {}) } : {}, !!escolhido);
+  // A lista já segue o contexto; escolher um processamento não muda o contexto (evita estreitar a lista sozinho).
   const det = useQuery({ queryKey: ["processamento-detalhe", id], queryFn: () => detalhar({ data: { id } }), enabled: !!id, retry: false });
   const d = lista.data?.some(p => p.id === id) ? det.data : undefined;
   const achados = d?.achados ?? [];
@@ -67,7 +70,7 @@ function Processamentos() {
       <Cabecalho titulo="Processamentos" subtitulo="Revise cada passo de um processamento: layout, junção, mapeamento aprovado, críticas e comparações com a nova extração." />
       {lista.isPending && <EstadoCarregando rotulo="Carregando processamentos…" />}
       {lista.isError && <EstadoErro titulo="Não foi possível listar os processamentos." erro={lista.error} acao={<Button size="sm" variant="outline" onClick={() => lista.refetch()}>Tentar de novo</Button>} />}
-      {lista.data && !lista.data.length && <EstadoVazio mensagem="Nenhum processamento salvo ainda." acao={<Button asChild size="sm"><Link to="/formatacao">Ir para a Formatação Aneel</Link></Button>} />}
+      {lista.data && !lista.data.length && <EstadoVazio mensagem="Nenhum processamento salvo neste contexto." acao={<Button asChild size="sm"><Link to="/formatacao">Ir para a Formatação Aneel</Link></Button>} />}
       <label className="block max-w-xl space-y-1 text-sm">
         <span className="text-muted-foreground">Processamento</span>
         <select aria-label="Processamento" className="h-9 w-full rounded-md border border-input bg-background px-2" value={id} onChange={(e) => setId(e.target.value)}>

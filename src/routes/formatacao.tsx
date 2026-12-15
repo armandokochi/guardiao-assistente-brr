@@ -13,7 +13,8 @@ import { listarPerfis } from "@/lib/perfis.functions";
 import { descreverItem, statusCampo } from "@/lib/editor-de-para-vista";
 import { avisarErro } from "@/lib/erros-ui";
 import { mesclarProposta, resumoCustoIA } from "@/lib/validacao-proposta-ia";
-import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { definirGuardaTroca, lerContexto, mudarContexto, useContextoTrabalho, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { filtrarPorContexto } from "@/lib/filtro-contexto";
 import { PASSOS, passoVisivel, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
 import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
@@ -73,7 +74,7 @@ export const Route = createFileRoute("/formatacao")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Formatacao,
+  component: FormatacaoNoContexto,
 });
 
 import { baixarBytesLayout } from "@/lib/preencher-layout";
@@ -86,6 +87,16 @@ import { cabeNoNavegador, composicaoBlocos, conferirEmBlocos, type LinhaBloco } 
 
 const SEP = "|||";
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-xs";
+
+/** Trocar distribuidora/entrega no contexto reinicia a sessão da Formatação (após confirmação na janela de contexto). */
+function FormatacaoNoContexto() {
+  const ctx = useContextoTrabalho();
+  const qc = useQueryClient();
+  const chave = `${ctx.distribuidora}|${ctx.entregaId}`;
+  const anterior = useRef(chave);
+  if (anterior.current !== chave) { anterior.current = chave; qc.removeQueries({ queryKey: ESPACO_FORMATACAO }); }
+  return <Formatacao key={chave} />;
+}
 
 function Formatacao() {
   const qc = useQueryClient();
@@ -116,7 +127,8 @@ function Formatacao() {
   const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listarE(), retry: false });
   const [entregaId, setEntregaId] = useState(inicial?.entregaId ?? "");
   const layouts = useQuery({ queryKey: ["layouts-aneel"], queryFn: () => listarL(), retry: false });
-  const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
+  const ctx = useContextoTrabalho();
+  const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false, select: (l) => filtrarPorContexto(l, ctx) });
   const entregaSelecionada = entregas.data?.find((e) => e.id === entregaId);
   const layout = entregaSelecionada?.layout_id ? layouts.data?.find((l) => l.id === entregaSelecionada.layout_id) : layouts.data?.find((l) => l.atual);
   const obterFrentes = useServerFn(listarFrentesLayout);
@@ -723,6 +735,13 @@ function Formatacao() {
   const podeAvancar = visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1) && !(visivel === 1 && volumeLote.excede);
   const titulo = (n: number, texto: string) => <div className="mb-3"><h2 className="text-sm font-semibold">Passo {n + 1} · {PASSOS[n]}</h2><p className="mt-1 text-xs text-muted-foreground">{texto}</p><p className="mt-1 text-xs">Situação: <strong>{situacoes[n]}</strong></p></div>;
 
+  const pendenteSessao = fontes.length > 0 || (!!saida && !copiaPronta);
+  // Trocar o contexto com arquivos ou alterações não salvas pede confirmação antes de descartar a sessão.
+  useEffect(() => {
+    definirGuardaTroca((novo) => pendenteSessao && (novo.distribuidora !== ctx.distribuidora || novo.entregaId !== ctx.entregaId) ? `Há ${fontes.length ? `${fontes.length} arquivo(s) carregado(s)` : "alterações"}${saida && !copiaPronta ? " e uma prévia não aprovada" : ""} na Formatação. Trocar o contexto descarta esse trabalho da sessão (nada salvo é alterado). Continuar?` : null);
+    return () => definirGuardaTroca(null);
+  }, [pendenteSessao, fontes.length, !!saida, !!copiaPronta, ctx.distribuidora, ctx.entregaId]);
+
   return (
     <div className="workspace-page">
       {dialogoIA}
@@ -747,10 +766,10 @@ function Formatacao() {
       <div className={visivel === 0 ? "" : "hidden"}>
         {titulo(0, "Escolha a distribuidora, a entrega Aneel e as abas de destino. A aba em edição fica nas guias acima.")}
         <div className="flex flex-wrap items-start gap-4">
-        <Selecao label="Distribuidora" valor={dist} onChange={(v) => { setDist(v); setEntregaId(""); setCopiaPronta(null); }} opcoes={opcoesDist} />
+        {ctx.distribuidora ? <div className="w-full space-y-1.5 text-xs sm:w-64"><span className="block font-medium text-muted-foreground">Distribuidora</span><p aria-label="Distribuidora do contexto" className="flex h-9 items-center rounded-md border border-input bg-muted px-2 text-sm">{dist || ctx.distribuidora}</p></div> : <Selecao label="Distribuidora" valor={dist} onChange={(v) => { setDist(v); setEntregaId(""); setCopiaPronta(null); }} opcoes={opcoesDist} />}
         <label className="w-full space-y-1.5 sm:w-64">
           <span className="block text-xs font-medium text-muted-foreground">Entrega Aneel</span>
-          <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} onChange={(e) => setEntregaId(e.target.value)}>
+          <select aria-label="Entrega Aneel" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={entregaId} disabled={!!ctx.entregaId} title={ctx.entregaId ? "Definida pelo contexto de trabalho; use Trocar no topo." : undefined} onChange={(e) => setEntregaId(e.target.value)}>
             <option value="">Sem entrega</option>
             {entregas.data?.filter((e) => e.distribuidora === dist).map((e) => <option key={e.id} value={e.id}>{e.referencia.split("-").reverse().join("/")} · {e.tipo_laudo}</option>)}
           </select>

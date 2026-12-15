@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useContextoTrabalho } from "@/lib/contexto-trabalho";
+import { filtrarPorContexto } from "@/lib/filtro-contexto";
 import { toast } from "sonner";
 import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,7 +44,8 @@ function Relatorios() {
   const listarP = useServerFn(listarProcessamentos);
   const listarA = useServerFn(listarAchados);
   const gerar = useServerFn(relatorioRiscoIA);
-  const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
+  const ctx = useContextoTrabalho();
+  const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false, select: (l) => filtrarPorContexto(l, ctx, { porAba: true }) });
   const [procId, setProcId] = useState("");
   useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) { setProcId(processamentos.data[0]?.id ?? ""); setTexto(""); setComp(null); } }, [processamentos.data]);
   const proc = processamentos.data?.find((p) => p.id === procId);

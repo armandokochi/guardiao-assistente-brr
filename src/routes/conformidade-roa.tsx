@@ -1,3 +1,4 @@
+import { FaixaContexto } from "@/components/FaixaContexto";
 import { createFileRoute } from '@tanstack/react-router';
 import { FileCheck2, Download, Info } from 'lucide-react';
 import { Cabecalho } from '@/components/Markdown';
@@ -27,7 +28,7 @@ function baixar(blob:Blob,nome:string) {
 function ConformidadeRoa() {
   const r=relatorio,s=resumoConformidade(r);
   return <div className="workspace-page">
-    <Cabecalho titulo="Conformidade do ROA" subtitulo="P12.1 · Auditoria somente leitura. Nenhuma regra ou configuração é alterada aqui." />
+    <Cabecalho titulo="Conformidade do ROA" subtitulo="P12.1 · Auditoria somente leitura. Nenhuma regra ou configuração é alterada aqui." /><FaixaContexto nota="Auditoria do pacote oficial, independente do contexto" />
     <Card className="mb-5 space-y-4 p-5">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0"><div className="flex items-center gap-2"><FileCheck2 className="size-5 shrink-0 text-primary" /><h2 className="font-semibold">32 campos e filtro de linhas</h2></div>

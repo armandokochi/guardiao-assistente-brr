@@ -115,3 +115,6 @@
 
 # Processing deletion
 - Deleting a processing is logical (`excluido_em/por/motivo`) with an append-only `processamentos_exclusoes` audit; blocked while an active complement uses it as base, an unfinished split batch references it, or a delivery pins it; restore requires an active base; every operational list filters `excluido_em is null` — reused parts, conflict decisions and findings are never removed.
+
+# Work context
+- The top-bar work context (browser storage) filters every operational list via `filtro-contexto.ts` (delivery, else distributor; tab only on per-tab screens); screens never write context from automatic selection; Formatação remounts on distributor/delivery change after a `definirGuardaTroca` confirmation — navigation only, no data changes.

@@ -1,6 +1,8 @@
 import { avisarErro } from "@/lib/erros-ui";
 import { documentosPadrao } from "@/lib/documentos-padrao";
-import { lerContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { lerContexto, useContextoTrabalho } from "@/lib/contexto-trabalho";
+import { filtrarPorContexto } from "@/lib/filtro-contexto";
+
 import { nomeAba } from "@/lib/siglas-aneel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -60,9 +62,12 @@ function Analise() {
   const preparar = useServerFn(prepararCopiaAnalise);
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
-  useEffect(() => { if (processamentos.data && !processamentos.data.some(p => p.id === procId)) { const c = lerContexto(); const l = processamentos.data; setProcId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [processamentos.data]);
+  const ctx = useContextoTrabalho();
+  // Contexto de trabalho: a lista mostra só a entrega/distribuidora e a aba do contexto.
+  const visiveis = useMemo(() => processamentos.data ? filtrarPorContexto(processamentos.data, ctx, { porAba: true }) : undefined, [processamentos.data, ctx.distribuidora, ctx.entregaId, ctx.aba]);
+  useEffect(() => { if (visiveis && !visiveis.some(p => p.id === procId)) { const c = lerContexto(); const l = visiveis; setProcId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [visiveis]);
   const escolhido = processamentos.data?.find((p) => p.id === procId);
-  useEspelharContexto(escolhido ? { aba: escolhido.aba, ...(escolhido.distribuidora ? { distribuidora: escolhido.distribuidora } : {}) } : {}, !!escolhido);
+  // A lista já segue o contexto; escolher um processamento não muda o contexto (evita estreitar a lista sozinho).
   const proc = useQuery({ queryKey: ["processamento", procId], queryFn: async () => abrirProcessamento(await obter({ data: { id: procId } })), enabled: !!procId, retry: false });
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
 
@@ -206,7 +211,7 @@ function Analise() {
     finally { await Promise.all([qc.invalidateQueries({ queryKey: ["achados", procId] }), qc.invalidateQueries({ queryKey: ["processamento", procId] })]); setDecidindoMassa(false); }
   }
 
-  const d = processamentos.data?.some(p => p.id === procId) ? proc.data : undefined;
+  const d = visiveis?.some(p => p.id === procId) ? proc.data : undefined;
   const totalPaginas = d ? Math.max(1, Math.ceil(d.linhas.length / POR_PAGINA)) : 1;
   const pend = atuais.filter((a) => a.status === "pendente").length;
   const podeBaixar = !!d?.proc.layout_id && aplicacao?.status === "concluida" && pend === 0 && !rodando && !decidindo && !decidindoMassa && !proc.isFetching && !achados.isFetching && !achados.isError && !proc.isError && !download.isPending;
@@ -216,14 +221,14 @@ function Analise() {
     <div className="workspace-page">
       {ia.dialogo}
       <Cabecalho titulo="Análise de planilhas" subtitulo="Escolha um processamento gerado na Formatação Aneel, aplique as regras e decida cada crítica. Aceitar corrige a célula; recusar mantém o valor original. Tudo fica registrado na auditoria." />
-      {processamentos.data && !processamentos.data.length && <p className="text-sm">Nenhum processamento. Gere um em <Link to="/formatacao" className="underline">Formatação Aneel</Link>.</p>}
+      {visiveis && !visiveis.length && <p className="text-sm">Nenhum processamento neste contexto. Gere um em <Link to="/formatacao" className="underline">Formatação Aneel</Link>.</p>}
       {processamentos.isError && <p className="text-sm text-destructive">Não foi possível carregar os processamentos.</p>}
       <section className="work-toolbar flex-col items-stretch">
         <div className="flex w-full flex-wrap items-start gap-4">
         <label className="w-full space-y-1.5 sm:w-80">
           <span className="block text-xs font-medium text-muted-foreground">Processamento</span>
           <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={procId} onChange={(e) => setProcId(e.target.value)}>
-            {processamentos.data?.map((p) => <option key={p.id} value={p.id}>{p.nome} ({p.linhas} linhas)</option>)}
+            {visiveis?.map((p) => <option key={p.id} value={p.id}>{p.nome} ({p.linhas} linhas)</option>)}
           </select>
         </label>
         <Selecao label="Tipo de extração (regras)" valor={tipo} onChange={setTipo} opcoes={TIPOS} />

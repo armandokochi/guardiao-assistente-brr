@@ -18,7 +18,7 @@ vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: chamadas.confi
 vi.mock("@/lib/criticas-roa", () => ({ criticasRoa: vi.fn(() => { throw new Error("Não executar críticas DE na Análise"); }) }));
 vi.mock("@/lib/analise.functions", () => ({ decidirAchado: vi.fn(), executarAnalise: chamadas.executar, historicoAprendizado: vi.fn(async () => []), listarAchados: vi.fn(async () => []), obterProcessamento: chamadas.obter, prepararCopiaAnalise: vi.fn() }));
 vi.mock("@/lib/store", () => ({ useRegras: () => [[]], regrasParaTexto: () => "Regra de negócio aprovada" }));
-vi.mock("@/lib/contexto-trabalho", () => ({ lerContexto: () => ({}), useEspelharContexto: () => {} }));
+vi.mock("@/lib/contexto-trabalho", () => ({ lerContexto: () => ({}), useContextoTrabalho: () => ({ distribuidora: "", entregaId: "", referencia: "", tipoLaudo: "", aba: "" }) }));
 vi.mock("@/components/ConfirmarIA", () => ({ useConfirmarIA: () => ({ confirmar: vi.fn(async () => true), dialogo: null }) }));
 
 import { Route } from "@/routes/analise";

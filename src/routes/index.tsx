@@ -1,4 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { resumoContexto, useContextoTrabalho } from "@/lib/contexto-trabalho";
+import { filtrarPorContexto, semContexto } from "@/lib/filtro-contexto";
 import { FileSearch, Wand2, ListChecks, MessagesSquare, ShieldAlert, ArrowRight, FileSpreadsheet } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -36,7 +39,9 @@ const ROTINAS = [
 function Painel() {
   const listar = useServerFn(listarProcessamentos);
   const historico = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listar(), retry: false });
-  const analises = historico.data ?? [];
+  const ctx = useContextoTrabalho();
+  const [verTodas, setVerTodas] = useState(false);
+  const analises = verTodas ? historico.data ?? [] : filtrarPorContexto(historico.data ?? [], ctx);
   const [regras] = useRegras();
   const [distribuidoras] = useDistribuidoras();
   const user = RootRoute.useLoaderData();
@@ -45,6 +50,7 @@ function Painel() {
     <div className="workspace-page">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div><h1 className="text-xl font-semibold">{primeiroNome ? `Olá, ${primeiroNome}!` : "Guardião Auxiliar BRR"}</h1><p className="mt-1.5 text-xs text-muted-foreground">Guardião Auxiliar BRR · Contabilidade Patrimonial</p></div>
+        {!semContexto(ctx) && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={verTodas} onChange={(e) => setVerTodas(e.target.checked)} />Ver todas as entregas<span className="text-muted-foreground">({verTodas ? "todas" : resumoContexto(ctx)})</span></label>}
       </header>
       <EntregaEmAndamento />
       <h2 className="mb-3 text-sm font-medium text-muted-foreground">Indicadores do piloto</h2>

@@ -50,3 +50,11 @@ export function useEspelharContexto(parcial: Partial<ContextoTrabalho>, ativo = 
     if (ativo) mudarContexto(parcial);
   }, [chave, ativo]);
 }
+
+/** Guarda opcional registrada por uma tela com trabalho não salvo; devolve o aviso a confirmar antes de trocar o contexto. */
+let guarda: ((novo: ContextoTrabalho) => string | null) | null = null;
+export function definirGuardaTroca(fn: ((novo: ContextoTrabalho) => string | null) | null) { guarda = fn; }
+export function podeTrocarContexto(novo: ContextoTrabalho, confirmar: (msg: string) => boolean = (m) => window.confirm(m)): boolean {
+  const aviso = guarda?.(novo);
+  return !aviso || confirmar(aviso);
+}

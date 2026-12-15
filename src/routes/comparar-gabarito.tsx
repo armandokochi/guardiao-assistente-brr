@@ -1,3 +1,4 @@
+import { FaixaContexto } from "@/components/FaixaContexto";
 import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
@@ -55,7 +56,7 @@ function CompararGabarito() {
   }
 
   return <div className="workspace-page">
-    <Cabecalho titulo="Comparar com gabarito" subtitulo="Envie o quadro gerado e o PARA esperado. Os arquivos ficam só no seu navegador." />
+    <Cabecalho titulo="Comparar com gabarito" subtitulo="Envie o quadro gerado e o PARA esperado. Os arquivos ficam só no seu navegador." /><FaixaContexto nota="Os arquivos enviados não são filtrados" />
     <Card className="space-y-3 p-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Quadro gerado (XLSX exportado)<Input type="file" accept=".xlsx,.xls,.xlsb,.csv" aria-label="Quadro gerado" onChange={(e) => { setGerado(e.target.files?.[0] ?? null); setRes(null); }} /></label>

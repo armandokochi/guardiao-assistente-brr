@@ -1,7 +1,8 @@
 import { EstadoCarregando, EstadoErro, EstadoVazio } from "@/components/Estados";
 import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { lerContexto, mudarContexto, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { lerContexto, mudarContexto, useContextoTrabalho, useEspelharContexto } from "@/lib/contexto-trabalho";
+import { entregasDoContexto } from "@/lib/filtro-contexto";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -46,10 +47,14 @@ function Entregas() {
   const escolher = useServerFn(escolherProcessamento);
   const preparar = useServerFn(prepararCopiaEntrega);
   const justificar = useServerFn(aprovarNaoAplicavel);
-  const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listar(), retry: false });
+  const ctx = useContextoTrabalho();
+  const [verTodas, setVerTodas] = useState(false);
+  const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listar(), retry: false, select: (l) => entregasDoContexto(l, ctx, verTodas) });
   const resumirFn = useServerFn(resumirEntregas);
-  const resumos = useQuery({ queryKey: ["entregas-aneel", "resumo"], queryFn: () => resumirFn(), retry: false });
+  const resumos = useQuery({ queryKey: ["entregas-aneel", "resumo"], queryFn: () => resumirFn(), retry: false, select: (l) => entregasDoContexto(l, ctx, verTodas) });
   const [id, setId] = useState("");
+  // Trocar o contexto leva para a entrega dele; sem entrega, a primeira da lista filtrada.
+  useEffect(() => { if (ctx.entregaId && entregas.data?.some((e) => e.id === ctx.entregaId)) setId(ctx.entregaId); else if (id && entregas.data && !entregas.data.some((e) => e.id === id)) setId(entregas.data[0]?.id ?? ""); }, [ctx.entregaId, ctx.distribuidora, entregas.data]);
   useEffect(() => { if (!id && entregas.data?.[0]) setId(entregas.data.find((e) => e.id === lerContexto().entregaId)?.id ?? entregas.data[0].id); }, [entregas.data]);
   const escolhida = entregas.data?.find((e) => e.id === id);
   useEspelharContexto(escolhida ? { entregaId: escolhida.id, referencia: escolhida.referencia, tipoLaudo: escolhida.tipo_laudo, distribuidora: escolhida.distribuidora } : {}, !!escolhida);
@@ -59,6 +64,7 @@ function Entregas() {
   const opcoesDist = distribuidoras.map(rotuloDist);
   const [dist, setDist] = useState("");
   useEffect(() => { if (!opcoesDist.includes(dist) && opcoesDist[0]) { const c = lerContexto().distribuidora; setDist(opcoesDist.includes(c) ? c : opcoesDist[0]); } }, [opcoesDist.join("|")]);
+  useEffect(() => { if (ctx.distribuidora && opcoesDist.includes(ctx.distribuidora)) setDist(ctx.distribuidora); }, [ctx.distribuidora]);
   const [ref, setRef] = useState(new Date().toISOString().slice(0, 7));
   const [tipo, setTipo] = useState<"Anual" | "Prévio" | "Final">("Anual");
   const nova = useMutation({
@@ -113,7 +119,7 @@ function Entregas() {
     <div className="workspace-page">
       <Cabecalho titulo="Entregas Aneel" subtitulo="Acompanhe a cópia preenchida do layout por abas/frentes, colunas e linhas. Campos vazios ficam pendentes até preenchimento ou aprovação de uma justificativa de não aplicabilidade." />
       <section className="work-toolbar">
-        <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />
+        {ctx.distribuidora && opcoesDist.includes(ctx.distribuidora) ? <div className="space-y-1.5 text-xs"><span className="font-medium text-muted-foreground">Distribuidora</span><p className="flex h-9 items-center rounded-md border border-input bg-muted px-2 text-sm" aria-label="Distribuidora do contexto">{ctx.distribuidora}</p></div> : <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />}
         <label className="space-y-1.5">
           <span className="text-xs font-medium text-muted-foreground">Mês de referência</span>
           <Input type="month" aria-label="Mês de referência" value={ref} onChange={(e) => setRef(e.target.value)} className="h-9 w-44" />
@@ -124,7 +130,7 @@ function Entregas() {
 
       {!!resumos.data?.length && (
         <Card className="mt-6 p-2">
-          <p className="px-2 pt-2 text-sm font-semibold">Acompanhamento das entregas</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-2"><p className="text-sm font-semibold">Acompanhamento das entregas</p>{ctx.distribuidora && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={verTodas} onChange={(e) => setVerTodas(e.target.checked)} />Ver todas as entregas</label>}</div>
           <Table>
             <TableHeader><TableRow><TableHead>Distribuidora</TableHead><TableHead>Mês</TableHead><TableHead>Laudo</TableHead><TableHead>Progresso</TableHead><TableHead>Abas faltando</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
             <TableBody>

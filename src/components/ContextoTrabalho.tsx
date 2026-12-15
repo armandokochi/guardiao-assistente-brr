@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { listarEntregas } from "@/lib/entregas.functions";
 import { rotuloDist, useDistribuidoras } from "@/lib/store";
-import { mesReferencia, mudarContexto, resumoContexto, useContextoTrabalho, CONTEXTO_VAZIO } from "@/lib/contexto-trabalho";
+import { useEffect } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { exigeContexto, semContexto } from "@/lib/filtro-contexto";
+import { mesReferencia, mudarContexto, podeTrocarContexto, resumoContexto, useContextoTrabalho, CONTEXTO_VAZIO } from "@/lib/contexto-trabalho";
 
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
@@ -20,6 +23,9 @@ export function ContextoTrabalho() {
   const entregas = useQuery({ queryKey: ["entregas-aneel"], queryFn: () => listar(), retry: false, enabled: aberto });
   const daDist = (entregas.data ?? []).filter((e) => !rascunho.distribuidora || e.distribuidora === rascunho.distribuidora);
   const entrega = entregas.data?.find((e) => e.id === rascunho.entregaId);
+  const caminho = useRouterState({ select: (s) => s.location.pathname });
+  // Sem contexto, as telas de trabalho pedem a seleção ao entrar (Painel, Entregas e administração ficam livres).
+  useEffect(() => { if (exigeContexto(caminho) && semContexto(ctx)) { setRascunho(ctx); setAberto(true); } }, [caminho, ctx.distribuidora, ctx.entregaId]);
   return (
     <>
       <div className="flex min-w-0 items-center gap-2 text-xs">
@@ -31,7 +37,7 @@ export function ContextoTrabalho() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Contexto de trabalho</DialogTitle>
-            <DialogDescription>Pré-seleciona distribuidora, entrega e aba em Entregas, Formatação, Configuração DE × PARA, Análise e Processamentos. Fica só neste navegador e não altera seleções já feitas numa tela.</DialogDescription>
+            <DialogDescription>Vale como base de todas as telas: listas e seleções mostram só esta distribuidora, entrega e aba. Fica só neste navegador; trocar atualiza todas as telas e não altera dados.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <label className="block space-y-1 text-xs">Distribuidora
@@ -55,8 +61,8 @@ export function ContextoTrabalho() {
             </label>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { mudarContexto(CONTEXTO_VAZIO); setAberto(false); }}>Limpar</Button>
-            <Button onClick={() => { mudarContexto(rascunho); setAberto(false); }}>Aplicar</Button>
+            <Button variant="outline" onClick={() => { if (!podeTrocarContexto(CONTEXTO_VAZIO)) return; mudarContexto(CONTEXTO_VAZIO); setAberto(false); }}>Limpar</Button>
+            <Button onClick={() => { if (!podeTrocarContexto(rascunho)) return; mudarContexto(rascunho); setAberto(false); }}>Aplicar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -13,7 +13,7 @@ vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () 
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn() }));
 vi.mock("@/lib/analise.functions", () => ({ prepararCopiaAnalise: chamadas.preparar, decidirAchado: chamadas.decidir, executarAnalise: chamadas.executar, historicoAprendizado: vi.fn(async () => []), listarAchados: chamadas.achados, obterProcessamento: chamadas.obter }));
 vi.mock("@/lib/store", () => ({ useRegras: () => [[]], regrasParaTexto: () => "" }));
-vi.mock("@/lib/contexto-trabalho", () => ({ lerContexto: () => ({}), useEspelharContexto: () => {} }));
+vi.mock("@/lib/contexto-trabalho", () => ({ lerContexto: () => ({}), useContextoTrabalho: () => ({ distribuidora: "", entregaId: "", referencia: "", tipoLaudo: "", aba: "" }) }));
 vi.mock("@/components/ConfirmarIA", () => ({ useConfirmarIA: () => ({ confirmar: chamadas.confirmar, dialogo: null }) }));
 vi.mock("@/lib/preencher-layout", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/preencher-layout")>(), baixarBytesLayout: chamadas.baixar }));
 import { Route } from "@/routes/analise";
