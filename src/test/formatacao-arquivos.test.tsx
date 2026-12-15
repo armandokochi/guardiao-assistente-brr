@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
@@ -9,7 +9,12 @@ vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(async ()
 vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async () => []), listarVersoesDominio: vi.fn(async () => []), salvarTabelaDominio: vi.fn(), importarTabelaDominio: vi.fn(), sugerirLinhasDominio: vi.fn() }));
 vi.mock("@/lib/lote-fracionado.functions", () => ({ obterLoteFracionado: vi.fn(async () => null), criarLoteFracionado: vi.fn(), atualizarGrupoLote: vi.fn() }));
 vi.mock("@/lib/perfis.functions", () => ({ listarPerfis: vi.fn(async () => []), listarVersoesPerfil: vi.fn(async () => []), salvarPerfil: vi.fn() }));
-vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
+vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => <a href={to} {...props}>{children}</a> }));
+const etapaTeste = vi.hoisted(() => ({ ultima: false }));
+vi.mock("@/lib/passos-formatacao", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/passos-formatacao")>();
+  return { ...original, passoVisivel: (...args: Parameters<typeof original.passoVisivel>) => etapaTeste.ultima ? 6 : original.passoVisivel(...args) };
+});
 vi.mock("@/lib/configuracao-de-para.functions", () => ({registrarCatalogo:vi.fn(async()=>({ok:true}))}));
 vi.mock("@/lib/exclusao-processamento.functions", () => ({ previaExclusaoProcessamento: vi.fn(), excluirProcessamento: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -33,9 +38,16 @@ function abrir() {
   fireEvent.click(screen.getByRole("button", { name: "AIS — Ativo Imobilizado em Serviço" }));
   return tela;
 }
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
+afterEach(() => { cleanup(); etapaTeste.ultima = false; vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
 
 describe("carregamento de arquivos na Formatação", () => {
+  it("oferece Finalizar formatação no último passo como navegação para Entregas", () => {
+    etapaTeste.ultima = true;
+    abrir();
+    expect(screen.getByRole("link", { name: "Finalizar formatação" })).toHaveAttribute("href", "/entregas");
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeEnabled();
+    expect(screen.getByRole("heading", { name: "Passo 7 · Baixar cópia do layout" })).toBeVisible();
+  });
   it("Voltar e Avançar movem apenas uma etapa e preservam os arquivos", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     const destino = { aba: "AIS", titulo: "AIS", colunas: [{ codigo: "ODI", nome: "ODI" }] };
@@ -46,6 +58,7 @@ describe("carregamento de arquivos na Formatação", () => {
     render(<QueryClientProvider client={client}><Formatacao /></QueryClientProvider>);
     expect(screen.getByRole("heading", { name: "Passo 1 · Entrega" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Voltar" })).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Finalizar formatação" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Avançar: Arquivos (DE)" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Passo 2 · Arquivos (DE)" })).toBeVisible());
     fireEvent.click(screen.getByRole("button", { name: "Avançar: Configuração (DE × PARA)" }));

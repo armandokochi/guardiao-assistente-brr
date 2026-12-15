@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Botão Finalizar formatação no último passo, navegando para Entregas sem concluir automaticamente
 - [x] Período da entrega (Mensal/Anual/Final/Prévio), validações, duplicatas sinalizadas, rótulos legíveis
 - [ ] (Só proposta, aguarda aprovação) Alerta informativo de DT_LCMTO fora do período
 - [x] Lote fracionado opção A: só o grupo atual em memória e download parte a parte
