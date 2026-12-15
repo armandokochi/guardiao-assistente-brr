@@ -5,7 +5,7 @@ import { itemMapaSchema, juncaoSchema } from "./formatacao";
 export async function contextoMapeamentos(aba: string, layoutId?: string, distribuidora?: string, frente?: number): Promise<string> {
   if (!layoutId) return "Sem exemplos: layout atual não informado.";
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  let query = supabaseAdmin.from("processamentos_aneel").select("id,nome,created_at,juncao,mapeamento").eq("aba", aba).eq("layout_id", layoutId);
+  let query = supabaseAdmin.from("processamentos_aneel").select("id,nome,created_at,juncao,mapeamento").is("excluido_em", null).eq("aba", aba).eq("layout_id", layoutId);
   if (distribuidora) query = query.eq("distribuidora", distribuidora);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(5);
   if (error) throw new Error("Não foi possível consultar os mapeamentos aprovados. Os arquivos carregados foram preservados.");

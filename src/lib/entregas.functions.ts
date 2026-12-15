@@ -48,7 +48,7 @@ export const detalharEntrega = createServerFn({ method: "POST" })
     const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
     const ativas = await lerAbasAtivas(e.layout_id);
     const nomesAtivos = ativas.map(a => a.aba);
-    const { data: ps, error: erroPs } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,nome,linhas,created_at,cobertura,dados_path").eq("entrega_id", e.id);
+    const { data: ps, error: erroPs } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,nome,linhas,created_at,cobertura,dados_path").is("excluido_em", null).eq("entrega_id", e.id);
     if (erroPs) throw new Error("Não foi possível ler os preenchimentos da entrega.");
     const { data: justificativas, error: erroJs } = await supabaseAdmin.from("entrega_justificativas").select("aba,coluna,justificativa,aprovado_por,aprovado_em").eq("entrega_id", e.id);
     if (erroJs) throw new Error("Não foi possível ler as justificativas da entrega.");
@@ -96,7 +96,7 @@ export const escolherProcessamento = createServerFn({ method: "POST" })
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: e } = await supabaseAdmin.from("entregas_aneel").select("escolhas,layout_id").eq("id", data.id).single();
-    const { data: p } = await supabaseAdmin.from("processamentos_aneel").select("id").eq("id", data.processamento).eq("entrega_id", data.id).eq("aba", data.aba).maybeSingle();
+    const { data: p } = await supabaseAdmin.from("processamentos_aneel").select("id").is("excluido_em", null).eq("id", data.processamento).eq("entrega_id", data.id).eq("aba", data.aba).maybeSingle();
     if (!e || !p) throw new Error("Este processamento não pertence à aba desta entrega.");
     const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
     if (!(await lerAbasAtivas(e.layout_id)).some(a => a.aba === data.aba)) throw new Error("Aba desabilitada no painel administrativo.");
@@ -127,7 +127,7 @@ export const resumirEntregas = createServerFn({ method: "GET" }).handler(async (
   const { progressoEntrega } = await import("./entregas");
   const { data: es } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,referencia,tipo_laudo,abas,escolhas,created_at").order("created_at", { ascending: false }).limit(200);
   const ids = (es ?? []).map((e) => e.id);
-  const { data: ps, error: erroPs } = ids.length ? await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,entrega_id,cobertura").in("entrega_id", ids) : { data: [], error: null };
+  const { data: ps, error: erroPs } = ids.length ? await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,entrega_id,cobertura").is("excluido_em", null).in("entrega_id", ids) : { data: [], error: null };
   const { data: js, error: erroJs } = ids.length ? await supabaseAdmin.from("entrega_justificativas").select("entrega_id,aba,coluna,justificativa,aprovado_por,aprovado_em").in("entrega_id", ids) : { data: [], error: null };
   if (erroPs || erroJs) throw new Error("Não foi possível calcular o progresso das entregas.");
   const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
@@ -186,7 +186,7 @@ export const prepararCopiaEntrega = createServerFn({ method: "POST" })
     if (!abas.length) throw new Error("Habilite pelo menos uma aba para preparar ou concluir a entrega.");
     const fs = await lerFrentesModelo(l.arquivo_path, original);
     const layout = original.map((a) => ({ ...a, colunas: fs[a.aba]?.[0]?.colunas ?? a.colunas }));
-    const { data: ps, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,dados_path,layout_id,cobertura").eq("entrega_id", data.id);
+    const { data: ps, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,created_at,dados_path,layout_id,cobertura").is("excluido_em", null).eq("entrega_id", data.id);
     if (error) throw new Error("Não foi possível ler os preenchimentos.");
     const { escolherPorAba } = await import("./entregas");
     const selecionados = escolherPorAba((ps ?? []).filter(p => abas.includes(p.aba)).map((p) => ({ ...p, achados: 0, pendentes: 0 })), (e.escolhas ?? {}) as Record<string, string>);

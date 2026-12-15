@@ -1,6 +1,7 @@
 import { ResumoConfiguracao } from "@/components/ResumoConfiguracao";
 import { resumirConfiguracao, sugerirTrocaBase } from "@/lib/configuracao-passo3";
 import { ProgressoLote } from "@/components/ProgressoLote";
+import { ExcluirProcessamento } from "@/components/ExcluirProcessamento";
 import { assinaturaArquivo, conferirRetomada, ehUltimoGrupo, fontesDoGrupo, LINHAS_POR_ARQUIVO_FRACIONADO, planejarGrupos, somasC1Anteriores, validarIdeContinuo, validarSomaPartes, type GrupoLote, type PlanoLote } from "@/lib/lote-partes";
 import { atualizarGrupoLote, criarLoteFracionado, obterLoteFracionado } from "@/lib/lote-fracionado.functions";
 import { partesExportacao } from "@/lib/processamento-compacto";
@@ -756,7 +757,7 @@ function Formatacao() {
         </label>
         </div>
       <Card className="mt-6 p-4">
-        <details open className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
+        <details className="group/area"><summary className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary"><span className="min-w-0">Abas Aneel de destino ({selecionadas.length} selecionadas)</span><span className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary"><span className="group-open/area:hidden">Expandir</span><span className="hidden group-open/area:inline">Recolher</span></span></summary>
         <p className="mb-3 text-xs text-muted-foreground">Selecione pelo menos uma aba antes de enviar os arquivos. O vínculo automático preenche as origens de confiança alta em cada aba selecionada, sem IA. Use Completar com IA somente para os campos ainda pendentes. Cada aba tem seu DE × PARA e sua aprovação. A entrega acumula o preenchimento numa cópia do layout original, sem alterar o modelo.</p>
         {fontes.length > 0 && (
           <div className="mb-3 rounded-md border border-primary/30 bg-primary/5 p-3">
@@ -920,7 +921,7 @@ function Formatacao() {
             <TableHeader><TableRow><TableHead>Nome</TableHead><TableHead>Aba</TableHead><TableHead>Linhas</TableHead><TableHead>Arquivos</TableHead><TableHead>Por</TableHead><TableHead>Data</TableHead><TableHead>Ações</TableHead></TableRow></TableHeader>
             <TableBody>
               {processamentos.data.map((p) => (
-                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{nomeAba(p.aba)}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell><TableCell><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={carregandoAntigo || lendo || !!ocupado} onClick={() => carregarAntigo(p.id)}>Carregar processamento</Button><Button size="sm" variant="outline" disabled={carregandoAntigo || lendo || !!ocupado || !fontes.length || !layout} onClick={() => carregarSoConfiguracoes(p.id, p.aba)}>Carregar só configurações</Button></div></TableCell></TableRow>
+                <TableRow key={p.id}><TableCell>{p.nome}</TableCell><TableCell>{nomeAba(p.aba)}</TableCell><TableCell>{p.linhas}</TableCell><TableCell className="text-xs">{p.arquivos.join(", ")}</TableCell><TableCell>{p.criado_por ?? "—"}</TableCell><TableCell>{new Date(p.created_at).toLocaleString("pt-BR")}</TableCell><TableCell><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={carregandoAntigo || lendo || !!ocupado || !fontes.length || !layout} onClick={() => carregarSoConfiguracoes(p.id, p.aba)}>Carregar só configurações</Button><ExcluirProcessamento id={p.id} nome={p.nome} disabled={carregandoAntigo || lendo || !!ocupado} /></div></TableCell></TableRow>
               ))}
             </TableBody>
           </Table>

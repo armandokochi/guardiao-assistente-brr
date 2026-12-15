@@ -161,7 +161,7 @@ export const ultimoMapeamento = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { lerAbasAtivas, filtrarRegistrosAtivos } = await import("./configuracao-administrativa.server");
     if (!(await lerAbasAtivas(data.layoutId ?? null)).some(a => a.aba === data.aba)) throw new Error("Aba desabilitada no painel administrativo.");
-    let q = supabaseAdmin.from("processamentos_aneel").select("aba,layout_id,juncao,mapeamento,nome,created_at").eq("aba", data.aba);
+    let q = supabaseAdmin.from("processamentos_aneel").select("aba,layout_id,juncao,mapeamento,nome,created_at").is("excluido_em", null).eq("aba", data.aba);
     if (data.layoutId) q = q.eq("layout_id", data.layoutId);
     const { data: p } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!p || !(await filtrarRegistrosAtivos([p])).length) return null;
@@ -229,7 +229,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     if (data.entregaId && (!entrega || entrega.layout_id !== data.layoutId || entrega.distribuidora !== data.distribuidora)) throw new Error("A entrega precisa usar a mesma distribuidora, aba e versão de layout.");
     if (entrega) {
       const escolhas = (entrega.escolhas ?? {}) as Record<string, string>;
-      let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_complementacao,chaves_por_frente,arquivos,mapeamento").eq("entrega_id", entrega.id).eq("aba", data.aba);
+      let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_complementacao,chaves_por_frente,arquivos,mapeamento").is("excluido_em", null).eq("entrega_id", entrega.id).eq("aba", data.aba);
       if (escolhas[data.aba]) consulta = consulta.eq("id", escolhas[data.aba]!);
       const { data: anterior, error: erroAnterior } = await consulta.order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (erroAnterior) throw new Error("Não foi possível recuperar o preenchimento anterior.");
@@ -332,7 +332,7 @@ export const salvarComplementoBlocos = createServerFn({ method: "POST" })
 export const listarProcessamentos = createServerFn({ method: "GET" }).handler(async () => {
   await exigirUsuario();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,layout_id,distribuidora,nome,arquivos,linhas,criado_por,created_at,entrega_id").order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabaseAdmin.from("processamentos_aneel").select("id,aba,layout_id,distribuidora,nome,arquivos,linhas,criado_por,created_at,entrega_id").is("excluido_em", null).order("created_at", { ascending: false }).limit(100);
   if (error) throw new Error("Não foi possível listar os processamentos.");
   const { filtrarRegistrosAtivos } = await import("./configuracao-administrativa.server");
   return filtrarRegistrosAtivos(data ?? []);

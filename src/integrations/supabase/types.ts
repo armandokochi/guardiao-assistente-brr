@@ -919,6 +919,9 @@ export type Database = {
           dados_path: string | null
           distribuidora: string | null
           entrega_id: string | null
+          excluido_em: string | null
+          excluido_motivo: string | null
+          excluido_por: string | null
           id: string
           juncao: NonNullable<Json>
           layout_id: string | null
@@ -939,6 +942,9 @@ export type Database = {
           dados_path?: string | null
           distribuidora?: string | null
           entrega_id?: string | null
+          excluido_em?: string | null
+          excluido_motivo?: string | null
+          excluido_por?: string | null
           id?: string
           juncao?: NonNullable<Json>
           layout_id?: string | null
@@ -958,6 +964,9 @@ export type Database = {
           dados_path?: string | null
           distribuidora?: string | null
           entrega_id?: string | null
+          excluido_em?: string | null
+          excluido_motivo?: string | null
+          excluido_por?: string | null
           id?: string
           juncao?: NonNullable<Json>
           layout_id?: string | null
@@ -984,6 +993,45 @@ export type Database = {
           {
             foreignKeyName: "processamentos_aneel_processamento_anterior_id_fkey"
             columns: ["processamento_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "processamentos_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      processamentos_exclusoes: {
+        Row: {
+          acao: string
+          autor: string
+          autor_user_id: string
+          created_at: string
+          id: string
+          motivo: string
+          processamento_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          autor: string
+          autor_user_id: string
+          created_at?: string
+          id?: string
+          motivo: string
+          processamento_id: string
+        }
+        Update: {
+          acao?: string
+          autor?: string
+          autor_user_id?: string
+          created_at?: string
+          id?: string
+          motivo?: string
+          processamento_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processamentos_exclusoes_processamento_id_fkey"
+            columns: ["processamento_id"]
             isOneToOne: false
             referencedRelation: "processamentos_aneel"
             referencedColumns: ["id"]

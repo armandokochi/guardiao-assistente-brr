@@ -112,3 +112,6 @@
 # ROA date format and COD_ITEM extraction
 - DT_LCMTO stays a real Excel date; the exporter clones the column style with the configured number format (`formatoDataLancamento` in criticas_config, default aaaa/mm/dd) via `formatosDataExportacao`; comparisons parse aaaa-mm-dd and aaaa/mm/dd by value — format changes never alter values.
 - `criarDefinicaoCodItem` derives only COD_ITEM (2/NNN, 2-NNN, pure number; rejects AAAA-NNNNN and date/time); codes absent from materials stay filled with a C5 "conferir" alert. It is never activated without an explicit confirmed event.
+
+# Processing deletion
+- Deleting a processing is logical (`excluido_em/por/motivo`) with an append-only `processamentos_exclusoes` audit; blocked while an active complement uses it as base, an unfinished split batch references it, or a delivery pins it; restore requires an active base; every operational list filters `excluido_em is null` — reused parts, conflict decisions and findings are never removed.

@@ -42,7 +42,7 @@ async function resolver(d: Contexto) {
   const { data: entrega } = await supabaseAdmin.from("entregas_aneel").select("id,layout_id,distribuidora,abas,escolhas").eq("id", d.entregaId).single();
   if (!entrega || entrega.layout_id !== d.layoutId || entrega.distribuidora !== d.distribuidora) throw new Error("A entrega precisa usar a mesma distribuidora, aba e versão de layout.");
   const escolhas = (entrega.escolhas ?? {}) as Record<string, string>;
-  let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_por_frente,arquivos,mapeamento,cobertura,linhas").eq("entrega_id", entrega.id).eq("aba", d.aba);
+  let consulta = supabaseAdmin.from("processamentos_aneel").select("id,dados_path,chaves_por_frente,arquivos,mapeamento,cobertura,linhas").is("excluido_em", null).eq("entrega_id", entrega.id).eq("aba", d.aba);
   if (escolhas[d.aba]) consulta = consulta.eq("id", escolhas[d.aba]!);
   const { data: anterior, error } = await consulta.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("Não foi possível recuperar o preenchimento anterior.");
