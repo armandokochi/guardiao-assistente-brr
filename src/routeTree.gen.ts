@@ -20,6 +20,7 @@ import { Route as DistribuidorasRouteImport } from './routes/distribuidoras'
 import { Route as DocumentosRouteImport } from './routes/documentos'
 import { Route as DocumentosPadraoRouteImport } from './routes/documentos-padrao'
 import { Route as EntregasRouteImport } from './routes/entregas'
+import { Route as ExibicaoTelasRouteImport } from './routes/exibicao-telas'
 import { Route as FormatacaoRouteImport } from './routes/formatacao'
 import { Route as LayoutAneelRouteImport } from './routes/layout-aneel'
 import { Route as ProcessamentosRouteImport } from './routes/processamentos'
@@ -82,6 +83,11 @@ const EntregasRoute = EntregasRouteImport.update({
   path: '/entregas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExibicaoTelasRoute = ExibicaoTelasRouteImport.update({
+  id: '/exibicao-telas',
+  path: '/exibicao-telas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FormatacaoRoute = FormatacaoRouteImport.update({
   id: '/formatacao',
   path: '/formatacao',
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/documentos': typeof DocumentosRoute
   '/documentos-padrao': typeof DocumentosPadraoRoute
   '/entregas': typeof EntregasRoute
+  '/exibicao-telas': typeof ExibicaoTelasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
   '/processamentos': typeof ProcessamentosRoute
@@ -138,6 +145,7 @@ export interface FileRoutesByTo {
   '/documentos': typeof DocumentosRoute
   '/documentos-padrao': typeof DocumentosPadraoRoute
   '/entregas': typeof EntregasRoute
+  '/exibicao-telas': typeof ExibicaoTelasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
   '/processamentos': typeof ProcessamentosRoute
@@ -157,6 +165,7 @@ export interface FileRoutesById {
   '/documentos': typeof DocumentosRoute
   '/documentos-padrao': typeof DocumentosPadraoRoute
   '/entregas': typeof EntregasRoute
+  '/exibicao-telas': typeof ExibicaoTelasRoute
   '/formatacao': typeof FormatacaoRoute
   '/layout-aneel': typeof LayoutAneelRoute
   '/processamentos': typeof ProcessamentosRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/documentos'
     | '/documentos-padrao'
     | '/entregas'
+    | '/exibicao-telas'
     | '/formatacao'
     | '/layout-aneel'
     | '/processamentos'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/documentos'
     | '/documentos-padrao'
     | '/entregas'
+    | '/exibicao-telas'
     | '/formatacao'
     | '/layout-aneel'
     | '/processamentos'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/documentos'
     | '/documentos-padrao'
     | '/entregas'
+    | '/exibicao-telas'
     | '/formatacao'
     | '/layout-aneel'
     | '/processamentos'
@@ -232,6 +244,7 @@ export interface RootRouteChildren {
   DocumentosRoute: typeof DocumentosRoute
   DocumentosPadraoRoute: typeof DocumentosPadraoRoute
   EntregasRoute: typeof EntregasRoute
+  ExibicaoTelasRoute: typeof ExibicaoTelasRoute
   FormatacaoRoute: typeof FormatacaoRoute
   LayoutAneelRoute: typeof LayoutAneelRoute
   ProcessamentosRoute: typeof ProcessamentosRoute
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EntregasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/exibicao-telas': {
+      id: '/exibicao-telas'
+      path: '/exibicao-telas'
+      fullPath: '/exibicao-telas'
+      preLoaderRoute: typeof ExibicaoTelasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/formatacao': {
       id: '/formatacao'
       path: '/formatacao'
@@ -368,6 +388,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocumentosRoute: DocumentosRoute,
   DocumentosPadraoRoute: DocumentosPadraoRoute,
   EntregasRoute: EntregasRoute,
+  ExibicaoTelasRoute: ExibicaoTelasRoute,
   FormatacaoRoute: FormatacaoRoute,
   LayoutAneelRoute: LayoutAneelRoute,
   ProcessamentosRoute: ProcessamentosRoute,

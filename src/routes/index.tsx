@@ -13,6 +13,8 @@ import { Route as RootRoute } from "./__root";
 import { FluxoOperacao } from "@/components/FluxoOperacao";
 import { EntregaEmAndamento } from "@/components/EntregaEmAndamento";
 import { useDistribuidoras, useRegras } from "@/lib/store";
+import { telaVisivel } from "@/lib/exibicao-telas";
+import { useExibicaoTelas } from "@/components/ExibicaoTelas";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -45,6 +47,8 @@ function Painel() {
   const [regras] = useRegras();
   const [distribuidoras] = useDistribuidoras();
   const user = RootRoute.useLoaderData();
+  const { ocultas } = useExibicaoTelas();
+  const rotinas = ROTINAS.filter((r) => telaVisivel(r, ocultas));
   const primeiroNome = user?.displayName?.trim().split(/\s+/)[0];
   return (
     <div className="workspace-page">
@@ -61,17 +65,17 @@ function Painel() {
         <div className="metric"><p className="text-xs text-muted-foreground">Regras provisórias</p><p className="mt-2 text-2xl text-warning">{regras.filter((r) => r.provisoria).length}</p><p className="mt-1 text-xs text-muted-foreground">Aguardando regras oficiais</p></div>
       </div>
       <FluxoOperacao />
-      <section className="mt-8">
+      {rotinas.length > 0 && <section className="mt-8">
         <h2 className="mb-3 text-sm font-medium">Rotinas de apoio</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {ROTINAS.map((r) => (
+          {rotinas.map((r) => (
             <Link key={r.to} to={r.to} className="group flex items-center gap-4 rounded-md border border-border bg-card p-5 transition-colors hover:border-primary/40">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-secondary text-primary"><r.i className="h-5 w-5" /></div>
               <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{r.t}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
             </Link>
           ))}
         </div>
-      </section>
+      </section>}
       <section className="mt-8">
         <h2 className="mb-3 text-sm font-medium">Últimos processamentos de abas ativas</h2>
         <div className="overflow-hidden rounded-md border border-border bg-card">

@@ -225,6 +225,13 @@
       "when": 1797300517924,
       "tag": "0031_politica_sem_valor_roa_v5",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797420153944,
+      "tag": "0032_exibicao_telas",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,10 @@ describe("Menu em grupos", () => {
     expect(config.itens.map((i) => i.label)).toEqual(["Configuração DE × PARA", "Tabelas de domínio", "Conformidade do ROA", "Layout Aneel"]);
   });
 
+  it("Exibição de telas fica em Governança", () => {
+    expect(GRUPOS_MENU.find((g) => g.id === "governanca")!.itens.map((i) => i.label)).toContain("Exibição de telas");
+  });
+
   it("todas as rotas do menu existem", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     for (const i of GRUPOS_MENU.flatMap((g) => g.itens)) expect(router.matchRoutes(i.to).at(-1)?.routeId, i.to).not.toBe(rootRouteId);

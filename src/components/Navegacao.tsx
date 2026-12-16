@@ -4,21 +4,25 @@ import { ChevronDown } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { GRUPOS_MENU, grupoDe, itemAtivo, migalhas } from "@/lib/navegacao";
+import { filtrarMenu } from "@/lib/exibicao-telas";
+import { useExibicaoTelas } from "@/components/ExibicaoTelas";
 
-function useLocal() {
+function useLocalAtual() {
   return useRouterState({ select: (s) => ({ caminho: s.location.pathname, secao: typeof (s.location.search as Record<string, unknown>)["secao"] === "string" ? ((s.location.search as Record<string, unknown>)["secao"] as string) : undefined }) });
 }
 
 /** Menu lateral em grupos recolhíveis; no menu recolhido cada ícone tem dica com o nome (mouse e teclado). */
 export function MenuLateral({ recolhido, aoNavegar }: { recolhido: boolean; aoNavegar: () => void }) {
-  const { caminho, secao } = useLocal();
+  const { caminho, secao } = useLocalAtual();
+  const { ocultas } = useExibicaoTelas();
+  const grupos = filtrarMenu(GRUPOS_MENU, ocultas);
   const ativo = grupoDe(caminho, secao)?.id;
   const [abertos, setAbertos] = useState<Record<string, boolean>>(() => Object.fromEntries(GRUPOS_MENU.map((g) => [g.id, true])));
   useEffect(() => { if (ativo) setAbertos((a) => (a[ativo] ? a : { ...a, [ativo]: true })); }, [ativo]);
   return (
     <TooltipProvider delayDuration={200}>
       <nav aria-label="Menu principal" className="flex-1 space-y-1 overflow-y-auto p-2">
-        {GRUPOS_MENU.map((g) => {
+        {grupos.map((g) => {
           const aberto = recolhido || abertos[g.id];
           const idLista = `menu-grupo-${g.id}`;
           return (
@@ -57,7 +61,7 @@ export function MenuLateral({ recolhido, aoNavegar }: { recolhido: boolean; aoNa
 
 /** Breadcrumb da tela atual (não aparece no Painel). */
 export function Migalhas() {
-  const { caminho, secao } = useLocal();
+  const { caminho, secao } = useLocalAtual();
   const itens = migalhas(caminho, secao);
   if (!itens.length) return null;
   return (

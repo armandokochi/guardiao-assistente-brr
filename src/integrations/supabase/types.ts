@@ -699,6 +699,59 @@ export type Database = {
           },
         ]
       }
+      exibicao_telas: {
+        Row: {
+          atualizado_por: string | null
+          id: boolean
+          telas_ocultas: string[]
+          updated_at: string
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_por?: string | null
+          id?: boolean
+          telas_ocultas?: string[]
+          updated_at?: string
+          versao?: number
+        }
+        Update: {
+          atualizado_por?: string | null
+          id?: boolean
+          telas_ocultas?: string[]
+          updated_at?: string
+          versao?: number
+        }
+        Relationships: []
+      }
+      exibicao_telas_eventos: {
+        Row: {
+          autor: string
+          autor_user_id: string
+          created_at: string
+          id: string
+          telas_ocultas: string[]
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          autor: string
+          autor_user_id: string
+          created_at?: string
+          id?: string
+          telas_ocultas: string[]
+          versao: number
+        }
+        Update: {
+          autor?: string
+          autor_user_id?: string
+          created_at?: string
+          id?: string
+          telas_ocultas?: string[]
+          versao?: number
+        }
+        Relationships: []
+      }
       ia_registros: {
         Row: {
           aba: string
@@ -1304,6 +1357,15 @@ export type Database = {
         Returns: boolean
       }
       salvar_documentos_padrao: { Args: { p_itens: Json }; Returns: undefined }
+      salvar_exibicao_telas: {
+        Args: {
+          p_autor: string
+          p_esperada: number
+          p_ocultas: string[]
+          p_user: string
+        }
+        Returns: boolean
+      }
       selecionar_versao_perfil_t10: {
         Args: {
           p_confirmado: boolean

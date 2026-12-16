@@ -139,3 +139,6 @@
 - Profile recognition is distributor-independent and accepts numeric compound part suffixes through `nomeCombina`; Formatação shows loading/error/unmatched-base explanations and only applies via explicit click — keeps shared ROA proposals available without copying another distributor's values or bypassing missing-column checks.
 - Optional per-field `semValorSaida` persists with the exact v4-derived profile and processing mapping; `politicaDoMapa` passes it through selected delivery sources to both export paths. Only preview/XML writing substitutes missing values, never raw calculations, critiques or complement keys — keeps old processings and valid 0/5/IDE unchanged.
 - The service-only `ativar_politica_sem_valor_roa` allows only exact v4→v5 with the 25 approved flags, unchanged remaining definition, matching hashes, official gabarito and strict 32-column evidence; registered rollback remains unchanged — prevents unrelated corrections and origin-based rollback.
+
+# Screen visibility
+- Screen visibility (`exibicao-telas*`) is one team-wide CAS setting with append-only events; hiding only filters menu/Painel shortcuts and shows a notice on direct access, never disables logic or server checks; Painel and the visibility screen stay visible; applied after hydration — display-only per owner.
