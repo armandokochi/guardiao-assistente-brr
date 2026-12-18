@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Slide 7 da Diretoria v4 atualizado: arquitetura e tabela editáveis, conferidas visualmente; outros onze slides preservados byte a byte
 - [x] Tela Exibição de telas: ocultar/exibir telas para toda a equipe (só exibição), aviso ao abrir tela oculta; conferida no navegador com dados simulados
 - [x] Críticas em blocos no segundo plano (colunas usadas, 20 mil linhas, retorno em blocos) e botão manual “Executar críticas nesta página” após falta de memória
 - [x] Críticas diretas em segundo plano no Passo 5, sem prévia visual obrigatória; execução/avanço e prévia opcional conferidos no navegador, aprovação protegida, 929 testes passaram e 1 pulado
