@@ -6,8 +6,8 @@ import { GRUPOS_MENU, itemAtivo, type GrupoMenu, type ItemMenu } from "./navegac
  * quando ela é aberta diretamente. Nenhuma regra, cálculo, crítica ou dado da tela é desligado.
  */
 
-/** Painel e a própria tela de exibição nunca podem ser ocultados (caminho de volta garantido). */
-export const TELAS_SEMPRE_VISIVEIS: readonly string[] = ["/", "/exibicao-telas"];
+/** Painel, Entregas e a própria configuração nunca podem ser ocultados (acesso garantido). */
+export const TELAS_SEMPRE_VISIVEIS: readonly string[] = ["/", "/entregas", "/exibicao-telas"];
 
 /** Chave estável de uma tela do menu: rota e, quando houver, a seção. */
 export function chaveTela(item: { to: string; search?: Record<string, string> }): string {
@@ -31,7 +31,7 @@ export const exibicaoSchema = z.object({ ocultas: z.array(z.string().max(200)).m
 export function validarOcultas(ocultas: string[], grupos: GrupoMenu[] = GRUPOS_MENU): string[] {
   const telas = telasConfiguraveis(grupos);
   for (const c of ocultas) {
-    if (TELAS_SEMPRE_VISIVEIS.includes(c)) throw new Error("O Painel e a tela Exibição de telas ficam sempre visíveis.");
+    if (TELAS_SEMPRE_VISIVEIS.includes(c)) throw new Error("O Painel, Entregas Aneel e Exibição de telas ficam sempre visíveis.");
     if (!telas.some((t) => t.chave === c)) throw new Error("Tela desconhecida na seleção de exibição.");
   }
   const marcadas = new Set(ocultas);

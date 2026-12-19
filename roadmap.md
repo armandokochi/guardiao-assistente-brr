@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Entregas Aneel sempre visível, inclusive com escolhas antigas; 27 testes relacionados passaram e menu/acesso conferidos no navegador local; suíte completa interrompida pelo ambiente
 - [x] Exibição de telas: acesso somente dentro de Entregas Aneel, incluindo quando Entregas estiver oculta; navegação conferida no navegador local, configurações preservadas
 - [x] Críticas do ROA começa reduzido; edições e efeitos preservados; 959 testes passaram, 1 pulado; navegador com serviços simulados
 - [x] Passo 5: seleciona tabelas de domínio existentes para C1/C5; cadastro intacto; navegador com serviços simulados, 960 testes passaram e 1 pulado

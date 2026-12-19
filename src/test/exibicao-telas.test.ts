@@ -11,9 +11,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from,
 import { lerExibicao, salvarExibicao } from "@/lib/exibicao-telas.server";
 
 describe("Telas configuráveis", () => {
-  it("Painel e Exibição de telas ficam sempre visíveis e não podem ser ocultados", () => {
+  it("Painel, Entregas e Exibição de telas ficam sempre visíveis e não podem ser ocultados", () => {
     const chaves = telasConfiguraveis().map((t) => t.chave);
     expect(chaves).not.toContain("/");
+    expect(chaves).not.toContain("/entregas");
+    expect(() => validarOcultas(["/entregas"])).toThrow("sempre visíveis");
+    expect(telaVisivel({ to: "/entregas" }, ["/entregas"])).toBe(true);
     expect(chaves).not.toContain("/exibicao-telas");
     expect(() => validarOcultas(["/"])).toThrow("sempre visíveis");
     expect(() => validarOcultas(["/exibicao-telas"])).toThrow("sempre visíveis");
@@ -22,7 +25,7 @@ describe("Telas configuráveis", () => {
 
   it("recusa tela desconhecida e remove repetições na ordem do menu", () => {
     expect(() => validarOcultas(["/inexistente"])).toThrow("desconhecida");
-    expect(validarOcultas(["/relatorios", "/entregas", "/relatorios"])).toEqual(["/entregas", "/relatorios"]);
+    expect(validarOcultas(["/relatorios", "/analise", "/relatorios"])).toEqual(["/analise", "/relatorios"]);
   });
 
   it("Tabelas de domínio é uma tela separada da Configuração DE × PARA", () => {
@@ -31,7 +34,7 @@ describe("Telas configuráveis", () => {
   });
 
   it("ignora telas guardadas que saíram do menu", () => {
-    expect(ocultasConhecidas(["/antiga", "/analise", "/analise"])).toEqual(["/analise"]);
+    expect(ocultasConhecidas(["/antiga", "/entregas", "/analise", "/analise"])).toEqual(["/analise"]);
     expect(ocultasConhecidas(null)).toEqual([]);
   });
 });
@@ -39,8 +42,9 @@ describe("Telas configuráveis", () => {
 describe("Ocultar é só exibição", () => {
   it("tira a tela do menu e remove o grupo que fica vazio", () => {
     const conhecimento = GRUPOS_MENU.find((g) => g.id === "conhecimento")!.itens.map((i) => chaveTela(i));
-    const menu = filtrarMenu(GRUPOS_MENU, ["/entregas", ...conhecimento]);
-    expect(menu.flatMap((g) => g.itens).some((i) => i.to === "/entregas")).toBe(false);
+    const menu = filtrarMenu(GRUPOS_MENU, ["/entregas", "/analise", ...conhecimento]);
+    expect(menu.flatMap((g) => g.itens).some((i) => i.to === "/analise")).toBe(false)
+    expect(menu.flatMap((g) => g.itens).some((i) => i.to === "/entregas")).toBe(true);
     expect(menu.some((g) => g.id === "conhecimento")).toBe(false);
     expect(menu.find((g) => g.id === "inicio")?.itens.map((i) => i.to)).toEqual(["/"]);
     expect(GRUPOS_MENU.flatMap((g) => g.itens).some((i) => i.to === "/entregas")).toBe(true);
@@ -51,7 +55,8 @@ describe("Ocultar é só exibição", () => {
   });
 
   it("aviso aparece só na tela oculta aberta diretamente", () => {
-    expect(telaOcultaAtual("/entregas", undefined, ["/entregas"])?.label).toBe("Entregas Aneel");
+    expect(telaOcultaAtual("/entregas", undefined, ["/entregas"])).toBeUndefined();
+    expect(telaOcultaAtual("/analise", undefined, ["/analise"])?.label).toBe("Análise de planilhas");
     expect(telaOcultaAtual("/formatacao", undefined, ["/entregas"])).toBeUndefined();
     expect(telaOcultaAtual("/", undefined, ["/entregas"])).toBeUndefined();
     expect(telaOcultaAtual("/configuracao-de-para", "dominios", ["/configuracao-de-para"])).toBeUndefined();
@@ -78,8 +83,8 @@ describe("Escolha compartilhada pela equipe", () => {
 
   it("grava por versão com autor e devolve a próxima versão", async () => {
     rpc.mockResolvedValue({ data: true, error: null });
-    await expect(salvarExibicao({ ocultas: ["/relatorios", "/entregas"], versao: 3 })).resolves.toEqual({ ok: true, versao: 4, ocultas: ["/entregas", "/relatorios"] });
-    expect(rpc).toHaveBeenCalledWith("salvar_exibicao_telas", { p_esperada: 3, p_ocultas: ["/entregas", "/relatorios"], p_autor: "Luis", p_user: "u1" });
+    await expect(salvarExibicao({ ocultas: ["/relatorios", "/analise"], versao: 3 })).resolves.toEqual({ ok: true, versao: 4, ocultas: ["/analise", "/relatorios"] });
+    expect(rpc).toHaveBeenCalledWith("salvar_exibicao_telas", { p_esperada: 3, p_ocultas: ["/analise", "/relatorios"], p_autor: "Luis", p_user: "u1" });
   });
 
   it("recusa gravação concorrente", async () => {
@@ -89,6 +94,16 @@ describe("Escolha compartilhada pela equipe", () => {
 
   it("não grava tela sempre visível", async () => {
     await expect(salvarExibicao({ ocultas: ["/"], versao: 0 })).rejects.toThrow("sempre visíveis");
+    await expect(salvarExibicao({ ocultas: ["/entregas"], versao: 0 })).rejects.toThrow("sempre visíveis");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("ignora ocultação antiga de Entregas sem alterar o histórico", async () => {
+    q.maybeSingle.mockResolvedValue({ data: { telas_ocultas: ["/entregas", "/analise"], versao: 3 }, error: null });
+    q.limit.mockResolvedValue({ data: [{ versao: 3, telas_ocultas: ["/entregas"], autor: "Luis", created_at: "2026-12-19" }], error: null });
+    const resultado = await lerExibicao();
+    expect(resultado.ocultas).toEqual(["/analise"]);
+    expect(resultado.eventos[0]?.ocultas).toEqual(["/entregas"]);
     expect(rpc).not.toHaveBeenCalled();
   });
 

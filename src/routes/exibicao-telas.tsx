@@ -72,7 +72,7 @@ function Editor({ dados }: { dados: ExibicaoTelas }) {
             <p className="mt-1 text-sm">{exibidas} de {telas.length} telas exibidas</p>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">O Painel e esta tela ficam sempre visíveis, para ninguém perder o caminho de volta.</p>
+        <p className="text-xs text-muted-foreground">O Painel, Entregas Aneel e esta tela ficam sempre visíveis. O acesso a Exibição de telas fica dentro de Entregas Aneel.</p>
         <fieldset disabled={gravar.isPending} className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {grupos.map((g) => (
             <div key={g} className="space-y-2">

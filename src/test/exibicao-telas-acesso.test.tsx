@@ -20,10 +20,10 @@ describe("Acesso à exibição somente em Entregas", () => {
     expect(screen.getByRole("link", { name: "Abrir Entregas Aneel" }).getAttribute("href")).toBe("/entregas");
     expect(screen.queryByRole("link", { name: "Exibição de telas" })).toBeNull();
   });
-  it("Entregas oculta mantém o botão para recuperar a configuração", () => {
+  it("Entregas permanece aberta mesmo com escolha antiga de ocultação", () => {
     estado.caminho = "/entregas"; estado.ocultas = ["/entregas"];
     render(<PortaoTelaOculta><p>Conteúdo</p></PortaoTelaOculta>);
-    expect(screen.getByRole("link", { name: "Exibição de telas" }).getAttribute("href")).toBe("/exibicao-telas");
-    expect(screen.getByRole("heading", { name: "Esta tela está oculta" })).toBeTruthy();
+    expect(screen.getByText("Conteúdo")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Esta tela está oculta" })).toBeNull();
   });
 });
