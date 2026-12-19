@@ -2,16 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
-vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async () => []) }));
+vi.mock("@/lib/dominios.functions", () => ({ obterPartesTabelaDominio: vi.fn(), prepararLeituraTabelaDominio: vi.fn(), iniciarEnvioTabelaDominio: vi.fn(), assinarParteTabelaDominio: vi.fn(), confirmarParteTabelaDominio: vi.fn(), salvarReferenciaTabelaDominio: vi.fn(), listarTabelasDominio: vi.fn(async () => []) }));
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(async () => ({ config: { negativosPermitidos: ["VL_TOT"], vaziosEsperados: [] }, salva: false })), salvarConfigCriticas: vi.fn(async () => ({})) }));
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { salvarConfigCriticas } from "@/lib/criticas.functions";
-import { listarTabelasDominio } from "@/lib/dominios.functions";
+import { listarTabelasDominio, obterPartesTabelaDominio } from "@/lib/dominios.functions";
 import type { TabelaDominio } from "@/lib/dominios";
 import { criticasRoa, type OpcoesCriticasRoa } from "@/lib/criticas-roa";
+import { tabelaReferencia } from "@/lib/dominios";
+import { hashDominio, serializarParteDominio } from "@/lib/dominios-partes";
+import { webcrypto } from "node:crypto";
 const fonte = { arquivo: "movimento.xlsx", colunas: ["chave_primaria", "dsccpm_his_lct", "outro"], linhas: [{ chave_primaria: "ABC", dsccpm_his_lct: "NAT.182" }] };
 const colunas = ["IDE_RO_ANALITICO", "CD_ODI", "CD_SUBODI", "DT_LCMTO", "VL_TOT", "TXT_DOC"];
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 function tela(fontes = [fonte], abrir = true) { const onChange = vi.fn(); const q = new QueryClient({ defaultOptions: { queries: { retry: false } } }); render(<QueryClientProvider client={q}><CriticasRoa layoutId="c81e3d97-1e5b-44ef-9d7d-4d5d1b5d1e82" aba="ROA" colunas={colunas} fontes={fontes} onChange={onChange} resultado={null} /></QueryClientProvider>); if (abrir) fireEvent.click(screen.getByRole("button", { name: "Maximizar" })); return onChange; }
 describe("Referências das críticas: reconhecimento e Salvar explícito", () => {
   it("reutiliza os cabeçalhos do passo 2 na C10 sem segundo envio", async () => {
@@ -83,6 +86,32 @@ it("começa reduzido, mantém efeitos e preserva edições ao reduzir e maximiza
   expect(seletor).toHaveValue("outro");
   expect(conteudo).toBeVisible();
   expect(screen.getByText("Catálogo das críticas do ROA")).toBeVisible();
+  expect(salvarConfigCriticas).not.toHaveBeenCalled();
+});
+
+it("carrega somente a base escolhida e bloqueia críticas até conferir sua parte privada", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const base = tabelaReferencia("materiais", [{ codmat: "001" }], "Materiais");
+  const bytes = serializarParteDominio(base.linhas);
+  const referencia = { modelo: "materiais" as const, prefixo: "dominios-partes/u/11111111-1111-4111-8111-111111111111", total: 1, partes: [{ hash: await hashDominio(bytes), linhas: 1 }] };
+  const tabela: TabelaDominio = { ...base, linhas: [], id: "materiais", versao: 1, atualizadoPor: "Equipe", motivo: "Cadastro", updatedAt: "", referenciaPartes: referencia };
+  vi.mocked(listarTabelasDominio).mockResolvedValueOnce([tabela, { ...tabela, id: "outra", nome: "Outra base" }]);
+  let liberar!: (r: { referencia: typeof referencia; urls: string[] }) => void;
+  vi.mocked(obterPartesTabelaDominio).mockImplementationOnce(() => new Promise(resolve => { liberar = resolve; }));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(bytes as BodyInit)));
+  const cb = tela();
+  const materiais = screen.getByRole("combobox", { name: "Cadastro de materiais (C5)" });
+  await waitFor(() => expect(materiais).toHaveTextContent("Cadastro de materiais (v1) · 1 linhas"));
+  expect(obterPartesTabelaDominio).not.toHaveBeenCalled();
+  fireEvent.change(materiais, { target: { value: "materiais" } });
+  await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toHaveProperty("erroReferencia"));
+  expect(() => criticasRoa([], [], cb.mock.calls.at(-1)![0] as OpcoesCriticasRoa)).toThrow("Aguarde");
+  expect((cb.mock.calls.at(-1)![0] as OpcoesCriticasRoa).materiais).toBeUndefined();
+  liberar({ referencia, urls: ["parte"] });
+  await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ materiais: { linhas: [{ COD_ITEM: "001" }] } }));
+  expect(cb.mock.calls.at(-1)?.[0]).not.toHaveProperty("erroReferencia");
+  expect(obterPartesTabelaDominio).toHaveBeenCalledOnce();
+  expect(obterPartesTabelaDominio).toHaveBeenCalledWith({ data: { id: "materiais", versao: 1 } });
   expect(salvarConfigCriticas).not.toHaveBeenCalled();
 });
 it("ROA não oferece catálogo ou seletores de encerramento C8", async () => {

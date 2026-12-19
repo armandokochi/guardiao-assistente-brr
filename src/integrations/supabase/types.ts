@@ -1257,6 +1257,7 @@ export type Database = {
           linhas: NonNullable<Json>
           motivo: string
           nome: string
+          referencia_partes: Json | null
           updated_at: string
           versao: number
         }
@@ -1272,6 +1273,7 @@ export type Database = {
           linhas?: NonNullable<Json>
           motivo?: string
           nome: string
+          referencia_partes?: Json | null
           updated_at?: string
           versao?: number
         }
@@ -1286,6 +1288,7 @@ export type Database = {
           linhas?: NonNullable<Json>
           motivo?: string
           nome?: string
+          referencia_partes?: Json | null
           updated_at?: string
           versao?: number
         }
@@ -1301,6 +1304,7 @@ export type Database = {
           id: string
           linhas: NonNullable<Json>
           motivo: string
+          referencia_partes: Json | null
           tabela_id: string
           versao: number
         }
@@ -1314,6 +1318,7 @@ export type Database = {
           id?: string
           linhas: NonNullable<Json>
           motivo?: string
+          referencia_partes?: Json | null
           tabela_id: string
           versao: number
         }
@@ -1326,6 +1331,7 @@ export type Database = {
           id?: string
           linhas?: NonNullable<Json>
           motivo?: string
+          referencia_partes?: Json | null
           tabela_id?: string
           versao?: number
         }
@@ -1502,6 +1508,20 @@ export type Database = {
           p_user: string
         }
         Returns: boolean
+      }
+      salvar_tabela_dominio_referencia: {
+        Args: {
+          p_autor: string
+          p_chaves: string[]
+          p_descricao: string
+          p_esperada: number
+          p_id: string
+          p_motivo: string
+          p_nome: string
+          p_referencia: Json
+          p_resultados: string[]
+        }
+        Returns: string
       }
       selecionar_versao_perfil_t10: {
         Args: {

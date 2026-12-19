@@ -7,7 +7,7 @@ import { aplicarPerfil, reconhecer, definicaoPerfilSchema } from "@/lib/perfis";
 import { criarDefinicaoTiposSaida } from "@/lib/perfil-roa-padrao";
 import { consolidar, lerFontes, type Fonte } from "@/lib/formatacao";
 import { lerLayoutArquivo, type AbaLayout } from "@/lib/layout-aneel";
-import { tabelaNatureza, tabelaUnidade, lerPlanilhaDominio } from "@/lib/dominios";
+import { tabelaNatureza, tabelaUnidade, tabelaReferencia, lerPlanilhaDominio } from "@/lib/dominios";
 import { criticasRoa, colunasUsadasPorArquivo, subtotaisOdi, achadosDeCelula, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import { gerarArquivosLayout } from "@/lib/envio-processamento";
 import { compararComGabarito, lerTabelaComChave } from "@/lib/comparar-gabarito";
@@ -32,6 +32,20 @@ beforeAll(async () => {
 });
 const achados = (codigo: string) => r.achados.filter(a => a.regra_codigo === `ROA-${codigo}`);
 describe("Pacote oficial — correção das críticas sem mudar ROA", () => {
+  it("modelos Origem-65/Materiais mantêm o resultado integral das críticas do pacote", () => {
+    const original = JSON.stringify({ linhas, op });
+    const o = tabelaReferencia("origem65", op.origem65!.linhas, "Origem-65");
+    const m = tabelaReferencia("materiais", op.materiais!.linhas, "Materiais");
+    const comparado = criticasRoa(linhas, destino.colunas.map(c => c.codigo), {
+      ...op,
+      origem65: { arquivo: op.origem65!.arquivo, colunas: [...o.colunasChave, ...o.colunasResultado], linhas: o.linhas.map(l => l.valores) },
+      materiais: { arquivo: op.materiais!.arquivo, colunas: [...m.colunasChave, ...m.colunasResultado], linhas: m.linhas.map(l => l.valores) },
+    });
+    expect(comparado).toEqual(r);
+    expect(o.linhas).toHaveLength(op.origem65!.linhas.length);
+    expect(m.linhas).toHaveLength(op.materiais!.linhas.length);
+    expect(JSON.stringify({ linhas, op })).toBe(original);
+  });
   it("C1: 29/29 sub-obras e 17/17 ODIs, três valores separados e 60 registros sem obra", () => {
     expect(r.obras).toHaveLength(29); expect(r.obras.every(o => o.fechada && o.diferenca === 0 && o.saldo === 0)).toBe(true);
     expect(subtotaisOdi(r.obras)).toHaveLength(17); expect(subtotaisOdi(r.obras).every(g => g.fechada && g.diferenca === 0 && g.saldo === 0)).toBe(true);

@@ -274,6 +274,13 @@
       "when": 1797693925259,
       "tag": "0038_documentos_publicacao_por_referencia",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797695533831,
+      "tag": "0039_dominios_referencias_privadas",
+      "breakpoints": true
     }
   ]
 }

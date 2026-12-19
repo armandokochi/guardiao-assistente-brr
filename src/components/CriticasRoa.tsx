@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { listarTabelasDominio } from "@/lib/dominios.functions";
-import type { TabelaDominio } from "@/lib/dominios";
+import { listarTabelasDominio, obterPartesTabelaDominio } from "@/lib/dominios.functions";
+import { compativelOrigem65, compativelMateriais, totalLinhasDominio, type TabelaDominio } from "@/lib/dominios";
+import { carregarPartesDominio } from "@/lib/dominios-partes";
 import { obterConfigCriticas, salvarConfigCriticas } from "@/lib/criticas.functions";
 import { CATALOGO_ROA, reconhecerColunas65, subtotaisOdi, type FonteAuxiliar, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import { descreverVazio, FORMATO_DATA_ROA_PADRAO, FORMATOS_DATA, type ConfigCriticasAba, type FormatoData, type VazioEsperado } from "@/lib/criticas-config";
@@ -37,14 +38,20 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
   const [aberto, setAberto] = useState(false);
   const conteudoId = useId();
   const listar = useServerFn(listarTabelasDominio);
+  const obterPartes = useServerFn(obterPartesTabelaDominio);
   const obter = useServerFn(obterConfigCriticas);
   const salvar = useServerFn(salvarConfigCriticas);
   const tabelas = useQuery({ queryKey: ["tabelas-dominio"], queryFn: () => listar(), retry: false });
   const cfg = useQuery({ queryKey: ["config-criticas", layoutId, aba], queryFn: () => obter({ data: { layoutId: layoutId!, aba, colunas } }), enabled: !!layoutId, retry: false });
   const [origem65Id, setOrigem65Id] = useState("");
   const [materiaisId, setMateriaisId] = useState("");
-  const o65 = useMemo(() => fonteDaTabela(tabelas.data?.find(t => t.id === origem65Id)), [tabelas.data, origem65Id]);
-  const mat = useMemo(() => fonteDaTabela(tabelas.data?.find(t => t.id === materiaisId)), [tabelas.data, materiaisId]);
+  const origemSelecionada = tabelas.data?.find(t => t.id === origem65Id);
+  const materialSelecionado = tabelas.data?.find(t => t.id === materiaisId);
+  const origemPartes = useQuery({ queryKey: ["dominio-partes", origemSelecionada?.id, origemSelecionada?.versao], enabled: !!origemSelecionada?.referenciaPartes, retry: false, gcTime: 0, queryFn: async () => carregarPartesDominio(origemSelecionada!, await obterPartes({ data: { id: origemSelecionada!.id, versao: origemSelecionada!.versao } })) });
+  const materialPartes = useQuery({ queryKey: ["dominio-partes", materialSelecionado?.id, materialSelecionado?.versao], enabled: !!materialSelecionado?.referenciaPartes, retry: false, gcTime: 0, queryFn: async () => carregarPartesDominio(materialSelecionado!, await obterPartes({ data: { id: materialSelecionado!.id, versao: materialSelecionado!.versao } })) });
+  const erroReferencia = tabelas.isSuccess && ((origem65Id && !origemSelecionada) || (materiaisId && !materialSelecionado)) ? "A base selecionada não está mais disponível. Selecione outra tabela antes de executar as críticas." : origemSelecionada?.referenciaPartes && !origemPartes.data ? (origemPartes.isError ? "Falha ao ler Origem-65. Selecione a base novamente; nenhuma parte incompleta foi usada." : "Aguarde a leitura completa da Origem-65 antes de executar as críticas.") : materialSelecionado?.referenciaPartes && !materialPartes.data ? (materialPartes.isError ? "Falha ao ler Materiais. Selecione a base novamente; nenhuma parte incompleta foi usada." : "Aguarde a leitura completa de Materiais antes de executar as críticas.") : undefined;
+  const o65 = useMemo(() => fonteDaTabela(origemSelecionada?.referenciaPartes ? origemPartes.data : origemSelecionada), [origemSelecionada, origemPartes.data]);
+  const mat = useMemo(() => fonteDaTabela(materialSelecionado?.referenciaPartes ? materialPartes.data : materialSelecionado), [materialSelecionado, materialPartes.data]);
   const recebidos = useMemo(() => {
     const arquivos = new Map<string, Set<string>>();
     for (const fonte of fontes) {
@@ -72,8 +79,8 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
   const chaveMovimento = referencias.chaveMovimento ?? "chave_primaria", chaveRoa = referencias.chaveRoa ?? "TXT_DOC", complemento = referencias.complemento ?? "dsccpm_his_lct";
   const assinatura = JSON.stringify({ colunas65Efetivas, chaveMovimento, chaveRoa, complemento });
   useEffect(() => {
-    onChange({ ...(o65 ? { origem65: o65 } : {}), ...(mat ? { materiais: mat } : {}), ...(natureza ? { natureza } : {}), ...(movimento ? { movimento } : {}), ...(colunas65Efetivas ? { colunas65: colunas65Efetivas } : {}), referenciasMovimento: { chave: chaveMovimento, chaveRoa, complemento }, ...(recebidos.length ? { arquivosRecebidos: recebidos.map((r) => ({ arquivo: r.arquivo, colunas: r.colunas })) } : {}) }, config);
-  }, [o65, mat, recebidos, natureza, config, movimento, assinatura]);
+    onChange({ ...(erroReferencia ? { erroReferencia } : {}), ...(o65 ? { origem65: o65 } : {}), ...(mat ? { materiais: mat } : {}), ...(natureza ? { natureza } : {}), ...(movimento ? { movimento } : {}), ...(colunas65Efetivas ? { colunas65: colunas65Efetivas } : {}), referenciasMovimento: { chave: chaveMovimento, chaveRoa, complemento }, ...(recebidos.length ? { arquivosRecebidos: recebidos.map((r) => ({ arquivo: r.arquivo, colunas: r.colunas })) } : {}) }, config);
+  }, [o65, mat, recebidos, natureza, config, movimento, assinatura, erroReferencia]);
 
   const vazios = config?.vaziosEsperados ?? [];
   const setVazios = (v: VazioEsperado[]) => setRascunho({ ...(config ?? {}), vaziosEsperados: v });
@@ -103,12 +110,14 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
       </div>
       <div id={conteudoId} hidden={!aberto} className="space-y-4">
       {tabelas.isError && <p className="text-xs text-destructive">Não foi possível carregar as tabelas de domínio. As bases comparativas não estão disponíveis.</p>}
+      {erroReferencia && <p role="status" className="text-xs text-destructive">{erroReferencia}</p>}
+      <p className="text-xs text-muted-foreground">Selecione bases salvas compatíveis. Natureza e Unidade de Medida não substituem Origem-65 ou Materiais.</p>
       {tabelas.isSuccess && !tabelas.data?.length && <p className="text-xs text-muted-foreground">Nenhuma tabela de domínio cadastrada. Cadastre as bases em Tabelas de domínio para selecioná-las aqui.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-xs">Origem-65 (conciliação C1)
           <select aria-label="Origem-65 (conciliação C1)" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={origem65Id} disabled={tabelas.isPending || tabelas.isError} onChange={e => setOrigem65Id(e.target.value)}>
             <option value="">{tabelas.isPending ? "Carregando tabelas…" : "Nenhuma"}</option>
-            {tabelas.data?.map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {t.linhas.length} linhas</option>)}
+            {tabelas.data?.filter(t => compativelOrigem65(t, colunas65Efetivas)).map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {totalLinhasDominio(t)} linhas</option>)}
           </select>
           {o65 && <span className="text-muted-foreground">{o65.arquivo}: {o65.linhas.length} linhas</span>}
           {origem65Id && !o65 && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
@@ -116,7 +125,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
         <label className="space-y-1 text-xs">Cadastro de materiais (C5)
           <select aria-label="Cadastro de materiais (C5)" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={materiaisId} disabled={tabelas.isPending || tabelas.isError} onChange={e => setMateriaisId(e.target.value)}>
             <option value="">{tabelas.isPending ? "Carregando tabelas…" : "Nenhuma"}</option>
-            {tabelas.data?.map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {t.linhas.length} linhas</option>)}
+            {tabelas.data?.filter(compativelMateriais).map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {totalLinhasDominio(t)} linhas</option>)}
           </select>
           {mat && <span className="text-muted-foreground">{mat.arquivo}: {mat.linhas.length} linhas</span>}
           {materiaisId && !mat && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
@@ -130,7 +139,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
         <label className="space-y-1 text-xs">Tabela de natureza (C4)
           <select aria-label="Tabela de natureza" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={tabelaId} onChange={(e) => setTabelaId(e.target.value)}>
             <option value="">Nenhuma</option>
-            {tabelas.data?.map((t) => <option key={t.id} value={t.id}>{t.nome} (v{t.versao})</option>)}
+            {tabelas.data?.filter(t => !t.referenciaPartes).map((t) => <option key={t.id} value={t.id}>{t.nome} (v{t.versao})</option>)}
           </select>
         </label>
       </div>

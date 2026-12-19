@@ -20,6 +20,8 @@ export type FonteAuxiliar = { arquivo: string; colunas: string[]; linhas: Linha[
 /** `exato`: o cabeçalho inteiro do modelo; sem ele, só confere as colunas exigidas. */
 export type ArquivoEsperado = { arquivo: string; colunas: string[]; exato?: boolean };
 export type OpcoesCriticasRoa = {
+  /** Seleção privada ainda não disponível: impede execução com uma base parcial. */
+  erroReferencia?: string;
   /** Processar em partes: C1 fica "aguardando demais grupos" (nunca aprovada) até o último grupo. */
   c1Pendente?: boolean;
   /** Somas de VL_TOT por sub-obra dos grupos já aprovados, somadas antes da conciliação C1 do último grupo. */
@@ -55,6 +57,7 @@ export const COL_NATUREZA_ROA = "CodigodaNaturezadosGasto";
 
 /** Executa C1, C4–C7, C9–C11 e ROA-DATA sobre todas as linhas do ROA. Fontes ausentes deixam a crítica em "não executada", nunca aprovada. */
 export function criticasRoa(linhas: Linha[], colunas: string[], op: OpcoesCriticasRoa = {}): ResultadoCriticasRoa {
+  if (op.erroReferencia) throw new Error(op.erroReferencia);
   const achados: AchadoCritica[] = validarDataRoa(linhas, colunas);
   const naoExecutadas: ResultadoCriticasRoa["naoExecutadas"] = [];
   const add = (regra: string, linha: number, coluna: string, comentario: string, severidade: AchadoNovo["severidade"], sugerido: AchadoNovo["valor_sugerido"] = null) =>

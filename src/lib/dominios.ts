@@ -1,5 +1,6 @@
 import { z } from "zod";
 import * as XLSX from "xlsx";
+import { reconhecerColunas65, type OpcoesCriticasRoa } from "./criticas-roa";
 
 export const STATUS_LINHA = ["validado", "premissa"] as const;
 export const ROTULOS_STATUS: Record<(typeof STATUS_LINHA)[number], string> = { validado: "Validado", premissa: "Premissa (validar)" };
@@ -18,7 +19,21 @@ export const tabelaDominioSchema = z.object({
   linhas: z.array(linhaDominioSchema).max(5000),
 });
 export type TabelaDominioEntrada = z.infer<typeof tabelaDominioSchema>;
-export type TabelaDominio = TabelaDominioEntrada & { id: string; versao: number; atualizadoPor: string; motivo: string; updatedAt: string };
+export const LINHAS_PARTE_DOMINIO = 2000;
+export const MAX_LINHAS_REFERENCIA = 1_000_000;
+export const referenciaDominioSchema = z.object({
+  modelo: z.enum(["origem65", "materiais"]),
+  prefixo: z.string().regex(/^dominios-partes\/[^/]+\/[0-9a-f-]{36}$/),
+  total: z.number().int().positive().max(MAX_LINHAS_REFERENCIA),
+  partes: z.array(z.object({ hash: z.string().regex(/^[0-9a-f]{64}$/), linhas: z.number().int().positive().max(LINHAS_PARTE_DOMINIO) })).min(1).max(500),
+}).superRefine((v, c) => {
+  if (v.partes.reduce((n, p) => n + p.linhas, 0) !== v.total || v.partes.some((p, i) => i < v.partes.length - 1 && p.linhas !== LINHAS_PARTE_DOMINIO)) c.addIssue({ code: "custom", message: "Partes incompletas da tabela." });
+});
+export type ReferenciaDominio = z.infer<typeof referenciaDominioSchema>;
+export type TabelaDominio = TabelaDominioEntrada & { id: string; versao: number; atualizadoPor: string; motivo: string; updatedAt: string; referenciaPartes?: ReferenciaDominio };
+export const metaReferenciaSchema = tabelaDominioSchema.omit({ linhas: true });
+export const salvarReferenciaSchema = metaReferenciaSchema.extend({ id: z.string().uuid().optional(), versaoAnterior: z.number().int().min(0), motivo: z.string().trim().min(3).max(1000), referencia: referenciaDominioSchema });
+export function totalLinhasDominio(t: TabelaDominio) { return t.referenciaPartes?.total ?? t.linhas.length; }
 export const salvarTabelaSchema = tabelaDominioSchema.extend({
   id: z.string().uuid().optional(),
   versaoAnterior: z.number().int().min(0),
@@ -111,5 +126,47 @@ export function tabelaGenerica(nome: string, linhas: Record<string, unknown>[], 
   return { nome, descricao: "", colunasChave, colunasResultado, linhas: linhas.filter((l) => colunasChave.some((c) => texto(l[c]))).map((l) => ({ valores: Object.fromEntries([...colunasChave, ...colunasResultado].map((c) => [c, texOuNum(l[c])])), status: "validado" as const, fonte })) };
 }
 
-export const importarSchema = z.object({ documentoId: z.string().uuid(), modelo: z.enum(["natureza", "unidade", "generica"]), aba: z.string().max(120).optional(), nome: z.string().max(120).optional(), colunasChave: z.array(z.string().max(120)).max(6).optional(), colunasResultado: z.array(z.string().max(120)).max(20).optional() });
+export const importarSchema = z.object({ documentoId: z.string().uuid(), modelo: z.enum(["natureza", "unidade", "generica", "origem65", "materiais"]), aba: z.string().max(120).optional(), nome: z.string().max(120).optional(), colunasChave: z.array(z.string().max(120)).max(6).optional(), colunasResultado: z.array(z.string().max(120)).max(20).optional() });
 export const sugerirSchema = z.object({ tabelaId: z.string().uuid(), faltantes: z.array(z.object({ chaves: z.array(z.string().max(300)).max(6), linhas: z.number().int(), valor: z.number() })).min(1).max(30) });
+
+export type ModeloDominio = z.infer<typeof importarSchema>["modelo"];
+export const modeloReferencia = (m: ModeloDominio): m is "origem65" | "materiais" => m === "origem65" || m === "materiais";
+export function colunaCodigoMaterial(colunas: string[]) {
+  const exata = colunas.filter(c => /^cod_item$/i.test(c));
+  if (exata.length === 1) return exata[0];
+  const diretas = colunas.filter(c => /^(cod|cd)_?(item|mat|material)$/i.test(c));
+  if (diretas.length === 1) return diretas[0];
+  if (diretas.length > 1) return undefined;
+  const encontradas = colunas.filter(c => /^(cod|cd)_?(item|mat)/i.test(c));
+  return encontradas.length === 1 ? encontradas[0] : undefined;
+}
+export function compativelOrigem65(t: Pick<TabelaDominioEntrada, "colunasChave" | "colunasResultado">, op?: OpcoesCriticasRoa["colunas65"]) {
+  const c = reconhecerColunas65([...t.colunasChave, ...t.colunasResultado], op);
+  return !!(c.odi && c.obra && c.valor);
+}
+export function compativelMateriais(t: Pick<TabelaDominioEntrada, "colunasChave" | "colunasResultado">) {
+  return !!colunaCodigoMaterial([...t.colunasChave, ...t.colunasResultado]);
+}
+/** Um identificador de registro distingue lançamentos repetidos, sem somar ou descartar fontes. */
+export function tabelaReferencia(modelo: "origem65" | "materiais", linhas: Record<string, unknown>[], fonte: string): TabelaDominioEntrada {
+  if (!linhas.length) throw new Error("A planilha está vazia.");
+  const cabecalho = new Set<string>();
+  for (const l of linhas) Object.keys(l).forEach(c => cabecalho.add(c));
+  const colunas = [...cabecalho];
+  const c = reconhecerColunas65(colunas);
+  const material = colunaCodigoMaterial(colunas);
+  if (modelo === "origem65" && !(c.odi && c.obra && c.valor)) throw new Error("Cabeçalho da Origem-65: faltam codreg_ano, numobra ou vallct_lct.");
+  if (modelo === "materiais" && !material) throw new Error("Cabeçalho de materiais: código não reconhecido ou ambíguo; use COD_ITEM ou uma única coluna codmat/coditem.");
+  const campos: [string, string | undefined][] = modelo === "materiais" ? [["COD_ITEM", material]] : [["codreg_ano", c.odi], ["numobra", c.obra], ["vallct_lct", c.valor], ["codntz_lct", c.natureza]];
+  const chave = modelo === "origem65" ? "REGISTRO_ORIGEM65" : "REGISTRO_MATERIAL";
+  const resultados = campos.filter(([, col]) => col).map(([destino]) => destino);
+  return {
+    nome: modelo === "origem65" ? "Origem-65" : "Cadastro de materiais",
+    descricao: modelo === "origem65" ? "Base comparativa C1. Todos os lançamentos são preservados, inclusive repetições por obra e valores com sinal." : "Base comparativa C5. Todos os registros de códigos são preservados; não altera o documento original.",
+    colunasChave: [chave], colunasResultado: resultados,
+    linhas: linhas.map((l, i) => ({ valores: Object.fromEntries([[chave, i + 1], ...campos.filter(([, col]) => col).map(([destino, col]) => [destino, typeof l[col!] === "number" ? l[col!] : texto(l[col!])])]), status: "validado", fonte })),
+  };
+}
+export function converterModeloDominio(modelo: ModeloDominio, linhas: Record<string, unknown>[], fonte: string, nome = "", chaves: string[] = [], resultados: string[] = []) {
+  return modeloReferencia(modelo) ? tabelaReferencia(modelo, linhas, fonte) : modelo === "natureza" ? tabelaNatureza(linhas, fonte) : modelo === "unidade" ? tabelaUnidade(linhas, fonte) : tabelaGenerica(nome, linhas, chaves, resultados, fonte);
+}

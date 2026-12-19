@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { linhaDominioSchema, salvarTabelaSchema, tabelaDominioSchema, validarTabela, lerPlanilhaDominio, tabelaNatureza, tabelaUnidade, tabelaGenerica, importarSchema, sugerirSchema, type TabelaDominio } from "./dominios";
+import { linhaDominioSchema, salvarTabelaSchema, tabelaDominioSchema, validarTabela, lerPlanilhaDominio, tabelaNatureza, tabelaUnidade, tabelaGenerica, converterModeloDominio, referenciaDominioSchema, importarSchema, sugerirSchema, type TabelaDominio } from "./dominios";
 
 async function acesso() {
   const { exigirEquipe } = await import("./configuracao-de-para.server");
@@ -7,12 +7,14 @@ async function acesso() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return { db: supabaseAdmin, quem: u.displayName || u.email || u.userId };
 }
-type Row = { id: string; nome: string; descricao: string; colunas_chave: string[]; colunas_resultado: string[]; linhas: unknown; versao: number; atualizado_por: string; motivo: string; updated_at: string };
+type Row = { id: string; nome: string; descricao: string; colunas_chave: string[]; colunas_resultado: string[]; linhas: unknown; versao: number; atualizado_por: string; motivo: string; updated_at: string; referencia_partes?: unknown };
 function paraDto(r: Row): TabelaDominio {
   const linhas = z.array(linhaDominioSchema).safeParse(r.linhas);
-  return { id: r.id, nome: r.nome, descricao: r.descricao, colunasChave: r.colunas_chave, colunasResultado: r.colunas_resultado, linhas: linhas.success ? linhas.data : [], versao: r.versao, atualizadoPor: r.atualizado_por, motivo: r.motivo, updatedAt: r.updated_at };
+  const referencia = referenciaDominioSchema.safeParse(r.referencia_partes);
+  if (r.referencia_partes && !referencia.success) throw new Error("Referência de tabela ilegível. Nenhuma base parcial foi carregada.");
+  return { id: r.id, nome: r.nome, descricao: r.descricao, colunasChave: r.colunas_chave, colunasResultado: r.colunas_resultado, linhas: linhas.success ? linhas.data : [], versao: r.versao, atualizadoPor: r.atualizado_por, motivo: r.motivo, updatedAt: r.updated_at, ...(referencia.success ? { referenciaPartes: referencia.data } : {}) };
 }
-const COLS = "id,nome,descricao,colunas_chave,colunas_resultado,linhas,versao,atualizado_por,motivo,updated_at";
+const COLS = "id,nome,descricao,colunas_chave,colunas_resultado,linhas,versao,atualizado_por,motivo,updated_at,referencia_partes";
 
 export async function lerTabelasDominio(): Promise<TabelaDominio[]> {
   const { db } = await acesso();
@@ -23,9 +25,9 @@ export async function lerTabelasDominio(): Promise<TabelaDominio[]> {
 
 export async function lerVersoesDominio(tabelaId: string) {
   const { db } = await acesso();
-  const { data, error } = await db.from("tabelas_dominio_versoes").select("versao,criado_por,motivo,created_at,linhas").eq("tabela_id", tabelaId).order("versao", { ascending: false }).limit(50);
+  const { data, error } = await db.from("tabelas_dominio_versoes").select("versao,criado_por,motivo,created_at,linhas,referencia_partes").eq("tabela_id", tabelaId).order("versao", { ascending: false }).limit(50);
   if (error) throw new Error("Não foi possível carregar o histórico.");
-  return (data ?? []).map((v) => ({ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, linhas: Array.isArray(v.linhas) ? v.linhas.length : 0 }));
+  return (data ?? []).map((v) => ({ versao: v.versao, criadoPor: v.criado_por, motivo: v.motivo, criadoEm: v.created_at, linhas: referenciaDominioSchema.safeParse(v.referencia_partes).success ? referenciaDominioSchema.parse(v.referencia_partes).total : Array.isArray(v.linhas) ? v.linhas.length : 0 }));
 }
 
 /** Compare-and-swap por versão; cada versão gravada fica no histórico (quem, quando, motivo). */
@@ -34,7 +36,7 @@ export async function gravarTabelaDominio(input: unknown): Promise<TabelaDominio
   const erros = validarTabela(d);
   if (erros.length) throw new Error(erros.join(" "));
   const { db, quem } = await acesso();
-  const dados = { nome: d.nome, descricao: d.descricao, colunas: [...d.colunasChave, ...d.colunasResultado], colunas_chave: d.colunasChave, colunas_resultado: d.colunasResultado, linhas: d.linhas, atualizado_por: quem, motivo: d.motivo, updated_at: new Date().toISOString() };
+  const dados = { nome: d.nome, descricao: d.descricao, colunas: [...d.colunasChave, ...d.colunasResultado], colunas_chave: d.colunasChave, colunas_resultado: d.colunasResultado, linhas: d.linhas, referencia_partes: null, atualizado_por: quem, motivo: d.motivo, updated_at: new Date().toISOString() };
   let row: Row;
   if (!d.id) {
     if (d.versaoAnterior !== 0) throw new Error("Versão inválida para nova tabela.");
@@ -47,7 +49,7 @@ export async function gravarTabelaDominio(input: unknown): Promise<TabelaDominio
     if (!data) throw new Error("A tabela foi alterada por outra pessoa. Recarregue antes de salvar; suas edições continuam na tela.");
     row = data as Row;
   }
-  const { error: eh } = await db.from("tabelas_dominio_versoes").insert({ tabela_id: row.id, versao: row.versao, colunas: dados.colunas, colunas_chave: d.colunasChave, colunas_resultado: d.colunasResultado, linhas: d.linhas, criado_por: quem, motivo: d.motivo });
+  const { error: eh } = await db.from("tabelas_dominio_versoes").insert({ tabela_id: row.id, versao: row.versao, colunas: dados.colunas, colunas_chave: d.colunasChave, colunas_resultado: d.colunasResultado, linhas: d.linhas, referencia_partes: null, criado_por: quem, motivo: d.motivo });
   if (eh) throw new Error("A tabela foi salva, mas o histórico desta versão não foi registrado. Salve novamente com o mesmo motivo.");
   return paraDto(row);
 }
@@ -62,9 +64,7 @@ export async function importarDeDocumento(input: z.infer<typeof importarSchema>)
   if (ed || !blob || blob.size > 20_000_000) throw new Error("Não foi possível ler o arquivo original do documento.");
   const linhas = lerPlanilhaDominio(new Uint8Array(await blob.arrayBuffer()), doc.arquivo_nome, input.aba);
   const fonte = `${doc.nome}${doc.versao ? ` (versão ${doc.versao})` : ""}`;
-  const tabela = input.modelo === "natureza" ? tabelaNatureza(linhas, fonte)
-    : input.modelo === "unidade" ? tabelaUnidade(linhas, fonte)
-    : tabelaGenerica(input.nome || doc.nome, linhas, input.colunasChave ?? [], input.colunasResultado ?? [], fonte);
+  const tabela = converterModeloDominio(input.modelo, linhas, fonte, input.nome || doc.nome, input.colunasChave ?? [], input.colunasResultado ?? []);
   return { tabela: tabelaDominioSchema.parse(tabela), colunasArquivo: Object.keys(linhas[0] ?? {}).slice(0, 60), fonte };
 }
 
@@ -82,4 +82,21 @@ export async function sugerirLinhasIA(input: z.infer<typeof sugerirSchema>) {
   if (!r.success) throw new Error("A IA não devolveu sugestões legíveis. Adicione as linhas manualmente.");
   const permitidas = new Set([...t.colunasChave, ...t.colunasResultado]);
   return r.data.linhas.map((l) => ({ valores: Object.fromEntries(Object.entries(l.valores).filter(([k]) => permitidas.has(k)).map(([k, v]) => [k, v === null ? null : typeof v === "number" ? v : String(v).slice(0, 500)])), status: "premissa" as const, fonte: `Sugestão da IA${l.justificativa ? `: ${l.justificativa.slice(0, 200)}` : ""}` }));
+}
+
+/** Assina só o arquivo original, para leitura no navegador sem XLSX grande no servidor. */
+export async function prepararLeituraReferencia(documentoId: string) {
+  const { db } = await acesso();
+  const { data: doc, error } = await db.from("documentos").select("nome,versao,arquivo_nome,arquivo_path").eq("id", documentoId).single();
+  if (error || !doc?.arquivo_path || !doc.arquivo_nome) throw new Error("Documento sem arquivo original guardado.");
+  const r = await db.storage.from("documentos").createSignedUrl(doc.arquivo_path, 600);
+  if (r.error || !r.data?.signedUrl) throw new Error("Não foi possível autorizar a leitura privada do documento.");
+  return { url: r.data.signedUrl, arquivo: doc.arquivo_nome, fonte: `${doc.nome}${doc.versao ? ` (versão ${doc.versao})` : ""}` };
+}
+
+export async function lerTabelaDominio(id: string): Promise<TabelaDominio> {
+  const { db } = await acesso();
+  const r = await db.from("tabelas_dominio").select(COLS).eq("id", id).single();
+  if (r.error || !r.data) throw new Error("Não foi possível ler a tabela salva.");
+  return paraDto(r.data as Row);
 }
