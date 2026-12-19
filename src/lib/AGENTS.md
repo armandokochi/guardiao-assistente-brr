@@ -87,6 +87,7 @@
 
 # Analysis applications
 
+- Formatação critiques approved in step 5 are registered with the processing (`formatacao_criticas` row + private cell file, `criticas-formatacao*.ts`) in both save paths before the delivery choice update, rolled back with the processing; cumulative saves inherit the previous record (same rule+front+key+column replaced). Análise never re-runs DE critiques: `executarAnalise` locates cells server-side by complement key or same-processing position, only with unchanged value, writes the inclusion result before the application, and stores them with origem `formatacao`; aggregates and unlocated ones stay consult-only; above the limits the record says so explicitly — one audit trail without false corrections.
 - Analysis completion lives in analise_rodadas, published only after all finding batches persist (including zero); UI and partial export use the latest ordered application, not the latest finding, and reject unfinished writes — prevents clean runs and old findings from misidentifying completion.
 
 - ROA excludes C8 entirely; Formatação and Análise share validarDataRoa for one ROA-DATA finding per absent/invalid DT_LCMTO, never compare it to closure. ROS closure checks require documented applicability; absent applicability creates no finding — prevents project milestones from becoming analytical-ledger errors.

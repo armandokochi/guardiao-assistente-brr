@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Críticas do Passo 5 guardadas na aprovação e levadas à Análise (origem Formatação, decisão por célula) e ao Risco de glosa (origem, seção, exportação e relatório); Finalizar formatação → Análise e Finalizar análise → Risco de glosa. Testes e navegador com serviços simulados; sem salvamento real.
 - [x] Avisos de Origem-65/Materiais: carregamento, falha e tabela removida distintos; 28 testes passaram e navegador conferiu estados com serviços simulados, sem alterar bases reais ou bloqueio de leitura incompleta.
 - [x] Seleção inicial de Origem-65 e Cadastro de materiais no Passo 5: única base compatível, escolhas manuais e Nenhuma preservadas; 26 testes passaram, incluindo pacote oficial (gabarito 100%, 32/32). Sem cadastro ou salvamento real.
 - [x] Modelos Origem-65 e Materiais: leitura real de 1.866 e 102.739 registros sem cortes, seleção compatível C1/C5 e revisão manual; Chromium conferiu Materiais, sem cadastro real.

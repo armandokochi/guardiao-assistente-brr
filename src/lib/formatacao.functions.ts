@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { criticasEnvioSchema } from "./criticas-formatacao";
 import { referenciaExternaSchema } from "./configuracao-de-para";
 import { estruturaSchema, abaLayoutSchema, type AbaLayout } from "./layout-aneel";
 import { itemMapaSchema, juncaoSchema, type ItemMapa, type Juncao, validarMapa, ajustarJuncao, complementarLinhas, analisarComplemento, camposGerados, conflitosDecidiveis, mensagemBloqueioComplemento, validarSequencia, type ResumoComplemento } from "./formatacao";
@@ -186,6 +187,7 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
       frente: z.number().int().min(0).max(199).default(0),
       simular: z.boolean().optional(),
       decisoes: z.array(z.object({ chave: z.string().max(2000), coluna: z.string().max(120), aprovado: z.union([z.string(), z.number(), z.boolean(), z.null()]), novo: z.union([z.string(), z.number(), z.boolean(), z.null()]), decisao: z.literal("usar_origem"), motivo: z.string().trim().min(5).max(1000) })).max(500).default([]),
+      criticas: criticasEnvioSchema.optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => {
@@ -271,6 +273,9 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
     const id = data.envio?.id ?? crypto.randomUUID();
     const maiorGerado: Record<string, Record<string, number>> = {};
     for (const linha of linhas) { const f = String(linha["__frente"] ?? nomesFrentes[0]); for (const c of gerados) { const n = Number(linha[c]); if (Number.isFinite(n) && linha[c] != null && String(linha[c]).trim() !== "") (maiorGerado[f] ??= {})[c] = Math.max(maiorGerado[f]?.[c] ?? 0, n); } }
+    const { prepararRegistroCriticas, gravarRegistroCriticas } = await import("./criticas-formatacao.server");
+    // Críticas do Passo 5: a posição só vale quando as linhas salvas são as enviadas, na mesma ordem.
+    const registroCriticas = await prepararRegistroCriticas({ id, anteriorId, frente, chaves: data.chaves, identidade: !anteriorId && !(fixa && regioes[0]), criticas: data.criticas, autor: user.displayName ?? user.userId });
     const path = await guardarLinhas(`processamentos/${id}`, linhas, { maior: maiorGerado });
     const { configAbaLayout } = await import("./criticas-config.server");
     const cfgCriticas = await configAbaLayout(data.layoutId, data.aba, destino.colunas.map((c) => c.codigo));
@@ -289,6 +294,10 @@ export const salvarProcessamento = createServerFn({ method: "POST" })
         await supabaseAdmin.from("processamentos_aneel").delete().eq("id", id);
         throw new Error("Não foi possível registrar as decisões. Nada foi salvo; o preenchimento aprovado continua o mesmo.");
       }
+    }
+    if (registroCriticas) {
+      try { await gravarRegistroCriticas(registroCriticas); }
+      catch (e) { await supabaseAdmin.from("processamentos_aneel").delete().eq("id", id); throw e; }
     }
     if (entrega) {
       const escolhas = { ...((entrega.escolhas ?? {}) as Record<string, string>), [data.aba]: id };
@@ -321,6 +330,7 @@ export const salvarComplementoBlocos = createServerFn({ method: "POST" })
     anteriorId: z.string().uuid().nullable(), envio: z.object({ id: z.string().uuid(), partes: z.number().int().min(0).max(200) }),
     composicao: z.array(z.discriminatedUnion("tipo", [z.object({ tipo: z.literal("reaproveitada"), indice: z.number().int().min(0) }), z.object({ tipo: z.literal("reescrita"), indice: z.number().int().min(0) }), z.object({ tipo: z.literal("nova") })])).max(400),
     decisoes: z.array(z.object({ chave: z.string().max(2000), coluna: z.string().max(120), aprovado: valorCelula, novo: valorCelula, decisao: z.literal("usar_origem"), motivo: z.string().trim().min(5).max(1000) })).max(500).default([]),
+    criticas: criticasEnvioSchema.optional(),
   }).parse(d))
   .handler(async ({ data }) => {
     const user = await exigirUsuario();

@@ -4,10 +4,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ gerar: vi.fn(), converter: vi.fn(), baixar: vi.fn(), excel: vi.fn() }));
-vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }) }));
+vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), getRouteApi: () => ({ useSearch: () => ({}) }) }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarProcessamentos: vi.fn() }));
-vi.mock("@/lib/analise.functions", () => ({ listarAchados: vi.fn(), obterProcessamento: vi.fn(), registrarComparacao: vi.fn() }));
+vi.mock("@/lib/analise.functions", () => ({ obterCriticasFormatacao: vi.fn(async () => ({ registrada: false })), listarAchados: vi.fn(), obterProcessamento: vi.fn(), registrarComparacao: vi.fn() }));
 vi.mock("@/lib/ai.functions", () => ({ relatorioRiscoIA: mocks.gerar }));
 vi.mock("@/lib/relatorio-docx", () => ({ gerarRelatorioDocx: mocks.converter, baixarRelatorioDocx: mocks.baixar }));
 vi.mock("@/lib/planilha", () => ({ baixarPlanilha: mocks.excel }));
@@ -22,6 +22,7 @@ function abrir() {
   client.setQueryData(["processamentos-aneel"], [{ id: "p1", nome: "ROA — 14/12/2026", aba: "ROA", linhas: 2786 }]);
   client.setQueryData(["achados", "p1"], [{ id: "a1", regra_codigo: "RN-01", status: "pendente", linha: 0, coluna: "VL_TOT", valor_original: 0, valor_sugerido: 100, severidade: "Baixa", comentario: "Conferir o valor", origem: "automatica", created_at: "2026-12-14T12:00:00Z" }]);
   client.setQueryData(["processamento", "p1"], { colunas: [{ codigo: "VL_TOT" }] });
+  client.setQueryData(["criticas-formatacao", "p1"], { registrada: false });
   render(<QueryClientProvider client={client}><Relatorios /></QueryClientProvider>);
 }
 beforeEach(() => { vi.clearAllMocks(); mocks.gerar.mockResolvedValue({ texto }); mocks.converter.mockResolvedValue(blob); });

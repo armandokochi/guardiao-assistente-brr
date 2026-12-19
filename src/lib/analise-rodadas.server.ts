@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import type { AchadoNovo } from "./analise-aneel";
+import type { AchadoNovo, OrigemAchado } from "./analise-aneel";
 
 /** Auth is checked by callers; never infer completion from the presence of findings. */
 export async function ultimaAplicacaoAnalise(id: string) {
@@ -10,7 +10,7 @@ export async function ultimaAplicacaoAnalise(id: string) {
 }
 
 /** Completion is published only after every batch is saved, including an empty result. */
-export async function registrarAplicacaoAnalise(id: string, rodada: string, autor: string, achados: (Omit<AchadoNovo, "regra_texto"> & { regra_texto: string | null })[]) {
+export async function registrarAplicacaoAnalise(id: string, rodada: string, autor: string, achados: (Omit<AchadoNovo, "regra_texto" | "origem"> & { regra_texto: string | null; origem: OrigemAchado })[]) {
   const { error: inicio } = await supabaseAdmin.from("analise_rodadas").insert({ processamento_id: id, rodada, criado_por: autor, total: achados.length });
   if (inicio) throw new Error("Falha ao registrar a aplicação das regras.");
   for (let i = 0; i < achados.length; i += 500) {

@@ -855,6 +855,63 @@ export type Database = {
         }
         Relationships: []
       }
+      formatacao_criticas: {
+        Row: {
+          celulas: number
+          conjunto: NonNullable<Json>
+          created_at: string
+          criado_por: string | null
+          dados_path: string | null
+          formato: string
+          herdado_de: string | null
+          nao_executadas: NonNullable<Json>
+          processamento_id: string
+          resolucao: Json | null
+          resumo: NonNullable<Json>
+          situacao: string
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          celulas: number
+          conjunto?: NonNullable<Json>
+          created_at?: string
+          criado_por?: string | null
+          dados_path?: string | null
+          formato?: string
+          herdado_de?: string | null
+          nao_executadas?: NonNullable<Json>
+          processamento_id: string
+          resolucao?: Json | null
+          resumo?: NonNullable<Json>
+          situacao: string
+          total: number
+        }
+        Update: {
+          celulas?: number
+          conjunto?: NonNullable<Json>
+          created_at?: string
+          criado_por?: string | null
+          dados_path?: string | null
+          formato?: string
+          herdado_de?: string | null
+          nao_executadas?: NonNullable<Json>
+          processamento_id?: string
+          resolucao?: Json | null
+          resumo?: NonNullable<Json>
+          situacao?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "formatacao_criticas_processamento_id_fkey"
+            columns: ["processamento_id"]
+            isOneToOne: true
+            referencedRelation: "processamentos_aneel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ia_registros: {
         Row: {
           aba: string

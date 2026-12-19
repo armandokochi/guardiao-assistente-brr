@@ -68,6 +68,7 @@ export async function prepararBlocos(d: Contexto) {
 export type DadosBlocos = Contexto & {
   nome: string; arquivos: string[]; juncao: Juncao; mapa: ItemMapa[]; anteriorId: string | null;
   envio: { id: string; partes: number }; composicao: ItemComposicao[]; decisoes: DecisaoComplemento[];
+  criticas?: import("./criticas-formatacao").CriticasEnvio | undefined;
 };
 
 /**
@@ -145,6 +146,9 @@ export async function salvarBlocos(d: DadosBlocos, user: Usuario, medirCobertura
   const mapaAnterior = z.array(itemMapaSchema).safeParse(r.anterior?.mapeamento);
   if (mapaAnterior.success) mapa = d.mapa.map((x) => { const antigo = mapaAnterior.data.find((a) => a.codigo === x.codigo); return !x.origem && !x.calculo && antigo && (antigo.origem || antigo.calculo) ? { ...antigo, justificativa: `Preenchimento herdado de ${r.anterior!.id} (${r.anterior!.dados_path}). ${antigo.justificativa ?? ""}`.slice(0, 1000) } : x; });
   const id = d.envio.id;
+  const { prepararRegistroCriticas, gravarRegistroCriticas } = await import("./criticas-formatacao.server");
+  // Primeiro grupo: as linhas novas são gravadas na ordem enviada; nos seguintes, só a chave localiza a linha.
+  const registroCriticas = await prepararRegistroCriticas({ id, anteriorId: r.anterior?.id ?? null, frente: r.frente, chaves: d.chaves, identidade: !r.anterior, criticas: d.criticas, autor: user.displayName ?? user.userId });
   const { error } = await supabaseAdmin.from("processamentos_aneel").insert({
     id, layout_id: d.layoutId, aba: d.aba, distribuidora: d.distribuidora, nome: d.nome, arquivos: [...new Set([...(r.anterior?.arquivos ?? []), ...d.arquivos])],
     juncao: d.juncao, mapeamento: mapa, linhas: total, dados_path: path, entrega_id: d.entregaId, criado_por: user.displayName ?? user.userId, processamento_anterior_id: r.anterior?.id ?? null,
@@ -157,6 +161,10 @@ export async function salvarBlocos(d: DadosBlocos, user: Usuario, medirCobertura
       valor_aprovado: x.aprovado, valor_novo: x.novo, decisao: x.decisao, motivo: x.motivo, decidido_por: user.displayName ?? user.userId, decidido_user_id: user.userId,
     })));
     if (e2) { await supabaseAdmin.from("processamentos_aneel").delete().eq("id", id); throw new Error("Não foi possível registrar as decisões. Nada foi salvo; o preenchimento aprovado continua o mesmo."); }
+  }
+  if (registroCriticas) {
+    try { await gravarRegistroCriticas(registroCriticas); }
+    catch (e) { await supabaseAdmin.from("processamentos_aneel").delete().eq("id", id); throw e; }
   }
   const escolhas = { ...((r.entrega.escolhas ?? {}) as Record<string, string>), [d.aba]: id };
   const { data: atualizada, error: e3 } = await supabaseAdmin.from("entregas_aneel").update({ escolhas }).eq("id", r.entrega.id).eq("escolhas", JSON.stringify(r.entrega.escolhas ?? {})).select("id").maybeSingle();

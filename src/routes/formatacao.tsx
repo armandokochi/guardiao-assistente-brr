@@ -26,6 +26,7 @@ import { ExemploPara } from "@/components/ExemploPara";
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { ResultadoCriticasRoa as ConsultaCriticasRoa } from "@/components/ResultadoCriticasRoa";
 import { somasC1, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
+import { prepararCriticasFormatacao, type CriticasEnvio } from "@/lib/criticas-formatacao";
 import { calcularValidacao, ErroValidacao, validarEmSegundoPlano, type EntradaValidacao } from "@/lib/validacao-formatacao";
 import { colunasSaoRoa } from "@/lib/roa";
 import { exibirValor, tipoSugerido } from "@/lib/tipos-saida";
@@ -129,6 +130,8 @@ function Formatacao() {
   const obterLayout = useServerFn(linkLayout);
   const [chavesPorAba, setChavesPorAba] = useState<Record<string, string[]>>(inicial?.chavesPorAba ?? {});
   const [copiaPronta, setCopiaPronta] = useState<(() => void) | null>(null);
+  // Último processamento salvo nesta sessão: "Finalizar formatação" abre a Análise com ele selecionado.
+  const [ultimoSalvo, setUltimoSalvo] = useState<string | null>(null);
   const [conferencia, setConferencia] = useState<Conferencia | null>(null);
   const recuperar = useServerFn(carregarProcessamentoAntigo);
   const recuperarConfiguracoes = useServerFn(carregarConfiguracoesProcessamento);
@@ -510,9 +513,20 @@ function Formatacao() {
     const envio = await enviarBlocos(partes as never, (n) => prepararEnvio({ data: { partes: n } }), (feitas, total) => setProgresso({ etapa: "Enviando as partes novas", feitas, total, inicio }));
     setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
     const { linhas: _l, ...base } = dadosSalvar(nome);
-    const salvo = await salvarBlocos({ data: { ...base, ...ctx, anteriorId: atual.anteriorId, envio, composicao, decisoes } });
+    const criticas = await enviarCriticas();
+    setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
+    const salvo = await salvarBlocos({ data: { ...base, ...ctx, anteriorId: atual.anteriorId, envio, composicao, decisoes, ...(criticas ? { criticas } : {}) } });
     blocos.current = null;
     await aposSalvar(salvo.id, nome);
+  }
+
+  /** Envia as críticas aprovadas do Passo 5 para serem guardadas com o processamento (ROA); falha impede o salvamento. */
+  async function enviarCriticas(): Promise<CriticasEnvio | undefined> {
+    if (!ehRoa || !resultadoRoa || !saida || !destino) return undefined;
+    const p = prepararCriticasFormatacao(resultadoRoa, saida.linhas, chavesPorAba[destino.aba] ?? []);
+    const inicio = Date.now();
+    const envio = p.registros.length ? await enviarLinhas(p.registros as never, (partes) => prepararEnvio({ data: { partes } }), (feitas, total) => setProgresso({ etapa: "Enviando as críticas da Formatação", feitas, total, inicio })) : null;
+    return { envio, celulas: p.celulas.length, conjunto: p.conjunto.length, naoExecutadas: p.naoExecutadas, resumo: p.resumo };
   }
 
   function dadosSalvar(nome: string) {
@@ -531,8 +545,9 @@ function Formatacao() {
   async function concluirSalvar(envio: { id: string; partes: number }, nome: string, decisoes: DecisaoComplemento[] = []) {
     if (!destino) return;
     {
+      const criticas = await enviarCriticas();
       setProgresso({ etapa: "Salvando o processamento", feitas: 0, total: 1, inicio: Date.now() });
-      const salvo = await salvar({ data: { ...dadosSalvar(nome), envio, decisoes } });
+      const salvo = await salvar({ data: { ...dadosSalvar(nome), envio, decisoes, ...(criticas ? { criticas } : {}) } });
       if (!salvo.id) throw new Error("O processamento não foi salvo.");
       await aposSalvar(salvo.id, nome);
     }
@@ -542,6 +557,7 @@ function Formatacao() {
     if (!destino) return;
     {
       const salvo = { id: salvoId };
+      setUltimoSalvo(salvoId);
       if (lote && grupoAtivo != null) await marcarGrupo(grupoAtivo, { status: "aprovado", processamentoId: salvo.id, erro: null, somasC1: /^ROA$/i.test(destino.aba) ? somasC1(saida!.linhas) : null });
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
@@ -1113,7 +1129,7 @@ function Formatacao() {
       {volumeBruto.excede && (visivel === 1 || visivel === PASSOS.length - 1 || grupoAtivo != null) && <ProgressoLote plano={planoExibido} salvo={!!lote || !!planoSalvo} ativo={grupoAtivo} problemas={problemasRetomada} erroPlano={planoNovo.erro} ocupado={!!ocupado || lendo || (grupoAtivo != null && !copiaPronta && lote?.plano.grupos[grupoAtivo]?.status !== "erro")} onProcessar={processarGrupo} />}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <Button variant="outline" disabled={anteriorExibido === undefined || !!ocupado} onClick={() => { if (anteriorExibido !== undefined) setPasso(anteriorExibido); }}>Voltar</Button>
-        {visivel === PASSOS.length - 1 && <Button asChild><Link to="/entregas" title="Voltar ao acompanhamento sem concluir a entrega automaticamente">Finalizar formatação</Link></Button>}
+        {visivel === PASSOS.length - 1 && <Button asChild><Link to="/analise" search={ultimoSalvo ? { processamento: ultimoSalvo } : {}} title="Abrir a Análise de planilhas sem concluir a entrega automaticamente">Finalizar formatação</Link></Button>}
         {proximo !== undefined && <Button disabled={!podeAvancar} onClick={() => void avancar()} title={podeAvancar ? undefined : "Conclua este passo para liberar o seguinte"}>{salvarAoAvancar ? "Aprovar, salvar e avançar" : visivel===2 && proximo===3 ? "Continuar para a Prévia" : `Avançar: ${PASSOS[proximo]}`}</Button>}
         {visivel===1 && volumeLote.excede && <p role="alert" className="max-w-xl text-xs text-destructive">{volumeLote.mensagem}{planoNovo.plano ? " Use Processar em partes abaixo." : ""}</p>}
         {visivel===2 && !resumoPasso3?.pronto && <p role="status" className="max-w-xl text-xs text-muted-foreground">{!resumoPasso3?.baseValida ? "Falta selecionar uma base com registros. " : ""}{!!resumoPasso3?.faltam.length && `Vincule ou justifique o vazio de: ${resumoPasso3.faltam.map(c=>c.codigo).join(', ')}.`}</p>}

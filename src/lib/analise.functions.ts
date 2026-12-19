@@ -15,7 +15,7 @@ const idSchema = z.object({ id: z.string().uuid() });
 
 async function carregarDados(id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento,cobertura").eq("id", id).single();
+  const { data: p, error } = await supabaseAdmin.from("processamentos_aneel").select("id,nome,aba,distribuidora,linhas,dados_path,layout_id,arquivos,criado_por,created_at,juncao,mapeamento,cobertura,chaves_por_frente").eq("id", id).single();
   if (error || !p?.dados_path) throw new Error("Processamento não encontrado.");
   const { lerAbasAtivas } = await import("./configuracao-administrativa.server");
   if (!(await lerAbasAtivas(p.layout_id)).some(a => a.aba === p.aba)) throw new Error("Aba desabilitada no painel administrativo.");
@@ -125,12 +125,27 @@ Responda SOMENTE com JSON: {"achados":[{"regra":"RN-xx","linha":<índice>,"colun
     const ia = validarAchadosIA(Array.isArray(bruto.achados) ? bruto.achados : [], linhas, codigos);
     const regrasTexto = new Map(data.regras.split("\n").map((l) => [l.match(/RN-\d+/)?.[0] ?? "", l.slice(0, 2000)]));
     const rodada = crypto.randomUUID();
-    const todos = [...data.automaticos.filter((a) => codigos.includes(a.coluna) && a.linha < linhas.length), ...ia].map((a) => ({
+    const automaticos = data.automaticos.filter((a) => codigos.includes(a.coluna) && a.linha < linhas.length);
+    // Críticas do Passo 5 guardadas na aprovação: entram na mesma aplicação, sem reexecutar e sem repetir a mesma regra na célula.
+    const { criticasParaAnalise } = await import("./criticas-formatacao.server");
+    const { unirComFormatacao } = await import("./criticas-formatacao");
+    const formatacao = await criticasParaAnalise({ id: proc.id, rodada, linhas, colunas: codigos, chavesPorFrente: proc.chaves_por_frente, repetidasCom: (f) => unirComFormatacao([...automaticos, ...ia], f) });
+    const todos = [...automaticos, ...formatacao.achados, ...ia].map((a) => ({
       ...a, regra_texto: a.regra_texto ?? regrasTexto.get(a.regra_codigo) ?? null,
     }));
     const { registrarAplicacaoAnalise } = await import("./analise-rodadas.server");
     await registrarAplicacaoAnalise(proc.id, rodada, user.displayName ?? user.userId, todos);
-    return { rodada, total: todos.length, ia: ia.length, linhasVistasIA: vistas, totalLinhas: linhas.length };
+    return { rodada, total: todos.length, ia: ia.length, linhasVistasIA: vistas, totalLinhas: linhas.length, formatacao: formatacao.resolucao ? { incluidas: formatacao.resolucao.incluidas, repetidas: formatacao.resolucao.repetidas, naoLocalizadas: formatacao.resolucao.naoLocalizadas } : null };
+  });
+
+/** Críticas da Formatação guardadas na aprovação deste processamento (resumo, conjunto e última inclusão). */
+export const obterCriticasFormatacao = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => idSchema.parse(d))
+  .handler(async ({ data }) => {
+    await exigirUsuario();
+    const { exigirProcessamentoAtivo } = await import("./configuracao-administrativa.server"); await exigirProcessamentoAtivo(data.id);
+    const { infoCriticasFormatacao } = await import("./criticas-formatacao.server");
+    return infoCriticasFormatacao(data.id);
   });
 
 export const listarAchados = createServerFn({ method: "POST" })

@@ -19,7 +19,10 @@ export const achadoNovoSchema = z.object({
 });
 export type AchadoNovo = z.infer<typeof achadoNovoSchema>;
 
-export type Achado = AchadoNovo & {
+/** "formatacao": crítica do Passo 5 guardada na aprovação e incluída pelo servidor (nunca enviada pelo navegador). */
+export type OrigemAchado = AchadoNovo["origem"] | "formatacao";
+export type Achado = Omit<AchadoNovo, "origem"> & {
+  origem: OrigemAchado;
   id: string;
   rodada: string;
   status: "pendente" | "aceito" | "recusado";

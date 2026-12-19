@@ -4,7 +4,7 @@ import { lerContexto, useContextoTrabalho } from "@/lib/contexto-trabalho";
 import { filtrarPorContexto } from "@/lib/filtro-contexto";
 
 import { nomeAba } from "@/lib/siglas-aneel";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +21,9 @@ import { TIPOS } from "@/lib/planilha";
 import { regrasParaTexto, useRegras } from "@/lib/store";
 import { checagensAutomaticas, type Achado } from "@/lib/analise-aneel";
 import { listarProcessamentos } from "@/lib/formatacao.functions";
-import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterProcessamento, prepararCopiaAnalise } from "@/lib/analise.functions";
+import { decidirAchado, executarAnalise, historicoAprendizado, listarAchados, obterCriticasFormatacao, obterProcessamento, prepararCopiaAnalise } from "@/lib/analise.functions";
+import { CriticasFormatacao } from "@/components/CriticasFormatacao";
+import { rotuloOrigem } from "@/lib/criticas-formatacao";
 import { baixarBytesLayout } from "@/lib/preencher-layout";
 import { baixarLinhasFonte, gerarArquivosLayout } from "@/lib/envio-processamento";
 import { abrirProcessamento } from "@/lib/carregar-processamento";
@@ -33,6 +35,8 @@ import { codigosCriticas, padroesRepetidos, resumoSeveridade } from "@/lib/resul
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/analise")({
+  // processamento: aberto ao finalizar a Formatação; só pré-seleciona, nada é executado.
+  validateSearch: (s: Record<string, unknown>): { processamento?: string } => (typeof s["processamento"] === "string" ? { processamento: s["processamento"] } : {}),
   head: () => ({
     meta: [
       { title: "Análise de planilhas | Guardião Auxiliar BRR" },
@@ -46,6 +50,7 @@ export const Route = createFileRoute("/analise")({
   component: Analise,
 });
 
+const rota = getRouteApi("/analise");
 const POR_PAGINA = 50;
 const cor = { Alta: "bg-destructive/20", Média: "bg-warning/30", Baixa: "bg-primary/10" } as const;
 const mostrar = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
@@ -60,16 +65,19 @@ function Analise() {
   const historico = useServerFn(historicoAprendizado);
   const obterConfig = useServerFn(obterConfigCriticas);
   const preparar = useServerFn(prepararCopiaAnalise);
+  const obterCriticas = useServerFn(obterCriticasFormatacao);
+  const busca = rota.useSearch();
   const processamentos = useQuery({ queryKey: ["processamentos-aneel"], queryFn: () => listarP(), retry: false });
   const [procId, setProcId] = useState("");
   const ctx = useContextoTrabalho();
   // Contexto de trabalho: a lista mostra só a entrega/distribuidora e a aba do contexto.
   const visiveis = useMemo(() => processamentos.data ? filtrarPorContexto(processamentos.data, ctx, { porAba: true }) : undefined, [processamentos.data, ctx.distribuidora, ctx.entregaId, ctx.aba]);
-  useEffect(() => { if (visiveis && !visiveis.some(p => p.id === procId)) { const c = lerContexto(); const l = visiveis; setProcId((l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [visiveis]);
+  useEffect(() => { if (visiveis && !visiveis.some(p => p.id === procId)) { const c = lerContexto(); const l = visiveis; setProcId((l.find((p) => busca.processamento && p.id === busca.processamento) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId && p.aba === c.aba) ?? l.find((p) => c.entregaId && p.entrega_id === c.entregaId) ?? l[0])?.id ?? ""); } }, [visiveis]);
   const escolhido = processamentos.data?.find((p) => p.id === procId);
   // A lista já segue o contexto; escolher um processamento não muda o contexto (evita estreitar a lista sozinho).
   const proc = useQuery({ queryKey: ["processamento", procId], queryFn: async () => abrirProcessamento(await obter({ data: { id: procId } })), enabled: !!procId, retry: false });
   const achados = useQuery({ queryKey: ["achados", procId], queryFn: () => listarA({ data: { id: procId } }), enabled: !!procId, retry: false });
+  const criticasFormatacao = useQuery({ queryKey: ["criticas-formatacao", procId], queryFn: () => obterCriticas({ data: { id: procId } }), enabled: !!procId, retry: false });
 
   const aprendizado = useQuery({ queryKey: ["aprendizado", procId, proc.data?.proc.aba], queryFn: () => historico({ data: { aba: proc.data!.proc.aba, excluir: procId } }), enabled: !!proc.data, retry: false });
   const memoria = new Map((aprendizado.data ?? []).map((a) => [`${a.regra}|${a.coluna}`, a]));
@@ -142,12 +150,12 @@ function Analise() {
     try {
       const auto = await automaticas(proc.data);
       const r = await executar({ data: { id: procId, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
-      toast.success(`${r.total} achados (${r.ia} pela IA). A IA leu ${r.linhasVistasIA} de ${r.totalLinhas} linhas; as checagens automáticas cobrem todas.`);
+      toast.success(`${r.total} achados (${r.ia} pela IA${r.formatacao ? `, ${r.formatacao.incluidas} da Formatação` : ""}). A IA leu ${r.linhasVistasIA} de ${r.totalLinhas} linhas; as checagens automáticas cobrem todas.`);
       qc.invalidateQueries({ queryKey: ["achados", procId] });
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha na análise.");
     } finally {
-      await Promise.all([qc.invalidateQueries({ queryKey: ["processamento", procId] }), qc.invalidateQueries({ queryKey: ["achados", procId] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ["processamento", procId] }), qc.invalidateQueries({ queryKey: ["achados", procId] }), qc.invalidateQueries({ queryKey: ["criticas-formatacao", procId] })]);
       setRodando(false);
     }
   }
@@ -167,7 +175,7 @@ function Analise() {
         const auto = await automaticas(dp);
         const r = await executar({ data: { id: p.id, tipo, regras: regrasParaTexto(regras, tipo), documentos, automaticos: auto } });
         total += r.total;
-        await Promise.all([qc.invalidateQueries({ queryKey: ["achados", p.id] }), qc.invalidateQueries({ queryKey: ["processamento", p.id] })]);
+        await Promise.all([qc.invalidateQueries({ queryKey: ["achados", p.id] }), qc.invalidateQueries({ queryKey: ["processamento", p.id] }), qc.invalidateQueries({ queryKey: ["criticas-formatacao", p.id] })]);
       }
       toast.success(`${ultimaPorAba.length} abas analisadas, ${total} achados. Escolha cada aba na lista para decidir.`);
     } catch (e) {
@@ -215,6 +223,9 @@ function Analise() {
   const totalPaginas = d ? Math.max(1, Math.ceil(d.linhas.length / POR_PAGINA)) : 1;
   const pend = atuais.filter((a) => a.status === "pendente").length;
   const podeBaixar = !!d?.proc.layout_id && aplicacao?.status === "concluida" && pend === 0 && !rodando && !decidindo && !decidindoMassa && !proc.isFetching && !achados.isFetching && !achados.isError && !proc.isError && !download.isPending;
+  // Finalizar só navega: exige a última aplicação concluída e nenhuma crítica pendente; não conclui a entrega.
+  const podeFinalizar = !!d && aplicacao?.status === "concluida" && pend === 0 && !rodando && !decidindo && !decidindoMassa && !proc.isFetching && !achados.isFetching && !achados.isError && !proc.isError;
+  const motivoFinalizar = !d ? "Selecione um processamento." : !aplicacao ? "Aplique as regras antes de finalizar." : aplicacao.status !== "concluida" ? "A última aplicação não foi concluída. Reaplique as regras." : pend ? `Trate as ${pend} críticas pendentes antes de finalizar.` : "Aguarde a conclusão das operações.";
   const motivoDownload = !d?.proc.layout_id ? "Selecione um processamento com layout original vinculado." : !aplicacao ? "Aplique as regras e trate as críticas antes de baixar." : aplicacao.status !== "concluida" ? "A última aplicação não foi concluída. Reaplique as regras antes de baixar." : pend ? `Trate as ${pend} críticas pendentes da última aplicação, inclusive as ocultas pelos filtros.` : "Aguarde a conclusão das operações e o carregamento dos dados.";
 
   return (
@@ -238,11 +249,14 @@ function Analise() {
         <Button onClick={rodar} disabled={!d || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
         {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
         <Button variant="outline" onClick={() => { setArquivoPronto(null); download.mutate(procId); }} disabled={!podeBaixar} title={podeBaixar ? "Preparar uma cópia do layout com a aba selecionada e as correções gravadas." : motivoDownload}>{download.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar parcial</Button>
+        {podeFinalizar ? <Button asChild><Link to="/relatorios" search={{ processamento: procId }} title="Abrir o Risco de glosa deste processamento, sem concluir a entrega">Finalizar análise</Link></Button> : <Button disabled title={motivoFinalizar}>Finalizar análise</Button>}
         {arquivoPronto?.id === procId && podeBaixar && <Button variant="outline" onClick={() => { for (const a of arquivoPronto.arquivos) baixarBytesLayout(a.bytes, a.nome); }}><Download className="h-4 w-4" />{arquivoPronto.arquivos.length > 1 ? `Baixar ${arquivoPronto.arquivos.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
         </div>
+        {!podeFinalizar && d && <p className="text-xs text-muted-foreground">Finalizar análise: {motivoFinalizar}</p>}
         <p role="status" className="text-xs text-muted-foreground">{arquivoPronto?.id === procId && podeBaixar ? "Cópia pronta. Clique em Baixar arquivo preparado para salvar." : podeBaixar ? (atuais.length ? "Todas as críticas foram tratadas. Baixe uma cópia parcial com a aba selecionada; as demais abas do modelo ficam preservadas." : "Aplicação concluída sem críticas. Baixe uma cópia parcial com a aba selecionada; as demais abas do modelo ficam preservadas.") : motivoDownload}</p>
       </section>
 
+      {procId && visiveis?.some((p) => p.id === procId) && <CriticasFormatacao info={criticasFormatacao.data} carregando={criticasFormatacao.isLoading} erro={criticasFormatacao.isError} rodadaAtual={aplicacao?.rodada} contexto="analise" nomeArquivo="criticas-formatacao.xlsx" />}
       {proc.isLoading && <p className="mt-6 text-sm text-muted-foreground">Carregando planilha…</p>}
       {proc.isError && <p className="mt-6 text-sm text-destructive">Não foi possível abrir o processamento: {proc.error instanceof Error && proc.error.message ? proc.error.message : "motivo não informado"}</p>}
 
@@ -326,7 +340,7 @@ function Analise() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{a.regra_codigo}</Badge>
                     <Badge className={a.severidade === "Alta" ? "bg-destructive" : ""}>{a.severidade}</Badge>
-                    <span className="text-xs text-muted-foreground">Linha {a.linha + 1} · {a.coluna} · {a.origem === "ia" ? "IA" : "Automática"}</span>
+                    <span className="text-xs text-muted-foreground">Linha {a.linha + 1} · {a.coluna} · {rotuloOrigem(a.origem)}</span>
                   </div>
                   <p className="mt-1">{a.comentario}</p>
                   {a.regra_texto && <p className="mt-1 text-xs text-muted-foreground">{a.regra_texto}</p>}
@@ -336,7 +350,7 @@ function Analise() {
                     <dt className="font-medium">Valor sugerido</dt><dd>{mostrar(a.valor_sugerido)}</dd>
                     <dt className="font-medium">Regra</dt><dd>{a.regra_codigo}{a.regra_texto ? ` — ${a.regra_texto}` : ""}</dd>
                     <dt className="font-medium">Justificativa</dt><dd>{a.comentario}</dd>
-                    <dt className="font-medium">Trilha</dt><dd>Linha {a.linha + 1}, coluna {a.coluna} · origem {a.origem === "ia" ? "IA (amostra)" : "checagem automática"} · criado em {new Date(a.created_at).toLocaleString("pt-BR")}{a.decidido_em ? ` · ${a.status} por ${a.decidido_por} em ${new Date(a.decidido_em).toLocaleString("pt-BR")}` : " · aguardando decisão"}{a.situacao_posterior ? ` · reextração: ${a.situacao_posterior}` : ""}</dd>
+                    <dt className="font-medium">Trilha</dt><dd>Linha {a.linha + 1}, coluna {a.coluna} · origem {a.origem === "ia" ? "IA (amostra)" : a.origem === "formatacao" ? "Formatação (Passo 5, aprovada no salvamento)" : "checagem automática"} · criado em {new Date(a.created_at).toLocaleString("pt-BR")}{a.decidido_em ? ` · ${a.status} por ${a.decidido_por} em ${new Date(a.decidido_em).toLocaleString("pt-BR")}` : " · aguardando decisão"}{a.situacao_posterior ? ` · reextração: ${a.situacao_posterior}` : ""}</dd>
                   </dl>}
                   {(() => {
                     const h = memoria.get(`${a.regra_codigo}|${a.coluna}`);

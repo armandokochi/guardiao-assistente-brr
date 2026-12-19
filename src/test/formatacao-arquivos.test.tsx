@@ -42,10 +42,10 @@ function abrir() {
 afterEach(() => { cleanup(); etapaTeste.ultima = false; etapaTeste.previa = false; vi.clearAllMocks(); vi.mocked(carregarFontes).mockReset(); });
 
 describe("carregamento de arquivos na Formatação", () => {
-  it("oferece Finalizar formatação no último passo como navegação para Entregas", () => {
+  it("oferece Finalizar formatação no último passo como navegação para a Análise de planilhas", () => {
     etapaTeste.ultima = true;
     abrir();
-    expect(screen.getByRole("link", { name: "Finalizar formatação" })).toHaveAttribute("href", "/entregas");
+    expect(screen.getByRole("link", { name: "Finalizar formatação" })).toHaveAttribute("href", "/analise");
     expect(screen.getByRole("button", { name: "Voltar" })).toBeEnabled();
     expect(screen.getByRole("heading", { name: "Passo 7 · Baixar cópia do layout" })).toBeVisible();
   });

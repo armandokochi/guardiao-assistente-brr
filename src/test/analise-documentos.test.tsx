@@ -6,12 +6,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
   Link: () => null,
+  getRouteApi: () => ({ useSearch: () => ({}) }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarProcessamentos: vi.fn(async () => []) }));
 vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn() }));
-vi.mock("@/lib/analise.functions", () => ({
+vi.mock("@/lib/analise.functions", () => ({ obterCriticasFormatacao: vi.fn(async () => ({ registrada: false })),
   decidirAchado: vi.fn(), executarAnalise: vi.fn(), historicoAprendizado: vi.fn(),
   listarAchados: vi.fn(), obterProcessamento: vi.fn(), prepararCopiaAnalise: vi.fn(),
 }));

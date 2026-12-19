@@ -281,6 +281,13 @@
       "when": 1797695533831,
       "tag": "0039_dominios_referencias_privadas",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797697760967,
+      "tag": "0040_criticas_formatacao",
+      "breakpoints": true
     }
   ]
 }

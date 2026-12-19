@@ -6,12 +6,12 @@ import * as XLSX from "xlsx";
 import { unzipSync } from "fflate";
 
 const chamadas = vi.hoisted(() => ({ preparar: vi.fn(), decidir: vi.fn(), baixar: vi.fn(), obter: vi.fn(), achados: vi.fn(), executar: vi.fn(), confirmar: vi.fn() }));
-vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null }));
+vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unknown) => ({ options }), Link: () => null, getRouteApi: () => ({ useSearch: () => ({}) }) }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/formatacao.functions", () => ({ listarProcessamentos: vi.fn(async () => []) }));
 vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn(async () => []) }));
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn() }));
-vi.mock("@/lib/analise.functions", () => ({ prepararCopiaAnalise: chamadas.preparar, decidirAchado: chamadas.decidir, executarAnalise: chamadas.executar, historicoAprendizado: vi.fn(async () => []), listarAchados: chamadas.achados, obterProcessamento: chamadas.obter }));
+vi.mock("@/lib/analise.functions", () => ({ obterCriticasFormatacao: vi.fn(async () => ({ registrada: false })), prepararCopiaAnalise: chamadas.preparar, decidirAchado: chamadas.decidir, executarAnalise: chamadas.executar, historicoAprendizado: vi.fn(async () => []), listarAchados: chamadas.achados, obterProcessamento: chamadas.obter }));
 vi.mock("@/lib/store", () => ({ useRegras: () => [[]], regrasParaTexto: () => "" }));
 vi.mock("@/lib/contexto-trabalho", () => ({ lerContexto: () => ({}), useContextoTrabalho: () => ({ distribuidora: "", entregaId: "", referencia: "", tipoLaudo: "", aba: "" }) }));
 vi.mock("@/components/ConfirmarIA", () => ({ useConfirmarIA: () => ({ confirmar: chamadas.confirmar, dialogo: null }) }));
