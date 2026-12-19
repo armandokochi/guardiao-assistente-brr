@@ -1,4 +1,4 @@
-import { LayoutDashboard, FileSearch, Wand2, FileSpreadsheet, Workflow, PackageCheck, ListChecks, MessagesSquare, ShieldAlert, Building2, LibraryBig, Settings2, Home, CalendarCheck, SlidersHorizontal, Scale, BookOpen, GitCompare, Table2, ArrowLeftRight, FileCog, Eye, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, FileSearch, Wand2, FileSpreadsheet, Workflow, PackageCheck, ListChecks, MessagesSquare, ShieldAlert, Building2, LibraryBig, Settings2, Home, CalendarCheck, SlidersHorizontal, Scale, BookOpen, GitCompare, Table2, ArrowLeftRight, FileCog, type LucideIcon } from "lucide-react";
 
 import type { FileRouteTypes } from "@/routeTree.gen";
 
@@ -25,7 +25,6 @@ export const GRUPOS_MENU: GrupoMenu[] = [
     { to: "/regras", label: "Regras de negócio", icon: ListChecks },
     { to: "/distribuidoras", label: "Distribuidoras", icon: Building2 },
     { to: "/configuracao-administrativa", label: "Configuração administrativa", icon: Settings2 },
-    { to: "/exibicao-telas", label: "Exibição de telas", icon: Eye },
   ] },
   { id: "conhecimento", label: "Conhecimento", icon: BookOpen, itens: [
     { to: "/documentos", label: "Documentos contábeis", icon: LibraryBig },
@@ -50,6 +49,7 @@ export type Migalha = { label: string; to?: FileRouteTypes["to"]; search?: Recor
 /** Breadcrumb a partir da rota atual. A Configuração DE × PARA é aberta a partir da Formatação. */
 export function migalhas(caminho: string, secao?: string): Migalha[] {
   if (caminho === "/") return [];
+  if (caminho === "/exibicao-telas") return [{ label: "Operação do mês" }, { label: "Entregas Aneel", to: "/entregas" }, { label: "Exibição de telas" }];
   if (caminho === "/configuracao-de-para") {
     const base: Migalha[] = [{ label: "Operação do mês" }, { label: "Formatação Aneel", to: "/formatacao" }];
     return secao === "dominios" || secao === "perfis" ? [...base, { label: "Configuração DE × PARA", to: "/configuracao-de-para" }, { label: secao === "perfis" ? "Perfis" : "Tabelas de domínio" }] : [...base, { label: "Configuração DE × PARA" }];

@@ -12,8 +12,8 @@ describe("Menu em grupos", () => {
     expect(config.itens.map((i) => i.label)).toEqual(["Configuração DE × PARA", "Tabelas de domínio", "Conformidade do ROA", "Layout Aneel"]);
   });
 
-  it("Exibição de telas fica em Governança", () => {
-    expect(GRUPOS_MENU.find((g) => g.id === "governanca")!.itens.map((i) => i.label)).toContain("Exibição de telas");
+  it("Exibição de telas não aparece no menu lateral", () => {
+    expect(GRUPOS_MENU.flatMap((g) => g.itens).some((i) => i.to === "/exibicao-telas")).toBe(false);
   });
 
   it("todas as rotas do menu existem", () => {
@@ -30,6 +30,9 @@ describe("Menu em grupos", () => {
 });
 
 describe("Breadcrumb", () => {
+  it("Exibição de telas vem de Entregas Aneel", () => {
+    expect(migalhas("/exibicao-telas")).toEqual([{ label: "Operação do mês" }, { label: "Entregas Aneel", to: "/entregas" }, { label: "Exibição de telas" }]);
+  });
   it("Configuração DE × PARA vem da Formatação", () => {
     expect(migalhas("/configuracao-de-para").map((m) => m.label)).toEqual(["Operação do mês", "Formatação Aneel", "Configuração DE × PARA"]);
   });

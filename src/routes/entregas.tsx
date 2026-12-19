@@ -7,7 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Download, Loader2, Plus } from "lucide-react";
+import { Download, Eye, Loader2, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -127,7 +127,10 @@ function Entregas() {
 
   return (
     <div className="workspace-page">
-      <Cabecalho titulo="Entregas Aneel" subtitulo="Acompanhe a cópia preenchida do layout por abas/frentes, colunas e linhas. Campos vazios ficam pendentes até preenchimento ou aprovação de uma justificativa de não aplicabilidade." />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+        <Cabecalho titulo="Entregas Aneel" subtitulo="Acompanhe a cópia preenchida do layout por abas/frentes, colunas e linhas. Campos vazios ficam pendentes até preenchimento ou aprovação de uma justificativa de não aplicabilidade." />
+        <Button asChild variant="outline" className="mb-6 w-fit shrink-0"><Link to="/exibicao-telas"><Eye className="h-4 w-4" aria-hidden />Exibição de telas</Link></Button>
+      </div>
       <section className="work-toolbar">
         {ctx.distribuidora && opcoesDist.includes(ctx.distribuidora) ? <div className="space-y-1.5 text-xs"><span className="font-medium text-muted-foreground">Distribuidora</span><p className="flex h-9 items-center rounded-md border border-input bg-muted px-2 text-sm" aria-label="Distribuidora do contexto">{ctx.distribuidora}</p></div> : <Selecao label="Distribuidora" valor={dist} onChange={setDist} opcoes={opcoesDist} />}
         <Selecao label="Tipo de laudo" valor={tipo} onChange={(v) => setTipo(v as TipoLaudo)} opcoes={[...TIPOS_LAUDO]} />

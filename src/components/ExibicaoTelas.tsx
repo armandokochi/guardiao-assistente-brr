@@ -35,7 +35,11 @@ export function PortaoTelaOculta({ children }: { children: ReactNode }) {
         <p className="mt-2 text-xs text-muted-foreground">Ocultar não desliga o que a tela faz: regras, críticas, processamentos, entregas e documentos continuam valendo.</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Button asChild><Link to="/">Voltar ao Painel</Link></Button>
-          <Button asChild variant="outline"><Link to="/exibicao-telas">Abrir Exibição de telas</Link></Button>
+          {caminho === "/entregas" ? (
+            <Button asChild variant="outline"><Link to="/exibicao-telas">Exibição de telas</Link></Button>
+          ) : (
+            <Button asChild variant="outline"><Link to="/entregas">Abrir Entregas Aneel</Link></Button>
+          )}
         </div>
       </div>
     </section>
