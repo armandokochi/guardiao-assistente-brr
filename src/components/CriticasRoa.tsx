@@ -125,7 +125,8 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
             {tabelas.data?.filter(t => compativelOrigem65(t, colunas65Efetivas)).map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {totalLinhasDominio(t)} linhas</option>)}
           </select>
           {o65 && <span className="text-muted-foreground">{o65.arquivo}: {o65.linhas.length} linhas</span>}
-          {origem65Id && !o65 && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
+          {origemSelecionada?.referenciaPartes && !o65 && <span className={origemPartes.isError ? "text-destructive" : "text-muted-foreground"}>{origemPartes.isError ? "Falha ao ler Origem-65. Nenhuma parte incompleta foi usada." : "Carregando Origem-65… Aguarde a leitura completa."}</span>}
+          {origem65Id && !origemSelecionada && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
         </label>
         <label className="space-y-1 text-xs">Cadastro de materiais (C5)
           <select aria-label="Cadastro de materiais (C5)" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={materiaisId} disabled={tabelas.isPending || tabelas.isError} onChange={e => setMateriaisId(e.target.value)}>
@@ -133,7 +134,8 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
             {tabelas.data?.filter(compativelMateriais).map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {totalLinhasDominio(t)} linhas</option>)}
           </select>
           {mat && <span className="text-muted-foreground">{mat.arquivo}: {mat.linhas.length} linhas</span>}
-          {materiaisId && !mat && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
+          {materialSelecionado?.referenciaPartes && !mat && <span className={materialPartes.isError ? "text-destructive" : "text-muted-foreground"}>{materialPartes.isError ? "Falha ao ler Materiais. Nenhuma parte incompleta foi usada." : "Carregando Materiais… Aguarde a leitura completa."}</span>}
+          {materiaisId && !materialSelecionado && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
         </label>
         <div className="space-y-1 text-xs" role="region" aria-label="Arquivos DE recebidos (C10)">
           <p className="font-medium">Arquivos DE recebidos (C10)</p>

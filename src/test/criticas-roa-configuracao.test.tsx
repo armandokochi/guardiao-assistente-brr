@@ -105,13 +105,38 @@ it("carrega somente a base escolhida e bloqueia críticas até conferir sua part
   expect(obterPartesTabelaDominio).not.toHaveBeenCalled();
   fireEvent.change(materiais, { target: { value: "materiais" } });
   await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toHaveProperty("erroReferencia"));
+  expect(screen.getByText("Carregando Materiais… Aguarde a leitura completa.")).toBeVisible();
+  expect(screen.queryByText("A tabela selecionada não está mais disponível. Selecione outra base.")).not.toBeInTheDocument();
   expect(() => criticasRoa([], [], cb.mock.calls.at(-1)![0] as OpcoesCriticasRoa)).toThrow("Aguarde");
   expect((cb.mock.calls.at(-1)![0] as OpcoesCriticasRoa).materiais).toBeUndefined();
   liberar({ referencia, urls: ["parte"] });
   await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ materiais: { linhas: [{ COD_ITEM: "001" }] } }));
   expect(cb.mock.calls.at(-1)?.[0]).not.toHaveProperty("erroReferencia");
+  expect(screen.queryByText("Carregando Materiais… Aguarde a leitura completa.")).not.toBeInTheDocument();
   expect(obterPartesTabelaDominio).toHaveBeenCalledOnce();
   expect(obterPartesTabelaDominio).toHaveBeenCalledWith({ data: { id: "materiais", versao: 1 } });
+  expect(salvarConfigCriticas).not.toHaveBeenCalled();
+});
+
+it.each(["origem65", "materiais"] as const)("distingue falha de leitura e base removida em %s sem usar dados parciais", async modelo => {
+  const base = tabelaReferencia(modelo, modelo === "materiais" ? [{ codmat: "001" }] : [{ codreg_ano: "926", numobra: "399", vallct_lct: -30 }], "Base");
+  const tabela: TabelaDominio = { ...base, linhas: [], id: "base", versao: 1, atualizadoPor: "Equipe", motivo: "Cadastro", updatedAt: "", referenciaPartes: { modelo, prefixo: "dominios-partes/u/11111111-1111-4111-8111-111111111111", total: 1, partes: [{ hash: "a".repeat(64), linhas: 1 }] } };
+  vi.mocked(listarTabelasDominio).mockResolvedValueOnce([tabela]);
+  vi.mocked(obterPartesTabelaDominio).mockRejectedValueOnce(new Error("Falha da leitura privada"));
+  const onChange = vi.fn();
+  const q = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={q}><CriticasRoa layoutId={null} aba="ROA" colunas={colunas} onChange={onChange} resultado={null} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Maximizar" }));
+  const nome = modelo === "materiais" ? "Materiais" : "Origem-65";
+  await screen.findByText(`Falha ao ler ${nome}. Nenhuma parte incompleta foi usada.`);
+  expect(screen.queryByText("A tabela selecionada não está mais disponível. Selecione outra base.")).not.toBeInTheDocument();
+  expect(() => criticasRoa([], [], onChange.mock.calls.at(-1)![0] as OpcoesCriticasRoa)).toThrow("Falha ao ler");
+  expect(onChange.mock.calls.at(-1)?.[0]).not.toHaveProperty(modelo === "materiais" ? "materiais" : "origem65");
+  fireEvent.change(screen.getByRole("combobox", { name: modelo === "materiais" ? "Cadastro de materiais (C5)" : "Origem-65 (conciliação C1)" }), { target: { value: "base" } });
+  q.setQueryData(["tabelas-dominio"], []);
+  await screen.findByText("A tabela selecionada não está mais disponível. Selecione outra base.");
+  expect(screen.queryByText(`Falha ao ler ${nome}. Nenhuma parte incompleta foi usada.`)).not.toBeInTheDocument();
+  expect(() => criticasRoa([], [], onChange.mock.calls.at(-1)![0] as OpcoesCriticasRoa)).toThrow("não está mais disponível");
   expect(salvarConfigCriticas).not.toHaveBeenCalled();
 });
 it("ROA não oferece catálogo ou seletores de encerramento C8", async () => {
