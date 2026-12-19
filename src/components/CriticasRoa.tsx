@@ -1,6 +1,5 @@
 import { avisarErro } from "@/lib/erros-ui";
 import { useEffect, useId, useMemo, useState } from "react";
-import * as XLSX from "xlsx";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -10,17 +9,15 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { listarTabelasDominio } from "@/lib/dominios.functions";
+import type { TabelaDominio } from "@/lib/dominios";
 import { obterConfigCriticas, salvarConfigCriticas } from "@/lib/criticas.functions";
 import { CATALOGO_ROA, reconhecerColunas65, subtotaisOdi, type FonteAuxiliar, type OpcoesCriticasRoa, type ResultadoCriticasRoa } from "@/lib/criticas-roa";
 import { descreverVazio, FORMATO_DATA_ROA_PADRAO, FORMATOS_DATA, type ConfigCriticasAba, type FormatoData, type VazioEsperado } from "@/lib/criticas-config";
 
-/** Lê a primeira aba de um arquivo no navegador, guardando o cabeçalho mesmo sem linhas (ex.: origem-51 vazia). */
-async function lerFonte(file: File): Promise<FonteAuxiliar> {
-  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true, codepage: 1252 });
-  const ws = wb.Sheets[wb.SheetNames[0] ?? ""];
-  if (!ws) return { arquivo: file.name, colunas: [], linhas: [] };
-  const cab = (XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, blankrows: false })[0] ?? []).map((c) => String(c ?? "").trim()).filter(Boolean);
-  return { arquivo: file.name, colunas: cab, linhas: XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: null }) };
+/** Reutiliza todos os valores cadastrados, sem editar, filtrar ou agregar a tabela. */
+function fonteDaTabela(tabela: TabelaDominio | undefined): FonteAuxiliar | undefined {
+  if (!tabela) return undefined;
+  return { arquivo: `${tabela.nome} (v${tabela.versao})`, colunas: [...new Set([...tabela.colunasChave, ...tabela.colunasResultado])], linhas: tabela.linhas.map(l => l.valores) };
 }
 
 const FONTES_VAZIAS: FonteAuxiliar[] = [];
@@ -44,8 +41,10 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
   const salvar = useServerFn(salvarConfigCriticas);
   const tabelas = useQuery({ queryKey: ["tabelas-dominio"], queryFn: () => listar(), retry: false });
   const cfg = useQuery({ queryKey: ["config-criticas", layoutId, aba], queryFn: () => obter({ data: { layoutId: layoutId!, aba, colunas } }), enabled: !!layoutId, retry: false });
-  const [o65, setO65] = useState<FonteAuxiliar>();
-  const [mat, setMat] = useState<FonteAuxiliar>();
+  const [origem65Id, setOrigem65Id] = useState("");
+  const [materiaisId, setMateriaisId] = useState("");
+  const o65 = useMemo(() => fonteDaTabela(tabelas.data?.find(t => t.id === origem65Id)), [tabelas.data, origem65Id]);
+  const mat = useMemo(() => fonteDaTabela(tabelas.data?.find(t => t.id === materiaisId)), [tabelas.data, materiaisId]);
   const recebidos = useMemo(() => {
     const arquivos = new Map<string, Set<string>>();
     for (const fonte of fontes) {
@@ -76,10 +75,6 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
     onChange({ ...(o65 ? { origem65: o65 } : {}), ...(mat ? { materiais: mat } : {}), ...(natureza ? { natureza } : {}), ...(movimento ? { movimento } : {}), ...(colunas65Efetivas ? { colunas65: colunas65Efetivas } : {}), referenciasMovimento: { chave: chaveMovimento, chaveRoa, complemento }, ...(recebidos.length ? { arquivosRecebidos: recebidos.map((r) => ({ arquivo: r.arquivo, colunas: r.colunas })) } : {}) }, config);
   }, [o65, mat, recebidos, natureza, config, movimento, assinatura]);
 
-  async function abrir(files: FileList | null, fazer: (f: FonteAuxiliar[]) => void) {
-    if (!files?.length) return;
-    try { fazer(await Promise.all([...files].map(lerFonte))); } catch { avisarErro("Não foi possível ler o arquivo."); }
-  }
   const vazios = config?.vaziosEsperados ?? [];
   const setVazios = (v: VazioEsperado[]) => setRascunho({ ...(config ?? {}), vaziosEsperados: v });
   function selecionarReferencia(campo: keyof NonNullable<ConfigCriticasAba["referenciasRoa"]>, valor: string) {
@@ -100,21 +95,31 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div>
         <p className="text-sm font-medium">Críticas do ROA</p>
-        <p className="text-xs text-muted-foreground">Rodam sobre todas as linhas ao aplicar as regras. Os arquivos ficam só no navegador.</p>
+        <p className="text-xs text-muted-foreground">Rodam sobre todas as linhas ao aplicar as regras. As bases comparativas são selecionadas das Tabelas de domínio.</p>
         </div>
         <Button type="button" size="sm" variant="outline" aria-expanded={aberto} aria-controls={conteudoId} onClick={() => setAberto(!aberto)}>
           {aberto ? "Reduzir" : "Maximizar"}
         </Button>
       </div>
       <div id={conteudoId} hidden={!aberto} className="space-y-4">
+      {tabelas.isError && <p className="text-xs text-destructive">Não foi possível carregar as tabelas de domínio. As bases comparativas não estão disponíveis.</p>}
+      {tabelas.isSuccess && !tabelas.data?.length && <p className="text-xs text-muted-foreground">Nenhuma tabela de domínio cadastrada. Cadastre as bases em Tabelas de domínio para selecioná-las aqui.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-xs">Origem-65 (conciliação C1)
-          <Input type="file" accept=".xlsx,.xls,.xlsb,.csv" onChange={(e) => abrir(e.target.files, (f) => setO65(f[0]))} />
+          <select aria-label="Origem-65 (conciliação C1)" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={origem65Id} disabled={tabelas.isPending || tabelas.isError} onChange={e => setOrigem65Id(e.target.value)}>
+            <option value="">{tabelas.isPending ? "Carregando tabelas…" : "Nenhuma"}</option>
+            {tabelas.data?.map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {t.linhas.length} linhas</option>)}
+          </select>
           {o65 && <span className="text-muted-foreground">{o65.arquivo}: {o65.linhas.length} linhas</span>}
+          {origem65Id && !o65 && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
         </label>
         <label className="space-y-1 text-xs">Cadastro de materiais (C5)
-          <Input type="file" accept=".xlsx,.xls,.xlsb,.csv" onChange={(e) => abrir(e.target.files, (f) => setMat(f[0]))} />
+          <select aria-label="Cadastro de materiais (C5)" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={materiaisId} disabled={tabelas.isPending || tabelas.isError} onChange={e => setMateriaisId(e.target.value)}>
+            <option value="">{tabelas.isPending ? "Carregando tabelas…" : "Nenhuma"}</option>
+            {tabelas.data?.map(t => <option key={t.id} value={t.id}>{t.nome} (v{t.versao}) · {t.linhas.length} linhas</option>)}
+          </select>
           {mat && <span className="text-muted-foreground">{mat.arquivo}: {mat.linhas.length} linhas</span>}
+          {materiaisId && !mat && tabelas.isSuccess && <span className="text-destructive">A tabela selecionada não está mais disponível. Selecione outra base.</span>}
         </label>
         <div className="space-y-1 text-xs" role="region" aria-label="Arquivos DE recebidos (C10)">
           <p className="font-medium">Arquivos DE recebidos (C10)</p>

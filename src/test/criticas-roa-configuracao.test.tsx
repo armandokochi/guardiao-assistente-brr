@@ -6,6 +6,8 @@ vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async (
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(async () => ({ config: { negativosPermitidos: ["VL_TOT"], vaziosEsperados: [] }, salva: false })), salvarConfigCriticas: vi.fn(async () => ({})) }));
 import { CriticasRoa } from "@/components/CriticasRoa";
 import { salvarConfigCriticas } from "@/lib/criticas.functions";
+import { listarTabelasDominio } from "@/lib/dominios.functions";
+import type { TabelaDominio } from "@/lib/dominios";
 import { criticasRoa, type OpcoesCriticasRoa } from "@/lib/criticas-roa";
 const fonte = { arquivo: "movimento.xlsx", colunas: ["chave_primaria", "dsccpm_his_lct", "outro"], linhas: [{ chave_primaria: "ABC", dsccpm_his_lct: "NAT.182" }] };
 const colunas = ["IDE_RO_ANALITICO", "CD_ODI", "CD_SUBODI", "DT_LCMTO", "VL_TOT", "TXT_DOC"];
@@ -88,5 +90,46 @@ it("ROA não oferece catálogo ou seletores de encerramento C8", async () => {
   await screen.findByRole("combobox", { name: "Natureza da origem-65 (saldo C1)" });
   expect(screen.queryByText(/C8/)).not.toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: /Data da origem-65/ })).not.toBeInTheDocument();
+  expect(salvarConfigCriticas).not.toHaveBeenCalled();
+});
+it("usa as tabelas escolhidas na C1/C5, sem truncar valores, editar o cadastro ou salvar automaticamente", async () => {
+  const origem: TabelaDominio = {
+    id: "origem", nome: "Origem-65", descricao: "", versao: 2, atualizadoPor: "Equipe", motivo: "Cadastro", updatedAt: "",
+    colunasChave: ["codreg_ano", "numobra"], colunasResultado: ["vallct_lct", "codntz_lct"],
+    linhas: [-10, -20].map(v => ({ valores: { codreg_ano: "926", numobra: "399", vallct_lct: v, codntz_lct: "9" }, status: "validado" })),
+  };
+  const materiais: TabelaDominio = { ...origem, id: "materiais", nome: "Materiais", versao: 3, colunasChave: ["COD_ITEM"], colunasResultado: ["DESCRICAO"], linhas: Array.from({ length: 151 }, (_, i) => ({ valores: { COD_ITEM: String(i + 1), DESCRICAO: `Item ${i + 1}` }, status: "validado" })) };
+  const bases = [origem, materiais];
+  const antes = JSON.stringify(bases);
+  vi.mocked(listarTabelasDominio).mockResolvedValueOnce(bases);
+  const cb = tela();
+  const origemSelect = await screen.findByRole("combobox", { name: "Origem-65 (conciliação C1)" });
+  const materiaisSelect = screen.getByRole("combobox", { name: "Cadastro de materiais (C5)" });
+  await waitFor(() => expect(origemSelect).toHaveTextContent("Origem-65 (v2) · 2 linhas"));
+  expect(origemSelect).toHaveValue("");
+  expect(materiaisSelect).toHaveValue("");
+  expect((cb.mock.calls.at(-1)?.[0] as OpcoesCriticasRoa).origem65).toBeUndefined();
+  fireEvent.change(origemSelect, { target: { value: origem.id } });
+  fireEvent.change(materiaisSelect, { target: { value: materiais.id } });
+  await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ origem65: { arquivo: "Origem-65 (v2)", linhas: origem.linhas.map(l => l.valores) }, materiais: { arquivo: "Materiais (v3)", linhas: materiais.linhas.map(l => l.valores) } }));
+  const op = cb.mock.calls.at(-1)![0] as OpcoesCriticasRoa;
+  const linhas = [{ IDE_RO_ANALITICO: 1, CD_ODI: "926", CD_SUBODI: "926-399", VL_TOT: 30, COD_ITEM: "151", CD_NG: "1", DT_LCMTO: "2026-12-01", TXT_DOC: "A" }];
+  const resultado = criticasRoa(linhas, [...colunas, "COD_ITEM", "CD_NG"], op);
+  expect(resultado.obras).toMatchObject([{ obra: "926-399", origem: 30, diferenca: 0, fechada: true }]);
+  expect(resultado.achados.filter(a => a.regra_codigo === "ROA-C5" && a.coluna === "COD_ITEM")).toHaveLength(0);
+  const desconhecido = criticasRoa([{ ...linhas[0], COD_ITEM: "999" }], [...colunas, "COD_ITEM", "CD_NG"], op);
+  expect(desconhecido.achados.filter(a => a.regra_codigo === "ROA-C5" && a.coluna === "COD_ITEM")).toHaveLength(1);
+  expect(op.materiais?.linhas).toHaveLength(151);
+  fireEvent.click(screen.getByRole("button", { name: "Reduzir" }));
+  expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ origem65: op.origem65, materiais: op.materiais });
+  fireEvent.click(screen.getByRole("button", { name: "Maximizar" }));
+  expect(origemSelect).toHaveValue(origem.id);
+  expect(materiaisSelect).toHaveValue(materiais.id);
+  fireEvent.change(origemSelect, { target: { value: "" } });
+  await waitFor(() => expect((cb.mock.calls.at(-1)?.[0] as OpcoesCriticasRoa).origem65).toBeUndefined());
+  expect((cb.mock.calls.at(-1)?.[0] as OpcoesCriticasRoa).materiais).toEqual(op.materiais);
+  fireEvent.change(materiaisSelect, { target: { value: "" } });
+  await waitFor(() => expect((cb.mock.calls.at(-1)?.[0] as OpcoesCriticasRoa).materiais).toBeUndefined());
+  expect(JSON.stringify(bases)).toBe(antes);
   expect(salvarConfigCriticas).not.toHaveBeenCalled();
 });
