@@ -1,5 +1,5 @@
 import { avisarErro } from "@/lib/erros-ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,6 +37,8 @@ type Props = {
 };
 
 export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostrarConciliacao = true, fontes = FONTES_VAZIAS, arquivosIgnorados = [] }: Props) {
+  const [aberto, setAberto] = useState(false);
+  const conteudoId = useId();
   const listar = useServerFn(listarTabelasDominio);
   const obter = useServerFn(obterConfigCriticas);
   const salvar = useServerFn(salvarConfigCriticas);
@@ -95,10 +97,16 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
 
   return (
     <Card className="mt-6 space-y-4 p-4">
-      <div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div>
         <p className="text-sm font-medium">Críticas do ROA</p>
         <p className="text-xs text-muted-foreground">Rodam sobre todas as linhas ao aplicar as regras. Os arquivos ficam só no navegador.</p>
+        </div>
+        <Button type="button" size="sm" variant="outline" aria-expanded={aberto} aria-controls={conteudoId} onClick={() => setAberto(!aberto)}>
+          {aberto ? "Reduzir" : "Maximizar"}
+        </Button>
       </div>
+      <div id={conteudoId} hidden={!aberto} className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-xs">Origem-65 (conciliação C1)
           <Input type="file" accept=".xlsx,.xls,.xlsb,.csv" onChange={(e) => abrir(e.target.files, (f) => setO65(f[0]))} />
@@ -210,6 +218,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
           </li>
         ))}</ul>
       </details>
+      </div>
     </Card>
   );
 }

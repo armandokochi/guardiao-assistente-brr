@@ -10,7 +10,7 @@ import { criticasRoa, type OpcoesCriticasRoa } from "@/lib/criticas-roa";
 const fonte = { arquivo: "movimento.xlsx", colunas: ["chave_primaria", "dsccpm_his_lct", "outro"], linhas: [{ chave_primaria: "ABC", dsccpm_his_lct: "NAT.182" }] };
 const colunas = ["IDE_RO_ANALITICO", "CD_ODI", "CD_SUBODI", "DT_LCMTO", "VL_TOT", "TXT_DOC"];
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
-function tela(fontes = [fonte]) { const onChange = vi.fn(); const q = new QueryClient({ defaultOptions: { queries: { retry: false } } }); render(<QueryClientProvider client={q}><CriticasRoa layoutId="c81e3d97-1e5b-44ef-9d7d-4d5d1b5d1e82" aba="ROA" colunas={colunas} fontes={fontes} onChange={onChange} resultado={null} /></QueryClientProvider>); return onChange; }
+function tela(fontes = [fonte], abrir = true) { const onChange = vi.fn(); const q = new QueryClient({ defaultOptions: { queries: { retry: false } } }); render(<QueryClientProvider client={q}><CriticasRoa layoutId="c81e3d97-1e5b-44ef-9d7d-4d5d1b5d1e82" aba="ROA" colunas={colunas} fontes={fontes} onChange={onChange} resultado={null} /></QueryClientProvider>); if (abrir) fireEvent.click(screen.getByRole("button", { name: "Maximizar" })); return onChange; }
 describe("Referências das críticas: reconhecimento e Salvar explícito", () => {
   it("reutiliza os cabeçalhos do passo 2 na C10 sem segundo envio", async () => {
     const cb = tela();
@@ -30,6 +30,7 @@ describe("Referências das críticas: reconhecimento e Salvar explícito", () =>
     const q = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const vista = (fontes: typeof fonte[]) => <QueryClientProvider client={q}><CriticasRoa layoutId={null} aba="ROA" colunas={colunas} fontes={fontes} onChange={onChange} resultado={null} arquivosIgnorados={["origem-51.xlsx"]} /></QueryClientProvider>;
     const r = render(vista([fonte]));
+    fireEvent.click(screen.getByRole("button", { name: "Maximizar" }));
     await waitFor(() => expect(onChange.mock.calls.at(-1)?.[0]).toHaveProperty("arquivosRecebidos"));
     r.rerender(vista([{ ...fonte, colunas: ["NOVA"] }]));
     await waitFor(() => expect(onChange.mock.calls.at(-1)?.[0]).toMatchObject({ arquivosRecebidos: [{ arquivo: fonte.arquivo, colunas: ["NOVA"] }] }));
@@ -59,6 +60,28 @@ describe("Referências das críticas: reconhecimento e Salvar explícito", () =>
     await waitFor(() => expect((cb.mock.calls.at(-1)?.[0] as OpcoesCriticasRoa).movimento).toEqual(outra));
     expect(salvarConfigCriticas).not.toHaveBeenCalled();
   });
+});
+it("começa reduzido, mantém efeitos e preserva edições ao reduzir e maximizar", async () => {
+  const cb = tela([fonte], false);
+  const maximizar = screen.getByRole("button", { name: "Maximizar" });
+  expect(maximizar).toHaveAttribute("aria-expanded", "false");
+  const conteudo = document.getElementById(maximizar.getAttribute("aria-controls")!);
+  expect(conteudo).not.toBeVisible();
+  await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ movimento: fonte }));
+  expect(screen.queryByRole("region", { name: "Arquivos DE recebidos (C10)" })).not.toBeInTheDocument();
+  fireEvent.click(maximizar);
+  const seletor = await screen.findByRole("combobox", { name: "Complemento do movimento (C7)" });
+  fireEvent.change(seletor, { target: { value: "outro" } });
+  await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ referenciasMovimento: { complemento: "outro" } }));
+  fireEvent.click(screen.getByRole("button", { name: "Reduzir" }));
+  expect(conteudo).not.toBeVisible();
+  expect(seletor).toBeInTheDocument();
+  expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ referenciasMovimento: { complemento: "outro" } });
+  fireEvent.click(screen.getByRole("button", { name: "Maximizar" }));
+  expect(seletor).toHaveValue("outro");
+  expect(conteudo).toBeVisible();
+  expect(screen.getByText("Catálogo das críticas do ROA")).toBeVisible();
+  expect(salvarConfigCriticas).not.toHaveBeenCalled();
 });
 it("ROA não oferece catálogo ou seletores de encerramento C8", async () => {
   tela();
