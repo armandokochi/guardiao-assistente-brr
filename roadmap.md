@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Seleção inicial de Origem-65 e Cadastro de materiais no Passo 5: única base compatível, escolhas manuais e Nenhuma preservadas; 26 testes passaram, incluindo pacote oficial (gabarito 100%, 32/32). Sem cadastro ou salvamento real.
 - [x] Modelos Origem-65 e Materiais: leitura real de 1.866 e 102.739 registros sem cortes, seleção compatível C1/C5 e revisão manual; Chromium conferiu Materiais, sem cadastro real.
 - [x] Bases comparativas grandes: partes privadas de 2.000 registros, hash/contagem, recibos privados e CAS com histórico atômico; envio/reabertura simulados no Chromium, testes de integridade e pacote oficial idêntico (gabarito 100%, 32/32). Nenhuma base real salva nesta sessão.
 - [x] Materiais: publicação sem cópia e busca aproximada aplicadas; 1.024 testes passaram/1 pulado na suíte e 32 testes finais direcionados passaram. Navegador com serviços simulados; índice real usado em consulta de 409 ms. Os 572 blocos e 28.591 trechos reais permanecem intactos; publicação real aguarda o clique de Luis em Retomar, sem nova IA.

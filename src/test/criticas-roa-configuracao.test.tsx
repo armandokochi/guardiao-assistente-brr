@@ -135,11 +135,8 @@ it("usa as tabelas escolhidas na C1/C5, sem truncar valores, editar o cadastro o
   const origemSelect = await screen.findByRole("combobox", { name: "Origem-65 (conciliação C1)" });
   const materiaisSelect = screen.getByRole("combobox", { name: "Cadastro de materiais (C5)" });
   await waitFor(() => expect(origemSelect).toHaveTextContent("Origem-65 (v2) · 2 linhas"));
-  expect(origemSelect).toHaveValue("");
-  expect(materiaisSelect).toHaveValue("");
-  expect((cb.mock.calls.at(-1)?.[0] as OpcoesCriticasRoa).origem65).toBeUndefined();
-  fireEvent.change(origemSelect, { target: { value: origem.id } });
-  fireEvent.change(materiaisSelect, { target: { value: materiais.id } });
+  await waitFor(() => expect(origemSelect).toHaveValue(origem.id));
+  expect(materiaisSelect).toHaveValue(materiais.id);
   await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ origem65: { arquivo: "Origem-65 (v2)", linhas: origem.linhas.map(l => l.valores) }, materiais: { arquivo: "Materiais (v3)", linhas: materiais.linhas.map(l => l.valores) } }));
   const op = cb.mock.calls.at(-1)![0] as OpcoesCriticasRoa;
   const linhas = [{ IDE_RO_ANALITICO: 1, CD_ODI: "926", CD_SUBODI: "926-399", VL_TOT: 30, COD_ITEM: "151", CD_NG: "1", DT_LCMTO: "2026-12-01", TXT_DOC: "A" }];
@@ -160,5 +157,25 @@ it("usa as tabelas escolhidas na C1/C5, sem truncar valores, editar o cadastro o
   fireEvent.change(materiaisSelect, { target: { value: "" } });
   await waitFor(() => expect((cb.mock.calls.at(-1)?.[0] as OpcoesCriticasRoa).materiais).toBeUndefined());
   expect(JSON.stringify(bases)).toBe(antes);
+  expect(salvarConfigCriticas).not.toHaveBeenCalled();
+});
+
+it("não seleciona a primeira base quando há mais de uma compatível e preserva a escolha manual", async () => {
+  const origem = { ...tabelaReferencia("origem65", [{ codreg_ano: "926", numobra: "399", vallct_lct: -30 }], "Origem"), id: "origem", versao: 1, atualizadoPor: "Equipe", motivo: "Cadastro", updatedAt: "" };
+  const material = { ...tabelaReferencia("materiais", [{ codmat: "001" }], "Materiais"), id: "material", versao: 1, atualizadoPor: "Equipe", motivo: "Cadastro", updatedAt: "" };
+  vi.mocked(listarTabelasDominio).mockResolvedValueOnce([origem, { ...origem, id: "outra-origem" }, material, { ...material, id: "outro-material" }]);
+  const cb = tela();
+  const origemSelect = screen.getByRole("combobox", { name: "Origem-65 (conciliação C1)" });
+  const materialSelect = screen.getByRole("combobox", { name: "Cadastro de materiais (C5)" });
+  await waitFor(() => expect(origemSelect.querySelectorAll("option")).toHaveLength(3));
+  expect(origemSelect).toHaveValue("");
+  expect(materialSelect).toHaveValue("");
+  fireEvent.change(origemSelect, { target: { value: "outra-origem" } });
+  fireEvent.change(materialSelect, { target: { value: "outro-material" } });
+  await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ origem65: { linhas: origem.linhas.map(l => l.valores) }, materiais: { linhas: material.linhas.map(l => l.valores) } }));
+  fireEvent.click(screen.getByRole("button", { name: "Reduzir" }));
+  fireEvent.click(screen.getByRole("button", { name: "Maximizar" }));
+  expect(origemSelect).toHaveValue("outra-origem");
+  expect(materialSelect).toHaveValue("outro-material");
   expect(salvarConfigCriticas).not.toHaveBeenCalled();
 });

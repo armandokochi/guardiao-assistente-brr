@@ -43,8 +43,13 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
   const salvar = useServerFn(salvarConfigCriticas);
   const tabelas = useQuery({ queryKey: ["tabelas-dominio"], queryFn: () => listar(), retry: false });
   const cfg = useQuery({ queryKey: ["config-criticas", layoutId, aba], queryFn: () => obter({ data: { layoutId: layoutId!, aba, colunas } }), enabled: !!layoutId, retry: false });
-  const [origem65Id, setOrigem65Id] = useState("");
-  const [materiaisId, setMateriaisId] = useState("");
+  // null indica que a equipe ainda não escolheu; "" preserva a opção manual Nenhuma.
+  const [origem65Escolha, setOrigem65Id] = useState<string | null>(null);
+  const [materiaisEscolha, setMateriaisId] = useState<string | null>(null);
+  const origensCompativeis = tabelas.data?.filter(t => compativelOrigem65(t)) ?? [];
+  const materiaisCompativeis = tabelas.data?.filter(compativelMateriais) ?? [];
+  const origem65Id = origem65Escolha ?? (origensCompativeis.length === 1 ? origensCompativeis[0]!.id : "");
+  const materiaisId = materiaisEscolha ?? (materiaisCompativeis.length === 1 ? materiaisCompativeis[0]!.id : "");
   const origemSelecionada = tabelas.data?.find(t => t.id === origem65Id);
   const materialSelecionado = tabelas.data?.find(t => t.id === materiaisId);
   const origemPartes = useQuery({ queryKey: ["dominio-partes", origemSelecionada?.id, origemSelecionada?.versao], enabled: !!origemSelecionada?.referenciaPartes, retry: false, gcTime: 0, queryFn: async () => carregarPartesDominio(origemSelecionada!, await obterPartes({ data: { id: origemSelecionada!.id, versao: origemSelecionada!.versao } })) });
