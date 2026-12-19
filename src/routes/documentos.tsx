@@ -14,8 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Cabecalho } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { useDocumentos } from "@/components/SeletorDocumentos";
-import { buscarVersaoOficial, decidirSubstituicao, excluirDocumento, obterDocumento, prepararEnvioDocumento, salvarDocumento } from "@/lib/documentos.functions";
-import { MAX_ARQUIVO_DOCUMENTO, validarTextoDocumento, LIMITE_INTEGRAL, SITES_OFICIAIS_PADRAO, TIPOS_DOCUMENTO, type Busca, type DocumentoResumo } from "@/lib/documentos";
+import { buscarVersaoOficial, decidirSubstituicao, excluirDocumento, obterDocumento, prepararEnvioDocumento, salvarDocumento, iniciarIndexacaoDocumento, prepararBlocoDocumento, executarBlocoDocumento, listarIndexacoesDocumento, retomarIndexacaoDocumento } from "@/lib/documentos.functions";
+import { MAX_ARQUIVO_DOCUMENTO, blocoDocumento, totalBlocosDocumento, validarTextoDocumento, LIMITE_INTEGRAL, SITES_OFICIAIS_PADRAO, TIPOS_DOCUMENTO, type Busca, type DocumentoResumo } from "@/lib/documentos";
 import { extrairTexto } from "@/lib/extrair-texto";
 
 export const Route = createFileRoute("/documentos")({
@@ -45,6 +45,26 @@ function Documentos() {
   const preparar = useServerFn(prepararEnvioDocumento);
   const salvar = useServerFn(salvarDocumento);
   const excluir = useServerFn(excluirDocumento);
+  const iniciar = useServerFn(iniciarIndexacaoDocumento);
+  const assinar = useServerFn(prepararBlocoDocumento);
+  const executar = useServerFn(executarBlocoDocumento);
+  const retomar = useServerFn(retomarIndexacaoDocumento);
+  const listarPendentes = useServerFn(listarIndexacoesDocumento);
+  const pendentes = useQuery({ queryKey: ["documentos-indexacoes"], queryFn: () => listarPendentes() });
+  async function indexar(id: string) {
+    for (let chamadas = 0; chamadas < 668; chamadas++) {
+      const r = await executar({ data: { id } });
+      setAndamento(`Indexando texto: ${r.concluido} de ${r.total} blocos concluídos…`);
+      if (r.pronto) return { id: r.id };
+    }
+    throw new Error("Limite de blocos atingido. Retome a indexação.");
+  }
+  const mRetomar = useMutation({
+    mutationFn: async (id: string) => { await retomar({ data: { id } }); return indexar(id); },
+    onSuccess: () => { toast.success("Documento indexado e disponível."); setForm(VAZIO); setArquivo(null); qc.invalidateQueries({ queryKey: ["documentos"] }); },
+    onError: e => avisarErro(e instanceof Error ? e.message : "Falha na retomada."),
+    onSettled: () => { setAndamento(""); qc.invalidateQueries({ queryKey: ["documentos-indexacoes"] }); },
+  });
 
   const mSalvar = useMutation({
     mutationFn: async () => {
@@ -66,12 +86,30 @@ function Documentos() {
         arq = { ...meta, path: envio.path };
       } else if (!form.id) throw new Error("Escolha o arquivo do documento.");
       const n = (v: string) => v.trim() || null;
-      setAndamento("Salvando e indexando documento…");
+      const metadados = { id: form.id, nome: form.nome, tipo: form.tipo, orgao: n(form.orgao), versao: n(form.versao), data_publicacao: n(form.data_publicacao), url_origem: n(form.url_origem) };
+      if (texto !== undefined && arq) {
+        const total = totalBlocosDocumento(texto.length);
+        const hashes: string[] = [];
+        for (let bloco = 0; bloco < total; bloco++) {
+          const bytes = new TextEncoder().encode(JSON.stringify(blocoDocumento(texto, bloco)));
+          hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), n => n.toString(16).padStart(2, "0")).join(""));
+        }
+        const job = await iniciar({ data: { ...metadados, arquivoEnviado: arq, caracteres: texto.length, hashes } });
+        for (let bloco = 0; bloco < total; bloco++) {
+          setAndamento(`Enviando texto integral: bloco ${bloco + 1} de ${total}…`);
+          const envio = await assinar({ data: { id: job.id, bloco } });
+          const resposta = await fetch(envio.url, { method: "PUT", headers: { "content-type": "application/json", "x-upsert": "false" }, body: JSON.stringify(blocoDocumento(texto, bloco)) });
+          if (!resposta.ok) throw new Error("Falha no envio do texto. O documento atual permanece intacto; reenvie o arquivo.");
+        }
+        texto = undefined;
+        return indexar(job.id);
+      }
+      setAndamento("Salvando documento…");
       return salvar({ data: { id: form.id, nome: form.nome, tipo: form.tipo, orgao: n(form.orgao), versao: n(form.versao), data_publicacao: n(form.data_publicacao), url_origem: n(form.url_origem), texto, arquivoEnviado: arq } });
     },
     onSuccess: () => { toast.success(form.id ? "Documento atualizado." : "Documento cadastrado e indexado."); setForm(VAZIO); setArquivo(null); qc.invalidateQueries({ queryKey: ["documentos"] }); if (form.id) qc.invalidateQueries({ queryKey: ["documento", form.id] }); },
     onError: (e) => avisarErro(e instanceof Error ? e.message : "Erro ao salvar"),
-    onSettled: () => setAndamento(""),
+    onSettled: () => { setAndamento(""); qc.invalidateQueries({ queryKey: ["documentos-indexacoes"] }); },
   });
 
   const mExcluir = useMutation({
@@ -99,13 +137,22 @@ function Documentos() {
           <div className="space-y-1"><p className="text-xs font-medium text-muted-foreground">Arquivo {form.id && "(opcional: substitui o texto)"}</p><Input aria-label="Arquivo" type="file" accept=".pdf,.docx,.xlsx,.xls,.xlsb,.csv,.txt,.md" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} /></div>
         </div>
         <div className="mt-4 flex gap-2">
-          <Button onClick={() => mSalvar.mutate()} disabled={mSalvar.isPending}>{mSalvar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {form.id ? "Salvar alterações" : "Cadastrar documento"}</Button>
-          {form.id && <Button variant="outline" disabled={mSalvar.isPending} onClick={() => { setForm(VAZIO); setArquivo(null); }}><X className="h-4 w-4" /> Cancelar</Button>}
+          <Button onClick={() => mSalvar.mutate()} disabled={mSalvar.isPending || mRetomar.isPending}>{mSalvar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {form.id ? "Salvar alterações" : "Cadastrar documento"}</Button>
+          {form.id && <Button variant="outline" disabled={mSalvar.isPending || mRetomar.isPending} onClick={() => { setForm(VAZIO); setArquivo(null); }}><X className="h-4 w-4" /> Cancelar</Button>}
         </div>
-        {mSalvar.isPending && <p role="status" className="mt-3 text-sm text-muted-foreground">{andamento}</p>}
-        <p className="mt-3 text-xs text-muted-foreground">PDF, Word (.docx), Excel, CSV ou texto, até 50 MB. Limite separado: 5 milhões de caracteres extraídos, sem corte automático. PDFs digitalizados como imagem não têm texto legível.</p>
+        {(mSalvar.isPending || mRetomar.isPending) && <p role="status" className="mt-3 text-sm text-muted-foreground">{andamento}</p>}
+        <p className="mt-3 text-xs text-muted-foreground">PDF, Word (.docx), Excel, CSV ou texto, até 50 MB. Limite separado: 60 milhões de caracteres extraídos, sem corte automático. O texto integral é enviado privadamente e indexado em blocos; só fica disponível ao concluir. A indexação usa IA e pode levar vários minutos e consumir créditos. PDFs digitalizados como imagem não têm texto legível.</p>
       </Card>
 
+      {!!pendentes.data?.length && <Card className="mt-6 space-y-3 p-4">
+        <p className="text-sm font-medium">Indexações pendentes</p>
+        <p className="text-xs text-muted-foreground">Fechar a página interrompe os próximos blocos. A versão anterior continua disponível. Retomar pode repetir a cobrança de um pedido cuja resposta se perdeu; blocos registrados não são repetidos.</p>
+        {pendentes.data.map(j => <div key={j.id} className="space-y-1">
+          <p className="text-sm">{j.nome} · {j.concluido}/{j.total} blocos · {j.status}</p>
+          {j.erro && <p className="text-xs text-destructive">{j.erro}</p>}
+          <Button variant="outline" disabled={mSalvar.isPending || mRetomar.isPending} onClick={() => mRetomar.mutate(j.id)}>Retomar indexação de {j.nome}</Button>
+        </div>)}
+      </Card>}
       <Card className="mt-6 p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 p-4">
           <p className="text-sm font-medium">{docs.length} documento(s)</p>
@@ -187,6 +234,7 @@ function PainelVersoes({ doc, onClose }: { doc: DocumentoResumo; onClose: () => 
         {det.data && (
           <details>
             <summary className="cursor-pointer text-sm font-medium">Texto extraído ({doc.caracteres.toLocaleString("pt-BR")} caracteres)</summary>
+            <p className="mt-2 text-xs text-muted-foreground">Exibição limitada aos primeiros 100 mil caracteres; documentos grandes mostram uma amostra dos trechos indexados. A indexação cobre o texto integral.</p>
             <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded bg-muted p-3 text-xs">{det.data.texto}</pre>
           </details>
         )}

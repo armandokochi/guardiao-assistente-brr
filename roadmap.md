@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Documento integral de materiais: 51.463.289 caracteres / 572 blocos / 28.591 trechos, cobertura local sem cortes; navegador com arquivo real e serviços simulados (envio/falha/retomada); publicação/histórico/CAS e aceite oficial testados em PostgreSQL isolado; sem envio ou indexação paga do arquivo real nesta sessão.
 - [x] Documentos contábeis: até 50 MB com envio privado direto; limites/autoria/cadastro/substituição testados; 982 testes passaram e 1 pulado; mensagens conferidas no navegador. Sem envio real ou indexação de arquivo do usuário nesta sessão.
 - [x] Entregas Aneel sempre visível, inclusive com escolhas antigas; 27 testes relacionados passaram e menu/acesso conferidos no navegador local; suíte completa interrompida pelo ambiente
 - [x] Exibição de telas: acesso somente dentro de Entregas Aneel, incluindo quando Entregas estiver oculta; navegação conferida no navegador local, configurações preservadas

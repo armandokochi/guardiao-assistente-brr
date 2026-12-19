@@ -425,6 +425,91 @@ export type Database = {
           },
         ]
       }
+      documento_indexacao_trechos: {
+        Row: {
+          conteudo: string
+          embedding: string
+          indexacao_id: string
+          ordem: number
+        }
+        ComputedFields: never
+        Insert: {
+          conteudo: string
+          embedding: string
+          indexacao_id: string
+          ordem: number
+        }
+        Update: {
+          conteudo?: string
+          embedding?: string
+          indexacao_id?: string
+          ordem?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documento_indexacao_trechos_indexacao_id_fkey"
+            columns: ["indexacao_id"]
+            isOneToOne: false
+            referencedRelation: "documento_indexacoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documento_indexacoes: {
+        Row: {
+          caracteres: number
+          concluido: number
+          created_at: string
+          documento_id: string
+          erro: string | null
+          esperada: string | null
+          id: string
+          lease: string | null
+          lease_em: string | null
+          meta: NonNullable<Json>
+          partes: NonNullable<Json>
+          status: string
+          substitui: boolean
+          total: number
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          caracteres: number
+          concluido?: number
+          created_at?: string
+          documento_id: string
+          erro?: string | null
+          esperada?: string | null
+          id?: string
+          lease?: string | null
+          lease_em?: string | null
+          meta: NonNullable<Json>
+          partes: NonNullable<Json>
+          status?: string
+          substitui: boolean
+          total: number
+          usuario_id: string
+        }
+        Update: {
+          caracteres?: number
+          concluido?: number
+          created_at?: string
+          documento_id?: string
+          erro?: string | null
+          esperada?: string | null
+          id?: string
+          lease?: string | null
+          lease_em?: string | null
+          meta?: NonNullable<Json>
+          partes?: NonNullable<Json>
+          status?: string
+          substitui?: boolean
+          total?: number
+          usuario_id?: string
+        }
+        Relationships: []
+      }
       documento_trechos: {
         Row: {
           conteudo: string
@@ -467,6 +552,7 @@ export type Database = {
           id: string
           substituido_por: string | null
           texto: string
+          texto_path: string | null
           url_origem: string | null
           versao: string | null
         }
@@ -479,6 +565,7 @@ export type Database = {
           id?: string
           substituido_por?: string | null
           texto?: string
+          texto_path?: string | null
           url_origem?: string | null
           versao?: string | null
         }
@@ -490,6 +577,7 @@ export type Database = {
           id?: string
           substituido_por?: string | null
           texto?: string
+          texto_path?: string | null
           url_origem?: string | null
           versao?: string | null
         }
@@ -517,6 +605,7 @@ export type Database = {
           padroes_processos: string[]
           padroes_versao: number
           texto: string
+          texto_path: string | null
           tipo: string
           updated_at: string
           url_origem: string | null
@@ -536,6 +625,7 @@ export type Database = {
           padroes_processos?: string[]
           padroes_versao?: number
           texto?: string
+          texto_path?: string | null
           tipo?: string
           updated_at?: string
           url_origem?: string | null
@@ -554,6 +644,7 @@ export type Database = {
           padroes_processos?: string[]
           padroes_versao?: number
           texto?: string
+          texto_path?: string | null
           tipo?: string
           updated_at?: string
           url_origem?: string | null
@@ -1339,6 +1430,15 @@ export type Database = {
         Args: { p_evidencia: Json }
         Returns: boolean
       }
+      confirmar_bloco_documento: {
+        Args: {
+          p_bloco: number
+          p_id: string
+          p_lease: string
+          p_trechos: Json
+        }
+        Returns: boolean
+      }
       confirmar_correcao_aneel: {
         Args: {
           p_aceitar: boolean
@@ -1350,6 +1450,14 @@ export type Database = {
           p_valor: Json
         }
         Returns: boolean
+      }
+      documento_comprimento_utf16: {
+        Args: { p_texto: string }
+        Returns: number
+      }
+      publicar_documento_indexado: {
+        Args: { p_id: string; p_texto?: string; p_usuario: string }
+        Returns: string
       }
       retornar_versao_perfil_registrada: {
         Args: {

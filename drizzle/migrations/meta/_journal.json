@@ -239,6 +239,27 @@
       "when": 1797643337880,
       "tag": "0033_passos_formatacao_ocultos",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797679447406,
+      "tag": "0034_documentos_indexacao_em_blocos",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797679709856,
+      "tag": "0035_documentos_publicacao_unicode",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797679960478,
+      "tag": "0036_documentos_aceite_oficial_atomico",
+      "breakpoints": true
     }
   ]
 }

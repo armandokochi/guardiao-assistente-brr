@@ -1,6 +1,6 @@
 import { generateEmbeddings } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { envioDocumentoSchema, validarArquivoEnviado, consultaBusca, dividirTrechos, modoContexto, urlOficial, type Busca, type Candidato, type ResultadoBusca } from "./documentos";
+import { envioDocumentoSchema, validarArquivoEnviado, consultaBusca, modoContexto, urlOficial, type Busca, type Candidato, type ResultadoBusca } from "./documentos";
 import { perguntarIA } from "./ai.server";
 
 const MODELO_EMBEDDING = "google/gemini-embedding-2" as const;
@@ -18,19 +18,6 @@ async function embed(textos: string[]): Promise<number[][]> {
     }
   }
   return out;
-}
-
-export async function indexarDocumento(id: string, texto: string) {
-  const db = supabaseAdmin;
-  await db.from("documento_trechos").delete().eq("documento_id", id);
-  const trechos = dividirTrechos(texto);
-  if (!trechos.length) return;
-  const vetores = await embed(trechos);
-  for (let i = 0; i < trechos.length; i += 100) {
-    const lote = trechos.slice(i, i + 100).map((conteudo, j) => ({ documento_id: id, ordem: i + j, conteudo, embedding: JSON.stringify(vetores[i + j]) }));
-    const { error } = await db.from("documento_trechos").insert(lote);
-    if (error) throw new Error(`Falha ao indexar: ${error.message}`);
-  }
 }
 
 /** Autoriza um único caminho novo e privado; o arquivo não passa pelo servidor da aplicação. */
@@ -70,13 +57,16 @@ export async function linkArquivo(path: string) {
 /** Monta o contexto documental: inteiro quando cabe, senão os trechos mais próximos da pergunta. */
 export async function contextoDocumentos(ids: string[], pergunta: string) {
   if (!ids.length) return { texto: "", modo: "nenhum" as const };
-  const { data, error } = await supabaseAdmin.from("documentos").select("id,nome,tipo,orgao,versao,data_publicacao,texto,caracteres").in("id", ids);
+  const { data, error } = await supabaseAdmin.from("documentos").select("id,nome,tipo,orgao,versao,data_publicacao,caracteres").in("id", ids);
   if (error) throw new Error("Não foi possível carregar os documentos.");
   const docs = data ?? [];
   const total = docs.reduce((n, d) => n + d.caracteres, 0);
   const cab = (d: (typeof docs)[number]) => `### Documento: ${d.nome} (${d.tipo}${d.orgao ? `, ${d.orgao}` : ""}${d.versao ? `, versão ${d.versao}` : ""}${d.data_publicacao ? `, ${d.data_publicacao}` : ""})`;
   if (modoContexto(total) === "integral") {
-    return { modo: "integral" as const, texto: docs.map((d) => `${cab(d)}\n${d.texto}`).join("\n\n") };
+    const { data: integrais, error: falha } = await supabaseAdmin.from("documentos").select("id,texto").in("id", ids);
+    if (falha) throw new Error("Não foi possível carregar o texto integral.");
+    const textos = new Map((integrais ?? []).map(d => [d.id, d.texto]));
+    return { modo: "integral" as const, texto: docs.map((d) => `${cab(d)}\n${textos.get(d.id) ?? ""}`).join("\n\n") };
   }
   const [vetor] = await embed([pergunta.slice(0, 8000)]);
   const { data: trechos, error: e2 } = await supabaseAdmin.rpc("buscar_trechos", { consulta: JSON.stringify(vetor), ids, limite: 60 });
@@ -151,15 +141,11 @@ export async function decidirBusca(buscaId: string, aceitar: boolean, usuario: s
     const sc = await firecrawl<{ data?: { markdown?: string } }>("/scrape", { url: cand.url, formats: ["markdown"], onlyMainContent: true });
     const texto = sc.data?.markdown?.trim();
     if (!texto) throw new Error("Não foi possível baixar o conteúdo da nova versão.");
-    const { data: atual } = await supabaseAdmin.from("documentos").select("*").eq("id", b.documento_id).single();
+    const { data: atual } = await supabaseAdmin.from("documentos").select("id,nome,tipo,orgao,versao,data_publicacao,url_origem").eq("id", b.documento_id).single();
     if (!atual) throw new Error("Documento não encontrado.");
-    await supabaseAdmin.from("documento_versoes").insert({ documento_id: atual.id, versao: atual.versao, data_publicacao: atual.data_publicacao, url_origem: atual.url_origem, arquivo_path: atual.arquivo_path, texto: atual.texto, substituido_por: usuario });
-    const { error: e3 } = await supabaseAdmin.from("documentos").update({
-      texto, caracteres: texto.length, url_origem: cand.url, versao: cand.versao ?? atual.versao,
-      data_publicacao: cand.data_publicacao ?? atual.data_publicacao, arquivo_path: null, arquivo_nome: null, updated_at: new Date().toISOString(),
-    }).eq("id", atual.id);
-    if (e3) throw new Error("Falha ao substituir o documento.");
-    await indexarDocumento(atual.id, texto);
+    const { publicarTextoLegado } = await import("./documentos-indexacao.server");
+    await publicarTextoLegado(usuario, { ...atual, buscaId, url_origem: cand.url, versao: cand.versao ?? atual.versao, data_publicacao: cand.data_publicacao ?? atual.data_publicacao }, texto, atual.id);
+    return;
   }
   await supabaseAdmin.from("documento_buscas").update({ status: aceitar ? "aceita" : "recusada", decidido_por: usuario, decidido_em: new Date().toISOString() }).eq("id", buscaId);
 }

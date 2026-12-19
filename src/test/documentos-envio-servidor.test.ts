@@ -11,7 +11,7 @@ vi.mock('@/lib/auth.server', () => ({ getSessionUser: mock.usuario }));
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { storage: { from: () => ({ createSignedUploadUrl: mock.assinar, list: mock.listar }) }, from: mock.from } }));
 vi.mock('@/lib/ai.server', () => ({ perguntarIA: vi.fn() }));
 import { conferirArquivoDocumento } from '@/lib/documentos.server';
-import { prepararEnvioDocumento, salvarDocumento } from '@/lib/documentos.functions';
+import { prepararEnvioDocumento, salvarDocumento, iniciarIndexacaoDocumento, prepararBlocoDocumento, executarBlocoDocumento, retomarIndexacaoDocumento, listarIndexacoesDocumento } from '@/lib/documentos.functions';
 const userId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
 const path = `envios/${userId}/bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb/original`;
 const meta = { nome: 'Materiais', tipo: '', tamanho: 11 * 1024 * 1024 };
@@ -32,6 +32,15 @@ describe('verificação do envio privado no servidor', () => {
     await expect(prepararEnvioDocumento({ data: meta })).rejects.toThrow('Acesso restrito');
     await expect(salvarDocumento({ data: { nome: 'A', tipo: 'Outro', orgao: null, versao: null, data_publicacao: null, url_origem: null } })).rejects.toThrow('Acesso restrito');
     expect(mock.assinar).not.toHaveBeenCalled(); expect(mock.from).not.toHaveBeenCalled();
+  });
+  it('protege todos os novos caminhos de indexação antes de acessar dados privados', async () => {
+    mock.usuario.mockResolvedValue(null);
+    await expect(iniciarIndexacaoDocumento({ data: { nome: 'A', tipo: 'Outro', orgao: null, versao: null, data_publicacao: null, url_origem: null, arquivoEnviado: { ...meta, path }, caracteres: 1, hashes: ['a'.repeat(64)] } })).rejects.toThrow('Acesso restrito');
+    await expect(prepararBlocoDocumento({ data: { id: userId, bloco: 0 } })).rejects.toThrow('Acesso restrito');
+    await expect(executarBlocoDocumento({ data: { id: userId } })).rejects.toThrow('Acesso restrito');
+    await expect(retomarIndexacaoDocumento({ data: { id: userId } })).rejects.toThrow('Acesso restrito');
+    await expect(listarIndexacoesDocumento()).rejects.toThrow('Acesso restrito');
+    expect(mock.from).not.toHaveBeenCalled(); expect(mock.assinar).not.toHaveBeenCalled();
   });
   it('confere tamanho nos metadados sem baixar conteúdo', async () => {
     await expect(conferirArquivoDocumento(userId, { path, tamanho: meta.tamanho })).resolves.toBe(path);

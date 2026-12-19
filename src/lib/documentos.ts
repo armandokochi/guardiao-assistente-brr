@@ -6,7 +6,7 @@ export const SITES_OFICIAIS_PADRAO = ["aneel.gov.br", "gov.br", "planalto.gov.br
 
 /** Limites separados para o arquivo privado e o texto extraído. */
 export const MAX_ARQUIVO_DOCUMENTO = 50 * 1024 * 1024;
-export const MAX_TEXTO_DOCUMENTO = 5_000_000;
+export const MAX_TEXTO_DOCUMENTO = 60_000_000;
 export const envioDocumentoSchema = z.object({
   nome: z.string().min(1).max(300),
   tipo: z.string().max(200),
@@ -17,7 +17,7 @@ export const arquivoEnviadoSchema = envioDocumentoSchema.extend({
 });
 
 export function validarTextoDocumento(texto: string) {
-  if (texto.length > MAX_TEXTO_DOCUMENTO) throw new Error("O texto extraído excede 5 milhões de caracteres. O conteúdo não foi cortado nem enviado.");
+  if (texto.length > MAX_TEXTO_DOCUMENTO) throw new Error("O texto extraído excede 60 milhões de caracteres. O conteúdo não foi cortado nem enviado.");
 }
 
 export function validarArquivoEnviado(path: string, userId: string, tamanho: number, tamanhoReal: number) {
@@ -54,7 +54,7 @@ export const documentoSchema = z.object({
   versao: z.string().trim().max(100).nullable(),
   data_publicacao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   url_origem: z.string().trim().url().max(1000).nullable(),
-  texto: z.string().max(MAX_TEXTO_DOCUMENTO, "O texto extraído excede 5 milhões de caracteres.").optional(),
+  texto: z.string().max(5_000_000, "Use o envio em blocos para textos grandes.").optional(),
   arquivoEnviado: arquivoEnviadoSchema.optional(),
   arquivo: z.object({ nome: z.string().max(300), tipo: z.string().max(200), base64: z.string().max(14_000_000) }).optional(),
 });
@@ -93,3 +93,27 @@ export function consultaBusca(nome: string, orgao: string | null, sites: string[
   const filtro = sites.map((s) => `site:${s}`).join(" OR ");
   return `${nome}${orgao ? ` ${orgao}` : ""} versão vigente (${filtro})`;
 }
+
+/** 50 trechos por chamada; arquivos JSON preservam inclusive pares UTF-16 nas bordas. */
+export const CARACTERES_BLOCO_DOCUMENTO = 90_000;
+export function totalBlocosDocumento(caracteres: number) { return Math.ceil(caracteres / CARACTERES_BLOCO_DOCUMENTO); }
+export function blocoDocumento(texto: string, bloco: number) {
+  return texto.slice(bloco * CARACTERES_BLOCO_DOCUMENTO, (bloco + 1) * CARACTERES_BLOCO_DOCUMENTO + SOBREPOSICAO_TRECHO);
+}
+export function trechosDoBloco(texto: string, caracteres: number, bloco: number) {
+  const restantes = caracteres - bloco * CARACTERES_BLOCO_DOCUMENTO;
+  const esperado = Math.min(CARACTERES_BLOCO_DOCUMENTO + SOBREPOSICAO_TRECHO, restantes);
+  if (restantes <= 0 || texto.length !== esperado) throw new Error("Texto do bloco ausente ou incompleto.");
+  return Array.from({ length: Math.min(50, Math.ceil(restantes / 1800)) }, (_, i) => {
+    let inicio = i * 1800, fim = Math.min(texto.length, inicio + TAMANHO_TRECHO);
+    if (inicio > 0 && /[\uDC00-\uDFFF]/.test(texto.charAt(inicio)) && /[\uD800-\uDBFF]/.test(texto.charAt(inicio - 1))) inicio++;
+    if (fim < texto.length && /[\uDC00-\uDFFF]/.test(texto.charAt(fim)) && /[\uD800-\uDBFF]/.test(texto.charAt(fim - 1))) fim--;
+    return texto.slice(inicio, fim);
+  });
+}
+export const iniciarIndexacaoSchema = documentoSchema.omit({ texto: true, arquivo: true }).extend({
+  arquivoEnviado: arquivoEnviadoSchema,
+  caracteres: z.number().int().min(1).max(MAX_TEXTO_DOCUMENTO),
+  hashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).max(667),
+}).refine(d => d.hashes.length === totalBlocosDocumento(d.caracteres), "Manifesto de texto incompleto.");
+export type IndexacaoDocumento = { id: string; nome: string; concluido: number; total: number; status: string; erro: string | null };
