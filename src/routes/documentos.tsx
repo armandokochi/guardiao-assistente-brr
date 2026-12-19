@@ -14,9 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Cabecalho } from "@/components/Markdown";
 import { Selecao } from "@/components/Selecao";
 import { useDocumentos } from "@/components/SeletorDocumentos";
-import { buscarVersaoOficial, decidirSubstituicao, excluirDocumento, obterDocumento, salvarDocumento } from "@/lib/documentos.functions";
-import { LIMITE_INTEGRAL, SITES_OFICIAIS_PADRAO, TIPOS_DOCUMENTO, type Busca, type DocumentoResumo } from "@/lib/documentos";
-import { extrairTexto, paraBase64 } from "@/lib/extrair-texto";
+import { buscarVersaoOficial, decidirSubstituicao, excluirDocumento, obterDocumento, prepararEnvioDocumento, salvarDocumento } from "@/lib/documentos.functions";
+import { MAX_ARQUIVO_DOCUMENTO, validarTextoDocumento, LIMITE_INTEGRAL, SITES_OFICIAIS_PADRAO, TIPOS_DOCUMENTO, type Busca, type DocumentoResumo } from "@/lib/documentos";
+import { extrairTexto } from "@/lib/extrair-texto";
 
 export const Route = createFileRoute("/documentos")({
   head: () => ({
@@ -34,7 +34,6 @@ export const Route = createFileRoute("/documentos")({
 
 type Form = { id?: string; nome: string; tipo: (typeof TIPOS_DOCUMENTO)[number]; orgao: string; versao: string; data_publicacao: string; url_origem: string };
 const VAZIO: Form = { nome: "", tipo: "Resolução", orgao: "", versao: "", data_publicacao: "", url_origem: "" };
-const MAX_ARQUIVO = 10 * 1024 * 1024;
 
 function Documentos() {
   const qc = useQueryClient();
@@ -42,6 +41,8 @@ function Documentos() {
   const [form, setForm] = useState<Form>(VAZIO);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [aberto, setAberto] = useState<DocumentoResumo | null>(null);
+  const [andamento, setAndamento] = useState("");
+  const preparar = useServerFn(prepararEnvioDocumento);
   const salvar = useServerFn(salvarDocumento);
   const excluir = useServerFn(excluirDocumento);
 
@@ -49,18 +50,28 @@ function Documentos() {
     mutationFn: async () => {
       if (!form.nome.trim()) throw new Error("Informe o nome do documento.");
       let texto: string | undefined;
-      let arq: { nome: string; tipo: string; base64: string } | undefined;
+      let arq: { nome: string; tipo: string; tamanho: number; path: string } | undefined;
       if (arquivo) {
-        if (arquivo.size > MAX_ARQUIVO) throw new Error("Arquivo acima de 10 MB.");
+        if (arquivo.size > MAX_ARQUIVO_DOCUMENTO) throw new Error("Arquivo acima de 50 MB.");
+        setAndamento("Lendo o texto do arquivo…");
         texto = await extrairTexto(arquivo);
         if (!texto.trim()) throw new Error("Não foi possível ler texto do arquivo (PDF digitalizado sem texto?).");
-        arq = { nome: arquivo.name, tipo: arquivo.type, base64: await paraBase64(arquivo) };
+        validarTextoDocumento(texto);
+        setAndamento("Preparando envio privado…");
+        const meta = { nome: arquivo.name, tipo: arquivo.type, tamanho: arquivo.size };
+        const envio = await preparar({ data: meta });
+        setAndamento("Enviando arquivo…");
+        const resposta = await fetch(envio.url, { method: "PUT", headers: { "content-type": arquivo.type || "application/octet-stream", "x-upsert": "false" }, body: arquivo });
+        if (!resposta.ok) throw new Error("Não foi possível concluir o envio privado. O arquivo não foi associado ao documento.");
+        arq = { ...meta, path: envio.path };
       } else if (!form.id) throw new Error("Escolha o arquivo do documento.");
       const n = (v: string) => v.trim() || null;
-      return salvar({ data: { id: form.id, nome: form.nome, tipo: form.tipo, orgao: n(form.orgao), versao: n(form.versao), data_publicacao: n(form.data_publicacao), url_origem: n(form.url_origem), texto, arquivo: arq } });
+      setAndamento("Salvando e indexando documento…");
+      return salvar({ data: { id: form.id, nome: form.nome, tipo: form.tipo, orgao: n(form.orgao), versao: n(form.versao), data_publicacao: n(form.data_publicacao), url_origem: n(form.url_origem), texto, arquivoEnviado: arq } });
     },
-    onSuccess: () => { toast.success(form.id ? "Documento atualizado." : "Documento cadastrado e indexado."); setForm(VAZIO); setArquivo(null); qc.invalidateQueries({ queryKey: ["documentos"] }); },
+    onSuccess: () => { toast.success(form.id ? "Documento atualizado." : "Documento cadastrado e indexado."); setForm(VAZIO); setArquivo(null); qc.invalidateQueries({ queryKey: ["documentos"] }); if (form.id) qc.invalidateQueries({ queryKey: ["documento", form.id] }); },
     onError: (e) => avisarErro(e instanceof Error ? e.message : "Erro ao salvar"),
+    onSettled: () => setAndamento(""),
   });
 
   const mExcluir = useMutation({
@@ -89,9 +100,10 @@ function Documentos() {
         </div>
         <div className="mt-4 flex gap-2">
           <Button onClick={() => mSalvar.mutate()} disabled={mSalvar.isPending}>{mSalvar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {form.id ? "Salvar alterações" : "Cadastrar documento"}</Button>
-          {form.id && <Button variant="outline" onClick={() => setForm(VAZIO)}><X className="h-4 w-4" /> Cancelar</Button>}
+          {form.id && <Button variant="outline" disabled={mSalvar.isPending} onClick={() => { setForm(VAZIO); setArquivo(null); }}><X className="h-4 w-4" /> Cancelar</Button>}
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">PDF, Word (.docx), Excel, CSV ou texto, até 10 MB. PDFs digitalizados como imagem não têm texto legível.</p>
+        {mSalvar.isPending && <p role="status" className="mt-3 text-sm text-muted-foreground">{andamento}</p>}
+        <p className="mt-3 text-xs text-muted-foreground">PDF, Word (.docx), Excel, CSV ou texto, até 50 MB. Limite separado: 5 milhões de caracteres extraídos, sem corte automático. PDFs digitalizados como imagem não têm texto legível.</p>
       </Card>
 
       <Card className="mt-6 p-0">

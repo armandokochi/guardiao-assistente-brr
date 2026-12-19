@@ -55,4 +55,4 @@
 - Formatação C10 reuses step-2 DE headers, excluding ignored empties; Análise checks saved files — no duplicate uploads.
 - ROA audits inspect downloaded CD_NG/CD_CA text — prevents false type acceptance.
 - ResumoConfiguracao collapses mounted fields, starts reduced, keeps counts/profile outside — preserves edits and Apply.
-
+- See src/lib/AGENTS.md.

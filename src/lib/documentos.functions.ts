@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { buscaSchema, documentoSchema, type Busca, type DocumentoResumo } from "./documentos";
+import { buscaSchema, documentoSchema, envioDocumentoSchema, type Busca, type DocumentoResumo } from "./documentos";
 
 async function exigirUsuario() {
   const { getSessionUser } = await import("./auth.server");
@@ -34,12 +34,22 @@ export const obterDocumento = createServerFn({ method: "POST" })
     };
   });
 
+export const prepararEnvioDocumento = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => envioDocumentoSchema.parse(d))
+  .handler(async ({ data }) => {
+    const user = await exigirUsuario();
+    const { prepararArquivoDocumento } = await import("./documentos.server");
+    return prepararArquivoDocumento(user.userId, data);
+  });
+
 export const salvarDocumento = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => documentoSchema.parse(d))
   .handler(async ({ data }) => {
     const user = await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { guardarArquivo, indexarDocumento } = await import("./documentos.server");
+    const { conferirArquivoDocumento, guardarArquivo, indexarDocumento } = await import("./documentos.server");
+    if (data.arquivo && data.arquivoEnviado) throw new Error("Informe apenas um arquivo.");
+    const enviadoPath = data.arquivoEnviado ? await conferirArquivoDocumento(user.userId, data.arquivoEnviado) : null;
     const meta = { nome: data.nome, tipo: data.tipo, orgao: data.orgao, versao: data.versao, data_publicacao: data.data_publicacao, url_origem: data.url_origem, updated_at: new Date().toISOString() };
     let id = data.id;
     if (id) {
@@ -58,6 +68,10 @@ export const salvarDocumento = createServerFn({ method: "POST" })
     if (data.arquivo) {
       const path = await guardarArquivo(id, data.arquivo);
       await supabaseAdmin.from("documentos").update({ arquivo_path: path, arquivo_nome: data.arquivo.nome }).eq("id", id);
+    }
+    if (enviadoPath && data.arquivoEnviado) {
+      const { error } = await supabaseAdmin.from("documentos").update({ arquivo_path: enviadoPath, arquivo_nome: data.arquivoEnviado.nome }).eq("id", id);
+      if (error) throw new Error("Falha ao associar o arquivo ao documento.");
     }
     return { id };
   });

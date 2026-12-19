@@ -4,7 +4,28 @@ export const TIPOS_DOCUMENTO = ["Lei", "Resolução", "Decreto", "Manual / Proce
 
 export const SITES_OFICIAIS_PADRAO = ["aneel.gov.br", "gov.br", "planalto.gov.br", "in.gov.br", "cpc.org.br"];
 
-/** Acima deste total de caracteres, os documentos deixam de ir inteiros e passam a ir por trechos relevantes. */
+/** Limites separados para o arquivo privado e o texto extraído. */
+export const MAX_ARQUIVO_DOCUMENTO = 50 * 1024 * 1024;
+export const MAX_TEXTO_DOCUMENTO = 5_000_000;
+export const envioDocumentoSchema = z.object({
+  nome: z.string().min(1).max(300),
+  tipo: z.string().max(200),
+  tamanho: z.number().int().positive().max(MAX_ARQUIVO_DOCUMENTO, "Arquivo acima de 50 MB."),
+});
+export const arquivoEnviadoSchema = envioDocumentoSchema.extend({
+  path: z.string().regex(/^envios\/[^/]+\/[0-9a-f-]{36}\/original$/),
+});
+
+export function validarTextoDocumento(texto: string) {
+  if (texto.length > MAX_TEXTO_DOCUMENTO) throw new Error("O texto extraído excede 5 milhões de caracteres. O conteúdo não foi cortado nem enviado.");
+}
+
+export function validarArquivoEnviado(path: string, userId: string, tamanho: number, tamanhoReal: number) {
+  if (!path.startsWith(`envios/${userId}/`) || !arquivoEnviadoSchema.shape.path.safeParse(path).success) throw new Error("Envio não autorizado para este usuário.");
+  if (!envioDocumentoSchema.shape.tamanho.safeParse(tamanhoReal).success || tamanhoReal !== tamanho) throw new Error("Arquivo enviado ausente, incompleto ou acima de 50 MB.");
+}
+
+/** Acima deste total de caracteres, o contexto usa trechos relevantes. */
 export const LIMITE_INTEGRAL = 300_000;
 export const TAMANHO_TRECHO = 2000;
 export const SOBREPOSICAO_TRECHO = 200;
@@ -33,7 +54,8 @@ export const documentoSchema = z.object({
   versao: z.string().trim().max(100).nullable(),
   data_publicacao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   url_origem: z.string().trim().url().max(1000).nullable(),
-  texto: z.string().max(5_000_000).optional(),
+  texto: z.string().max(MAX_TEXTO_DOCUMENTO, "O texto extraído excede 5 milhões de caracteres.").optional(),
+  arquivoEnviado: arquivoEnviadoSchema.optional(),
   arquivo: z.object({ nome: z.string().max(300), tipo: z.string().max(200), base64: z.string().max(14_000_000) }).optional(),
 });
 

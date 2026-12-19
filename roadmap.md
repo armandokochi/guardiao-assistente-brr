@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Documentos contábeis: até 50 MB com envio privado direto; limites/autoria/cadastro/substituição testados; 982 testes passaram e 1 pulado; mensagens conferidas no navegador. Sem envio real ou indexação de arquivo do usuário nesta sessão.
 - [x] Entregas Aneel sempre visível, inclusive com escolhas antigas; 27 testes relacionados passaram e menu/acesso conferidos no navegador local; suíte completa interrompida pelo ambiente
 - [x] Exibição de telas: acesso somente dentro de Entregas Aneel, incluindo quando Entregas estiver oculta; navegação conferida no navegador local, configurações preservadas
 - [x] Críticas do ROA começa reduzido; edições e efeitos preservados; 959 testes passaram, 1 pulado; navegador com serviços simulados

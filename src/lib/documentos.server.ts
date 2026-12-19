@@ -1,6 +1,6 @@
 import { generateEmbeddings } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { consultaBusca, dividirTrechos, modoContexto, urlOficial, type Busca, type Candidato, type ResultadoBusca } from "./documentos";
+import { envioDocumentoSchema, validarArquivoEnviado, consultaBusca, dividirTrechos, modoContexto, urlOficial, type Busca, type Candidato, type ResultadoBusca } from "./documentos";
 import { perguntarIA } from "./ai.server";
 
 const MODELO_EMBEDDING = "google/gemini-embedding-2" as const;
@@ -31,6 +31,26 @@ export async function indexarDocumento(id: string, texto: string) {
     const { error } = await db.from("documento_trechos").insert(lote);
     if (error) throw new Error(`Falha ao indexar: ${error.message}`);
   }
+}
+
+/** Autoriza um único caminho novo e privado; o arquivo não passa pelo servidor da aplicação. */
+export async function prepararArquivoDocumento(userId: string, arquivo: { nome: string; tipo: string; tamanho: number }) {
+  envioDocumentoSchema.parse(arquivo);
+  const path = `envios/${userId}/${crypto.randomUUID()}/original`;
+  const { data, error } = await supabaseAdmin.storage.from(BUCKET).createSignedUploadUrl(path);
+  if (error || !data) throw new Error("Não foi possível preparar o envio privado do documento.");
+  return { path, url: data.signedUrl };
+}
+
+/** Confere autoria e tamanho real nos metadados, sem baixar o arquivo inteiro. */
+export async function conferirArquivoDocumento(userId: string, arquivo: { path: string; tamanho: number }) {
+  validarArquivoEnviado(arquivo.path, userId, arquivo.tamanho, arquivo.tamanho);
+  const pasta = arquivo.path.slice(0, arquivo.path.lastIndexOf("/"));
+  const { data, error } = await supabaseAdmin.storage.from(BUCKET).list(pasta, { limit: 2 });
+  const original = data?.find((item) => item.name === "original");
+  if (error || !original) throw new Error("O envio do arquivo não foi concluído. Tente novamente.");
+  validarArquivoEnviado(arquivo.path, userId, arquivo.tamanho, Number(original.metadata?.['size']));
+  return arquivo.path;
 }
 
 export async function guardarArquivo(id: string, arquivo: { nome: string; tipo: string; base64: string }) {
