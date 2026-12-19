@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GRUPOS_MENU } from "@/lib/navegacao";
-import { chaveTela, filtrarMenu, ocultasConhecidas, telaOcultaAtual, telasConfiguraveis, telaVisivel, validarOcultas } from "@/lib/exibicao-telas";
+import { chaveTela, filtrarMenu, ocultasConhecidas, telaOcultaAtual, telasConfiguraveis, telaVisivel, validarOcultas, validarPassosOcultos } from "@/lib/exibicao-telas";
 
 const { user, from, rpc, q } = vi.hoisted(() => {
   const q = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), maybeSingle: vi.fn() };
@@ -96,5 +96,19 @@ describe("Escolha compartilhada pela equipe", () => {
     q.maybeSingle.mockResolvedValue({ data: null, error: null });
     q.limit.mockResolvedValue({ data: [], error: null });
     await expect(lerExibicao()).resolves.toMatchObject({ ocultas: [], versao: 0, eventos: [] });
+  });
+});
+
+
+describe("Passos compartilhados", () => {
+  it("permite apenas 1, 3, 4 e 6, sem duplicar", () => {
+    expect(validarPassosOcultos([6,1,3,4,3])).toEqual([1,3,4,6]);
+    for (const p of [2,5,7,0,8]) expect(() => validarPassosOcultos([p])).toThrow("sempre visíveis");
+  });
+  it("salva passos e telas na mesma versão e recusa os fixos", async () => {
+    user.mockResolvedValue({userId:"u1",displayName:"Luis"}); rpc.mockResolvedValue({data:true,error:null});
+    await expect(salvarExibicao({ocultas:[],versao:4,passosOcultos:[6,1,3,4]})).resolves.toMatchObject({versao:5,passosOcultos:[1,3,4,6]});
+    expect(rpc).toHaveBeenCalledWith("salvar_exibicao_telas_passos", {p_esperada:4,p_ocultas:[],p_passos:[1,3,4,6],p_autor:"Luis",p_user:"u1"});
+    rpc.mockClear(); await expect(salvarExibicao({ocultas:[],versao:4,passosOcultos:[5]})).rejects.toThrow("sempre visíveis"); expect(rpc).not.toHaveBeenCalled();
   });
 });

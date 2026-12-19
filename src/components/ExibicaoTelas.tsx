@@ -17,7 +17,7 @@ export function useExibicaoTelas() {
   const ler = useServerFn(lerExibicaoTelas);
   const hidratado = useHydrated();
   const consulta = useQuery({ queryKey: CHAVE_EXIBICAO, queryFn: () => ler(), retry: false, staleTime: 60_000 });
-  return { consulta, ocultas: hidratado ? consulta.data?.ocultas ?? [] : [] };
+  return { consulta, passosOcultos: hidratado ? consulta.data?.passosOcultos ?? [] : [], ocultas: hidratado ? consulta.data?.ocultas ?? [] : [] };
 }
 
 /** Mostra aviso no lugar de uma tela oculta aberta pelo endereço ou por um botão interno. */

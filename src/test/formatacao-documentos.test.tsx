@@ -1,3 +1,4 @@
+vi.mock("@/components/ExibicaoTelas", () => ({ useExibicaoTelas: () => ({ passosOcultos: [] }) }));
 import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";

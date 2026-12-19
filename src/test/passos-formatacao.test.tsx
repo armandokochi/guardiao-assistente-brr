@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import { passoAtual, passoVisivel, passoLiberado, situacoesPassos, type EntradaPassos } from "@/lib/passos-formatacao";
+import { indicesPassosExibidos, vizinhoExibido, motivoPerfilAutomatico, passoAtual, passoVisivel, passoLiberado, situacoesPassos, type EntradaPassos } from "@/lib/passos-formatacao";
 import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA, MENSAGEM_IA } from "@/components/ConfirmarIA";
 import { coberturaRoa } from "@/components/EntregaEmAndamento";
@@ -126,5 +126,27 @@ describe("Cobertura da aba ROA no Painel", () => {
       { aba: "RCO", created_at: "2026-03-01", cobertura: { total: 10, preenchidas: 1 } },
     ])).toBe(90);
     expect(coberturaRoa([])).toBeNull();
+  });
+});
+
+
+describe("Navegação com passos ocultos", () => {
+  it("mantém números e requisitos: 2 → 5 → 7 e retorno", () => {
+    const indices=indicesPassosExibidos([1,3,4,6]); expect(indices).toEqual([1,4,6]);
+    expect(vizinhoExibido(indices,1,1)).toBe(4); expect(vizinhoExibido(indices,4,1)).toBe(6); expect(vizinhoExibido(indices,6,-1)).toBe(4); expect(vizinhoExibido(indices,1,-1)).toBeUndefined();
+    expect(indicesPassosExibidos([1,3,4,6],[3,6])).toEqual([1,2,4,5,6]);
+  });
+  it("só aplica ROA completo sem substituir configuração e sem risco de memória", () => {
+    const e={roa:true,reconhecido:true,configurados:32,total:32,faltas:0,substitui:false,memoria:true};
+    expect(motivoPerfilAutomatico(e)).toBe("");
+    expect(motivoPerfilAutomatico({...e,configurados:15})).toContain("32 de 32");
+    expect(motivoPerfilAutomatico({...e,faltas:1})).toContain("32 de 32");
+    expect(motivoPerfilAutomatico({...e,substitui:true})).toContain("confirmação");
+    expect(motivoPerfilAutomatico({...e,memoria:false})).toContain("memória");
+    expect(motivoPerfilAutomatico({...e,roa:false})).toContain("exclusiva");
+  });
+  it("os cartões ocultos somem sem renumerar os exibidos", () => {
+    const t=render(<PassosFormatacao situacoes={situacoesPassos(base)} atual={1} exibidos={[1,4,6]}/>);
+    const nav=screen.getByRole("navigation",{name:"Passos da formatação"}); expect(nav.querySelectorAll("li")).toHaveLength(3); expect(nav).not.toHaveTextContent("Configuração (DE × PARA)"); expect(nav).toHaveTextContent("Críticas"); t.unmount();
   });
 });

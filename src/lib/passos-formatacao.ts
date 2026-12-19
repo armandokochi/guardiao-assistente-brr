@@ -66,3 +66,18 @@ export function passoVisivel(sit: SituacaoPasso[], escolhido: number): number {
   while (n > 0 && !passoLiberado(sit, n)) n--;
   return n;
 }
+
+/** Navegação de apresentação; os números e requisitos originais continuam válidos. */
+export function indicesPassosExibidos(ocultos: readonly number[], reexibidos: readonly number[] = []): number[] {
+  return PASSOS.map((_, i) => i).filter(i => !ocultos.includes(i + 1) || reexibidos.includes(i + 1));
+}
+export function vizinhoExibido(indices: readonly number[], atual: number, direcao: -1 | 1): number | undefined {
+  return direcao === 1 ? indices.find(i => i > atual) : [...indices].reverse().find(i => i < atual);
+}
+export function motivoPerfilAutomatico(e: { roa: boolean; reconhecido: boolean; configurados: number; total: number; faltas: number; substitui: boolean; memoria: boolean }): string {
+  if (!e.roa) return "A aplicação automática é exclusiva do padrão ROA. Escolha a configuração desta aba.";
+  if (!e.reconhecido || e.configurados !== 32 || e.total !== 32 || e.faltas) return "O padrão ROA não foi reconhecido completo (32 de 32). Confira arquivos, colunas e domínios no Passo 3.";
+  if (e.substitui) return "A configuração existente exige confirmação antes de substituir campos. Confira o Passo 3.";
+  if (!e.memoria) return "Aplicar o perfil exige uma decisão sobre memória. Confira o Passo 3.";
+  return "";
+}

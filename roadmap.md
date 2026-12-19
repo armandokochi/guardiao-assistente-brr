@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Passos ocultos da Formatação: configuração compartilhada, perfil completo seguro, navegação 2/5/7, TXT_DOC e salvar por clique; 958 testes passaram, 1 pulado; navegador com serviços simulados, sem gravar processamento real
 - [x] Slide 7 da Diretoria v4 atualizado: arquitetura e tabela editáveis, conferidas visualmente; outros onze slides preservados byte a byte
 - [x] Tela Exibição de telas: ocultar/exibir telas para toda a equipe (só exibição), aviso ao abrir tela oculta; conferida no navegador com dados simulados
 - [x] Críticas em blocos no segundo plano (colunas usadas, 20 mil linhas, retorno em blocos) e botão manual “Executar críticas nesta página” após falta de memória

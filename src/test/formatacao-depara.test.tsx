@@ -1,3 +1,5 @@
+const { exibicaoTeste } = vi.hoisted(() => ({ exibicaoTeste: { passosOcultos: [] as number[] } }));
+vi.mock("@/components/ExibicaoTelas", () => ({ useExibicaoTelas: () => exibicaoTeste }));
 import type { Perfil } from "@/lib/perfis";
 import { mudarContexto } from "@/lib/contexto-trabalho";
 import type {EspacoFormatacao} from "@/lib/configuracao-de-para";
@@ -5,6 +7,7 @@ import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/envio-processamento", async (orig) => ({ ...await orig<typeof import("@/lib/envio-processamento")>(), enviarLinhas: vi.fn(async () => ({id:"envio",partes:1})), gerarArquivosLayout: vi.fn(async () => [{bytes:new Uint8Array([1]),nome:"teste.xlsx"}]) }));
 vi.mock("@/lib/validacao-formatacao", async (importOriginal) => { const o = await importOriginal<typeof import("@/lib/validacao-formatacao")>(); return { ...o, validarEmSegundoPlano: vi.fn(), calcularValidacao: vi.fn(o.calcularValidacao) }; });
 vi.mock("@/lib/criticas.functions", () => ({ obterConfigCriticas: vi.fn(async () => ({ config: undefined })), salvarConfigCriticas: vi.fn() }));
 vi.mock("@/lib/dominios.functions", () => ({ listarTabelasDominio: vi.fn(async () => []), listarVersoesDominio: vi.fn(async () => []), salvarTabelaDominio: vi.fn(), importarTabelaDominio: vi.fn(), sugerirLinhasDominio: vi.fn() }));
@@ -20,6 +23,7 @@ vi.mock("@/lib/documentos.functions", () => ({ listarDocumentos: vi.fn() }));
 vi.mock("@/lib/store", () => ({ useDistribuidoras: () => [[]], rotuloDist: () => "" }));
 vi.mock("@/lib/carregar-fontes", () => ({ carregarFontes: vi.fn() }));
 import { sugerirMapeamentoIA, salvarProcessamento } from "@/lib/formatacao.functions";
+import { prepararCopiaEntrega } from "@/lib/entregas.functions";
 import { carregarFontes } from "@/lib/carregar-fontes";
 import { listarPerfis } from "@/lib/perfis.functions";
 import { readFileSync } from "node:fs";
@@ -283,4 +287,71 @@ describe("DE × PARA inicial com IA", () => {
 });
 
 // A confirmação de IA é testada em passos-formatacao.test.tsx; aqui ela já foi aceita nesta sessão.
-beforeEach(() => { vi.mocked(validarEmSegundoPlano).mockImplementation(async (e, progresso) => calcularValidacao(e, progresso)); vi.spyOn(window,"confirm").mockReturnValue(true); window.sessionStorage.setItem("guardiao-ia-confirmada", "1"); });
+beforeEach(() => { exibicaoTeste.passosOcultos = []; vi.mocked(validarEmSegundoPlano).mockImplementation(async (e, progresso) => calcularValidacao(e, progresso)); vi.spyOn(window,"confirm").mockReturnValue(true); window.sessionStorage.setItem("guardiao-ia-confirmada", "1"); });
+
+
+describe("ROA com passos ocultos", () => {
+ async function preparar(ocultos:number[], revisado=false) {
+  exibicaoTeste.passosOcultos=ocultos;
+  const arquivo=(p:string)=>({name:p.split("/").pop()!,arrayBuffer:async()=>Uint8Array.from(readFileSync(join(__dirname,"fixtures",p))).buffer}) as File;
+  const fontes=(await Promise.all(["movimento-obra-odi","materiais","origem-65","origem-86"].map(n=>lerFontes(arquivo(`pacote/DE/${n}.xlsx`))))).flat();
+  const def=acrescentarPoliticaSemValor(definicaoPerfilSchema.parse(origemV4));
+  const layout=await lerLayoutArquivo(arquivo("pacote/PARA/PARA_ROA_TEMPLATE_vazio.xlsx"));
+  const perfil:Perfil={...perfilVigente,nome:"ROA · padrão",aba:"ROA",definicao:def};
+  const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+  client.setQueryData(["layouts-aneel"],[{id:"modelo",atual:true,estrutura:layout}]);
+  client.setQueryData(["entregas-aneel"],[{id:"entrega",layout_id:"modelo",referencia:"2026-12",tipo_laudo:"Mensal",distribuidora:"Empresa"}]);
+  for(const key of ["documentos","processamentos-aneel"]) client.setQueryData([key],[]);
+  client.setQueryData(["perfis-configuracao"],[perfil]);
+  client.setQueryData(["tabelas-dominio"],[{id:"nat",nome:"Natureza x NG/CA",colunasChave:["CODNTZ_LCT"],colunasResultado:["CD_NG","CD_CA"],linhas:[]},{id:"um",nome:"Unidade de Medida",colunasChave:["TUC","TB","A2"],colunasResultado:["UNIDADE"],linhas:[]}]);
+  mudarContexto({distribuidora:"Empresa",entregaId:"entrega",aba:"ROA",passo:1});
+  client.setQueryData(["espaco-formatacao"],{fontes,selecionadas:["ROA"],abaNome:"ROA",dist:"Empresa",entregaId:"entrega",juncao:{base:fontes[0]!.id,ligacoes:[]},mapa:revisado?[{codigo:"TXT_DOC",origem:null,revisado:true,regra:{passos:[{tipo:"constante",valor:"preservar"}]}}]:[],frentePorAba:{},estados:{},estadosFrentes:{}});
+  render(<QueryClientProvider client={client}><Formatacao/></QueryClientProvider>);
+  return client;
+ }
+ it("aplica 32/32, passa de 2 para 5 sem prévia e só salva por clique após revisar altas", async () => {
+  const client=await preparar([1,3,4,6]);
+  await waitFor(()=>expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.mapa).toHaveLength(32));
+  expect(screen.getByRole("navigation",{name:"Passos da formatação"}).querySelectorAll("li")).toHaveLength(3);
+  expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.chavesPorAba?.["ROA"]).toEqual(["TXT_DOC"]);
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Avançar: Críticas"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 5 · Críticas"})).toBeVisible());
+  expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.saida).toBeFalsy();
+  fireEvent.click(screen.getByRole("button",{name:"Executar críticas"}));
+  await waitFor(()=>expect(screen.getByText("Validação concluída. Nenhum processamento foi salvo.")).toBeVisible());
+  expect(screen.queryByRole("table",{name:"Prévia do resultado"})).not.toBeInTheDocument();
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  const confirmar=screen.queryByLabelText("Revisei as críticas de severidade alta e quero prosseguir para a aprovação");
+  if(confirmar) { expect(screen.getByRole("button",{name:"Aprovar, salvar e avançar"})).toBeDisabled(); fireEvent.click(confirmar); }
+  vi.mocked(salvarProcessamento).mockResolvedValueOnce({bloqueio:"Conflito simulado",resumo:null} as never);
+  fireEvent.click(screen.getByRole("button",{name:"Aprovar, salvar e avançar"}));
+  await waitFor(()=>expect(salvarProcessamento).toHaveBeenCalledOnce());
+  expect(vi.mocked(salvarProcessamento).mock.calls[0]?.[0]?.data).toMatchObject({chaves:["TXT_DOC"],simular:true,aba:"ROA",entregaId:"entrega"});
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 6 · Aprovar e salvar"})).toBeVisible());
+  expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
+ });
+ it("salvamento bem-sucedido avança uma vez ao Passo 7 usando a mesma rotina", async () => {
+  await preparar([1,3,4,6]);
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Avançar: Críticas"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Avançar: Críticas"}));
+  fireEvent.click(screen.getByRole("button",{name:"Executar críticas"}));
+  await waitFor(()=>expect(screen.getByText("Validação concluída. Nenhum processamento foi salvo.")).toBeVisible());
+  const confirmar=screen.queryByLabelText("Revisei as críticas de severidade alta e quero prosseguir para a aprovação"); if(confirmar) fireEvent.click(confirmar);
+  expect(salvarProcessamento).not.toHaveBeenCalled();
+  vi.mocked(salvarProcessamento).mockResolvedValueOnce({id:null,bloqueio:null,resumo:null} as never).mockResolvedValueOnce({id:"novo-processamento"} as never);
+  vi.mocked(prepararCopiaEntrega).mockResolvedValue({url:"http://modelo.local/teste.xlsx",layout:[],fontes:[]} as never);
+  vi.spyOn(globalThis,"fetch").mockResolvedValue(new Response(new Uint8Array([1])));
+  fireEvent.click(screen.getByRole("button",{name:"Aprovar, salvar e avançar"}));
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 7 · Baixar cópia do layout"})).toBeVisible());
+  expect(salvarProcessamento).toHaveBeenCalledTimes(2); // simulação + gravação, não duas aprovações
+  expect(vi.mocked(salvarProcessamento).mock.calls[1]?.[0]?.data).toMatchObject({chaves:["TXT_DOC"],aba:"ROA",entregaId:"entrega"});
+  expect(screen.getByRole("button",{name:"Baixar cópia do layout"})).toBeVisible();
+ });
+ it("reexibe configuração revisada em vez de substituir", async () => {
+  const client=await preparar([1,3,4,6],true);
+  await waitFor(()=>expect(screen.getByText(/Passo 3 reexibido/)).toBeVisible());
+  expect(client.getQueryData<EspacoFormatacao>(["espaco-formatacao"])?.mapa[0]?.regra?.passos).toEqual([{tipo:"constante",valor:"preservar"}]);
+  expect(window.confirm).not.toHaveBeenCalled(); expect(salvarProcessamento).not.toHaveBeenCalled();
+ });
+});

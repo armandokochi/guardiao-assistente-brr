@@ -10,14 +10,15 @@ const COR: Record<SituacaoPasso, string> = {
 };
 
 /** Indicador informativo: a navegação acontece apenas nas ações sequenciais. */
-export function PassosFormatacao({ situacoes, atual }: { situacoes: SituacaoPasso[]; atual: number }) {
-  const feitos = situacoes.filter((s) => s === "Concluído" || s === "Atenção").length;
+export function PassosFormatacao({ situacoes, atual, exibidos = PASSOS.map((_, i) => i) }: { situacoes: SituacaoPasso[]; atual: number; exibidos?: number[] }) {
+  const feitos = exibidos.map(i => situacoes[i]).filter((s) => s === "Concluído" || s === "Atenção").length;
   return (
     <nav aria-label="Passos da formatação">
-      <p className="mb-2 text-xs text-muted-foreground">{feitos} de {PASSOS.length} passos concluídos</p>
+      <p className="mb-2 text-xs text-muted-foreground">{feitos} de {exibidos.length} passos exibidos concluídos</p>
       <p className="mb-2 text-xs text-muted-foreground">Use Voltar e Avançar ao final da etapa para seguir em sequência.</p>
       <ol className="flex flex-wrap gap-2">
-        {PASSOS.map((nome, i) => {
+        {exibidos.map((i) => {
+          const nome = PASSOS[i];
           const s = situacoes[i] ?? "Pendente";
           return (
             <li key={nome} className="min-w-[7rem] flex-1">

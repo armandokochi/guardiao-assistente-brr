@@ -703,6 +703,7 @@ export type Database = {
         Row: {
           atualizado_por: string | null
           id: boolean
+          passos_ocultos: number[]
           telas_ocultas: string[]
           updated_at: string
           versao: number
@@ -711,6 +712,7 @@ export type Database = {
         Insert: {
           atualizado_por?: string | null
           id?: boolean
+          passos_ocultos?: number[]
           telas_ocultas?: string[]
           updated_at?: string
           versao?: number
@@ -718,6 +720,7 @@ export type Database = {
         Update: {
           atualizado_por?: string | null
           id?: boolean
+          passos_ocultos?: number[]
           telas_ocultas?: string[]
           updated_at?: string
           versao?: number
@@ -730,6 +733,7 @@ export type Database = {
           autor_user_id: string
           created_at: string
           id: string
+          passos_ocultos: number[]
           telas_ocultas: string[]
           versao: number
         }
@@ -739,6 +743,7 @@ export type Database = {
           autor_user_id: string
           created_at?: string
           id?: string
+          passos_ocultos?: number[]
           telas_ocultas: string[]
           versao: number
         }
@@ -747,6 +752,7 @@ export type Database = {
           autor_user_id?: string
           created_at?: string
           id?: string
+          passos_ocultos?: number[]
           telas_ocultas?: string[]
           versao?: number
         }
@@ -1362,6 +1368,16 @@ export type Database = {
           p_autor: string
           p_esperada: number
           p_ocultas: string[]
+          p_user: string
+        }
+        Returns: boolean
+      }
+      salvar_exibicao_telas_passos: {
+        Args: {
+          p_autor: string
+          p_esperada: number
+          p_ocultas: string[]
+          p_passos: number[]
           p_user: string
         }
         Returns: boolean

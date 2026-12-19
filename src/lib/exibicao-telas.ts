@@ -15,8 +15,8 @@ export function chaveTela(item: { to: string; search?: Record<string, string> })
   return secao ? `${item.to}?secao=${secao}` : item.to;
 }
 
-export type EventoExibicao = { versao: number; ocultas: string[]; autor: string; quando: string };
-export type ExibicaoTelas = { ocultas: string[]; versao: number; atualizadoPor: string | null; atualizadoEm: string | null; eventos: EventoExibicao[] };
+export type EventoExibicao = { versao: number; passosOcultos?: number[]; ocultas: string[]; autor: string; quando: string };
+export type ExibicaoTelas = { passosOcultos?: number[]; ocultas: string[]; versao: number; atualizadoPor: string | null; atualizadoEm: string | null; eventos: EventoExibicao[] };
 
 export type TelaConfiguravel = { chave: string; label: string; grupo: string };
 
@@ -25,7 +25,7 @@ export function telasConfiguraveis(grupos: GrupoMenu[] = GRUPOS_MENU): TelaConfi
   return grupos.flatMap((g) => g.itens.map((i) => ({ chave: chaveTela(i), label: i.label, grupo: g.label }))).filter((t) => !TELAS_SEMPRE_VISIVEIS.includes(t.chave));
 }
 
-export const exibicaoSchema = z.object({ ocultas: z.array(z.string().max(200)).max(100), versao: z.number().int().min(0) });
+export const exibicaoSchema = z.object({ ocultas: z.array(z.string().max(200)).max(100), versao: z.number().int().min(0), passosOcultos: z.array(z.number().int()).max(4).optional() });
 
 /** Recusa telas desconhecidas e as sempre visíveis; remove repetições mantendo a ordem do menu. */
 export function validarOcultas(ocultas: string[], grupos: GrupoMenu[] = GRUPOS_MENU): string[] {
@@ -60,4 +60,11 @@ export function telaOcultaAtual(caminho: string, secao: string | undefined, ocul
   if (!ocultas.length) return undefined;
   const item = grupos.flatMap((g) => g.itens).find((i) => itemAtivo(i, caminho, secao));
   return item && !telaVisivel(item, ocultas) ? item : undefined;
+}
+
+/** Números originais: os passos de operação 2, 5 e 7 nunca são ocultados. */
+export const PASSOS_OCULTAVEIS = [1, 3, 4, 6] as const;
+export function validarPassosOcultos(passos: readonly number[]): number[] {
+  if (passos.some(p => !(PASSOS_OCULTAVEIS as readonly number[]).includes(p))) throw new Error("Somente os passos 1, 3, 4 e 6 podem ser ocultados. Os passos 2, 5 e 7 ficam sempre visíveis.");
+  return PASSOS_OCULTAVEIS.filter(p => passos.includes(p));
 }

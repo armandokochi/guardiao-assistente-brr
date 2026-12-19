@@ -232,6 +232,13 @@
       "when": 1797420153944,
       "tag": "0032_exibicao_telas",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797643337880,
+      "tag": "0033_passos_formatacao_ocultos",
+      "breakpoints": true
     }
   ]
 }

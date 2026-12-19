@@ -8,7 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { Cabecalho } from "@/components/Markdown";
 import { CHAVE_EXIBICAO, useExibicaoTelas } from "@/components/ExibicaoTelas";
 import { salvarExibicaoTelas } from "@/lib/exibicao-telas.functions";
-import { telasConfiguraveis, type ExibicaoTelas } from "@/lib/exibicao-telas";
+import { PASSOS_OCULTAVEIS, telasConfiguraveis, type ExibicaoTelas } from "@/lib/exibicao-telas";
+import { PASSOS } from "@/lib/passos-formatacao";
 import { avisarErro } from "@/lib/erros-ui";
 
 export const Route = createFileRoute("/exibicao-telas")({
@@ -52,10 +53,11 @@ function Editor({ dados }: { dados: ExibicaoTelas }) {
   const salvar = useServerFn(salvarExibicaoTelas);
   const telas = useMemo(() => telasConfiguraveis(), []);
   const [ocultas, setOcultas] = useState<string[]>(dados.ocultas);
+  const [passosOcultos, setPassosOcultos] = useState<number[]>(dados.passosOcultos ?? []);
   const grupos = useMemo(() => [...new Set(telas.map((t) => t.grupo))], [telas]);
-  const alterado = ocultas.length !== dados.ocultas.length || ocultas.some((c) => !dados.ocultas.includes(c));
+  const alterado = passosOcultos.length !== (dados.passosOcultos ?? []).length || passosOcultos.some(p => !dados.passosOcultos?.includes(p)) || ocultas.length !== dados.ocultas.length || ocultas.some((c) => !dados.ocultas.includes(c));
   const gravar = useMutation({
-    mutationFn: () => salvar({ data: { ocultas, versao: dados.versao } }),
+    mutationFn: () => salvar({ data: { ocultas, passosOcultos, versao: dados.versao } }),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: CHAVE_EXIBICAO }); toast.success("Exibição de telas salva para toda a equipe. Nada do que as telas fazem foi desligado."); },
     onError: (e) => avisarErro(e.message),
   });
@@ -92,10 +94,24 @@ function Editor({ dados }: { dados: ExibicaoTelas }) {
             </div>
           ))}
         </fieldset>
+        <section aria-labelledby="passos-titulo" className="space-y-3 border-t border-border pt-4">
+          <h2 id="passos-titulo" className="text-base font-semibold">Passos da Formatação Aneel</h2>
+          <p className="text-xs text-muted-foreground">Os passos 2, 5 e 7 ficam sempre visíveis. Ocultar mantém os efeitos: contexto e ROA, padrão reconhecido completo, sem prévia visual e TXT_DOC. No Passo 5, “Aprovar, salvar e avançar” só salva após seu clique e as confirmações necessárias. Uma decisão pendente reexibe o passo com o motivo.</p>
+          <fieldset disabled={gravar.isPending} className="grid gap-2 md:grid-cols-2">
+            {PASSOS.map((nome, i) => {
+              const numero = i + 1, configuravel = (PASSOS_OCULTAVEIS as readonly number[]).includes(numero);
+              return <label key={nome} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm">
+                <span>Passo {numero} · {nome}<span className="block text-xs text-muted-foreground">{configuravel ? (passosOcultos.includes(numero) ? "Oculto · efeitos preservados" : "Exibido") : "Sempre visível"}</span></span>
+                <Switch aria-label={`Exibir Passo ${numero} · ${nome}`} disabled={!configuravel} checked={!passosOcultos.includes(numero)} onCheckedChange={v => setPassosOcultos(p => v ? p.filter(n => n !== numero) : [...p, numero])} />
+              </label>;
+            })}
+          </fieldset>
+          <Button variant="outline" disabled={gravar.isPending} onClick={() => setPassosOcultos([1,3,4,6])}>Manter somente passos 2, 5 e 7</Button>
+        </section>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!alterado || gravar.isPending} onClick={() => gravar.mutate()}>{gravar.isPending ? "Salvando…" : "Salvar exibição"}</Button>
-          <Button variant="outline" disabled={!ocultas.length || gravar.isPending} onClick={() => setOcultas([])}>Exibir todas</Button>
-          <Button variant="outline" disabled={!alterado || gravar.isPending} onClick={() => setOcultas(dados.ocultas)}>Desfazer alterações</Button>
+          <Button variant="outline" disabled={(!ocultas.length && !passosOcultos.length) || gravar.isPending} onClick={() => { setOcultas([]); setPassosOcultos([]); }}>Exibir todas</Button>
+          <Button variant="outline" disabled={!alterado || gravar.isPending} onClick={() => { setOcultas(dados.ocultas); setPassosOcultos(dados.passosOcultos ?? []); }}>Desfazer alterações</Button>
         </div>
         {alterado && <p role="status" className="text-xs text-warning">Há alterações não salvas.</p>}
       </section>
@@ -107,6 +123,7 @@ function Editor({ dados }: { dados: ExibicaoTelas }) {
               <li key={e.versao} className="rounded-md border border-border p-3">
                 <span className="font-medium">{e.autor}</span> <span className="text-muted-foreground">· {dataHora(e.quando)} · versão {e.versao}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">{e.ocultas.length ? `Ocultas: ${e.ocultas.map((c) => telas.find((t) => t.chave === c)?.label ?? c).join(", ")}` : "Todas as telas exibidas"}</span>
+              <span className="block text-xs text-muted-foreground">{e.passosOcultos?.length ? `Passos ocultos: ${e.passosOcultos.join(", ")}` : "Todos os passos exibidos"}</span>
               </li>
             ))}
           </ul>

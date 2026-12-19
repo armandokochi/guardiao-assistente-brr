@@ -18,7 +18,8 @@ import { avisarErro } from "@/lib/erros-ui";
 import { mesclarProposta, resumoCustoIA } from "@/lib/validacao-proposta-ia";
 import { definirGuardaTroca, lerContexto, mudarContexto, useContextoTrabalho, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { filtrarPorContexto } from "@/lib/filtro-contexto";
-import { PASSOS, passoVisivel, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
+import { useExibicaoTelas } from "@/components/ExibicaoTelas";
+import { indicesPassosExibidos, vizinhoExibido, motivoPerfilAutomatico, PASSOS, passoVisivel, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
 import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
 import { ExemploPara } from "@/components/ExemploPara";
@@ -103,6 +104,11 @@ function FormatacaoNoContexto() {
 }
 
 function Formatacao() {
+  const { passosOcultos } = useExibicaoTelas();
+  const [motivoAutomatico, setMotivoAutomatico] = useState("");
+  const [motivoSalvar, setMotivoSalvar] = useState("");
+  const salvandoPorClique = useRef(false);
+  const avancarAposSalvar = useRef(false);
   const qc = useQueryClient();
   const inicial = qc.getQueryData<EspacoFormatacao>(ESPACO_FORMATACAO);
   const registrar = useServerFn(registrarCatalogo);
@@ -436,7 +442,7 @@ function Formatacao() {
   }
 
   async function aprovar() {
-    if (!destino || !saida || ocupado || (ehRoa && (!resultadoRoa || (resultadoRoa.achados.some(a => a.severidade === "Alta") && !ciente)))) return;
+    if (!destino || !saida || ocupado || lendo || duplicidadeChave || (ehRoa && (!resultadoRoa || (resultadoRoa.achados.some(a => a.severidade === "Alta") && !ciente)))) return;
     setCopiaPronta(null); setConferencia(null);
     setOcupado("salvar");
     const nome = `${destino.aba} - ${dist} - ${new Date().toLocaleDateString("pt-BR")}`;
@@ -452,6 +458,7 @@ function Formatacao() {
       await concluirSalvar(envio, nome);
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao salvar.");
+      if (avancarAposSalvar.current) { setMotivoSalvar("O salvamento não terminou. Confira o Passo 6 antes de tentar novamente."); avancarAposSalvar.current = false; setPasso(5); }
       if (lote && grupoAtivo != null) void marcarGrupo(grupoAtivo, { status: "erro", erro: e instanceof Error ? e.message : "Falha ao salvar." }).catch(() => {});
     } finally {
       setOcupado(""); setProgresso(null);
@@ -560,6 +567,7 @@ function Formatacao() {
       const arquivos = fracionado && preparado ? await gerarArquivosPorFluxo(modelo, preparado.layout, preparado.fontes, nomeBase, preparado.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], { progresso: (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout (parte a parte)", feitas, total, inicio: inicioGeracao }), porArquivo: linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba), formatosData: formatosDataExportacao(layout?.criticas_config ?? null, preparado.layout), validar: { aba: destino.aba } }) : await gerarArquivosLayout(modelo, preparado?.layout ?? estruturaModelo, dados, nomeBase, preparado?.quadrosFixos ?? layout?.quadros_fixos ?? ["5A"], (feitas, total) => setProgresso({ etapa: "Gerando a cópia do layout", feitas, total, inicio: inicioGeracao }), fracionado ? linhasPorArquivoExportacao(layout?.criticas_config ?? null, destino.aba) : undefined, formatosDataExportacao(layout?.criticas_config ?? null, preparado?.layout ?? estruturaModelo), preparado ? Object.fromEntries(preparado.fontes.map(f => [f.aba, f.politicaSemValor])) : { [destino.aba]: politicaDoMapa(mapa) });
       const baixar = () => { for (const a of arquivos) baixarBytesLayout(a.bytes, a.nome); };
       setCopiaPronta(() => baixar);
+      if (avancarAposSalvar.current) { avancarAposSalvar.current = false; setPasso(6); }
       qc.invalidateQueries({ queryKey: ["processamentos-aneel"] });
       qc.invalidateQueries({ queryKey: ["entrega"] });
       qc.invalidateQueries({ queryKey: ["entregas-aneel"] });
@@ -594,16 +602,17 @@ function Formatacao() {
     }).filter((o) => o.rec.arquivos.some((a) => a.papel === "base" && a.fonte));
     return opcoes.sort((a, b) => Number(b.rec.reconhecido) - Number(a.rec.reconhecido) || b.previa.configurados - a.previa.configurados)[0] ?? null;
   }, [destino, fontes, arquivosLeitura, perfis.data, dominios.data]);
-  function aplicarPerfilReconhecido() {
-    if (!perfilReconhecido || !destino) return;
-    if (mapa.some((m) => m.revisado || (temPreenchimento(m) && !m.justificativa?.startsWith("Vínculo automático:"))) && !window.confirm(`Substituir a configuração atual da aba "${nomeAba(destino.aba)}" pelo perfil ${perfilReconhecido.perfil.nome}? Campos revisados também serão substituídos por propostas do perfil.`)) return;
+  function aplicarPerfilReconhecido(automatico = false) {
+    if (!perfilReconhecido || !destino) return false;
+    if (automatico && motivoPerfil) return false;
+    if (!automatico && mapa.some((m) => m.revisado || (temPreenchimento(m) && !m.justificativa?.startsWith("Vínculo automático:"))) && !window.confirm(`Substituir a configuração atual da aba "${nomeAba(destino.aba)}" pelo perfil ${perfilReconhecido.perfil.nome}? Campos revisados também serão substituídos por propostas do perfil.`)) return;
     const { previa, perfil } = perfilReconhecido;
     const chave = `${abaNome}/${frentePorAba[abaNome] ?? 0}`;
     const obs = `Perfil ${perfil.nome} v${perfil.versao} aplicado: ${previa.configurados} de ${previa.total} campos como "Proposta do perfil". Confirme cada campo antes de aprovar.${previa.faltas.length ? ` Pendências: ${previa.faltas.slice(0, 5).join("; ")}.` : ""}`;
     const limite = (performance as Performance & { memory?: { jsHeapSizeLimit: number; usedJSHeapSize: number } }).memory;
     const base = fontes.find((f) => f.id === previa.juncao.base);
     const mem = memoriaParaAplicar(base?.linhas.length ?? 0, limite?.usedJSHeapSize ?? null, limite?.jsHeapSizeLimit ?? null);
-    if (!mem.cabe && !window.confirm(`A página já usa ${mem.usadoMB?.toLocaleString("pt-BR")} MB de ${mem.limiteMB?.toLocaleString("pt-BR")} MB de memória do navegador. Aplicar agora pode fechar a página. Feche outras abas antes de continuar. Aplicar mesmo assim?`)) return;
+    if (!automatico && !mem.cabe && !window.confirm(`A página já usa ${mem.usadoMB?.toLocaleString("pt-BR")} MB de ${mem.limiteMB?.toLocaleString("pt-BR")} MB de memória do navegador. Aplicar agora pode fechar a página. Feche outras abas antes de continuar. Aplicar mesmo assim?`)) return;
     // Reaproveita o vínculo já calculado ao avançar (sem refazer as listas de chaves de todas as linhas).
     const local = autoVincular(fontes, destino, previa, 0.9, undefined, relatorioAtual);
     const e: Estado = { juncao: local.juncao, mapa: local.mapa, observacoes: obs, saida: null };
@@ -611,14 +620,15 @@ function Formatacao() {
     setJuncao(e.juncao); setMapa(e.mapa); setObservacoes(obs); setSaida(e.saida); setCopiaPronta(null);
     setRelatoriosVinculo(x=>({...x,[chave]:local.relatorio}));
     setEstados((x) => ({ ...x, [abaNome]: e })); setEstadosFrentes((x) => ({ ...x, [chave]: e }));
-    toast.success(`Perfil ${perfil.nome} aplicado. ${resumo.pronto ? "Continue com a geração da Prévia." : "Confira as decisões restantes."}`);
-    setPasso(resumo.pronto ? 3 : 2);
+    toast.success(`Perfil ${perfil.nome} aplicado. ${resumo.pronto ? (passosOcultos.includes(4) ? "Continue para as Críticas; nenhuma prévia foi gerada." : "Continue com a geração da Prévia.") : "Confira as decisões restantes."}`);
+    if (!automatico) setPasso(resumo.pronto ? (passosOcultos.includes(4) ? 4 : 3) : 2);
     // Lote em partes: guarda na memória só as colunas que a configuração usa (movimento e RGO); os arquivos não mudam.
     if (lote || reduzido) {
       const manter = colunasReferenciadas(e.juncao, e.mapa, layout?.criticas_config ?? null, perfil.definicao);
       colunasManter.current = manter; podando.current = true;
       setFontes((x) => x.map((f) => f.id === (lote?.plano ?? reduzido?.plano)?.movimento || ehRgo(f) ? podarFonte(f, manter) : f));
     }
+    return resumo.pronto;
   }
   const preenchidas = mapa.filter(m=>temPreenchimento(m)&&!fontesAusentes(m,fontes).length).length;
 
@@ -825,8 +835,8 @@ function Formatacao() {
     // Só tirou colunas não usadas da memória: o vínculo aplicado continua valendo.
     if (podando.current && anterior?.assinatura===assinatura && anterior.perfis===assinaturaPerfis) { podando.current = false; preparacaoLocal.current = {fontes,assinatura,perfis:assinaturaPerfis}; return; }
     preparacaoLocal.current = {fontes,assinatura,perfis:assinaturaPerfis};
-    vincularAbas(fontes);
-  },[fontes,selecionadas,abaNome,frentePorAba,layout?.id,destino?.colunas,perfis.isPending,assinaturaPerfis,lendo,volumeLote.excede]);
+    if (!passosOcultos.includes(3)) vincularAbas(fontes);
+  },[fontes,selecionadas,abaNome,frentePorAba,layout?.id,destino?.colunas,perfis.isPending,assinaturaPerfis,lendo,volumeLote.excede,passosOcultos.join("|")]);
   const situacoes = situacoesPassos({
     destino: !!destino && !!dist, lendo, arquivos: fontes.length, falhaLeitura: !lendo && arquivosLeitura.some((a) => a.situacao === "Erro" || a.situacao === "Não lido"),
     configuracaoPronta: resumoPasso3?.pronto ?? false, configurados: preenchidas, totalCampos: destino?.colunas.length ?? 0, iaEmAndamento: ocupado === "ia", previa: !!saida && saida === previaExibida,
@@ -836,10 +846,59 @@ function Formatacao() {
     criticasOutras: (resultadoRoa?.achados.filter((a) => a.severidade !== "Alta").length ?? 0) + (resultadoRoa?.naoExecutadas.length ?? 0), ciente,
     salvando: ocupado === "salvar", aprovado: !!copiaPronta, baixado,
   });
-  const visivel = passoVisivel(situacoes, passo);
+  const limiteMemoria = typeof performance === "undefined" ? undefined : (performance as Performance & { memory?: { jsHeapSizeLimit: number; usedJSHeapSize: number } }).memory;
+  const memoriaPerfil = memoriaParaAplicar(fontes.find(f => f.id === perfilReconhecido?.previa.juncao.base)?.linhas.length ?? 0, limiteMemoria?.usedJSHeapSize ?? null, limiteMemoria?.jsHeapSizeLimit ?? null);
+  const motivoPerfil = motivoPerfilAutomatico({ roa: destino?.aba === "ROA" && perfilReconhecido?.perfil.nome === "ROA · padrão", reconhecido: perfilReconhecido?.rec.reconhecido ?? false, configurados: perfilReconhecido?.previa.configurados ?? 0, total: perfilReconhecido?.previa.total ?? 0, faltas: perfilReconhecido?.previa.faltas.length ?? 0,
+    substitui: !!antigo || mapa.some(m => m.revisado || (temPreenchimento(m) && !m.propostaPerfil && !m.justificativa?.startsWith("Vínculo automático:"))), memoria: memoriaPerfil.cabe });
+  const perfilAplicadoAuto = useRef<{ fontes: Fonte[]; assinatura: string } | null>(null);
+  useEffect(() => { setMotivoAutomatico(""); }, [fontes, abaNome, frentePorAba]);
+  useEffect(() => {
+    if (!passosOcultos.includes(3) || !fontes.length || !destino || lendo || ocupado || perfis.isPending || dominios.isPending || volumeLote.excede || motivoPerfil) return;
+    const assinatura = `${layout?.id}/${abaNome}/${frentePorAba[abaNome] ?? 0}/${assinaturaPerfis}`;
+    const anterior = perfilAplicadoAuto.current;
+    if (anterior?.fontes === fontes && anterior.assinatura === assinatura) return;
+    if (podando.current && anterior?.assinatura === assinatura) { perfilAplicadoAuto.current = { fontes, assinatura }; return; }
+    perfilAplicadoAuto.current = { fontes, assinatura };
+    try { if (!aplicarPerfilReconhecido(true)) setMotivoAutomatico("O perfil aplicado deixou decisões pendentes. Confira o Passo 3."); }
+    catch { setMotivoAutomatico("Não foi possível aplicar o padrão automaticamente. Confira o Passo 3; arquivos preservados."); }
+  }, [passosOcultos.join("|"), fontes, destino, lendo, ocupado, perfis.isPending, dominios.isPending, volumeLote.excede, motivoPerfil, assinaturaPerfis]);
+  // Só completa o destino vazio; não substitui uma escolha ou um processamento recuperado.
+  useEffect(() => {
+    if (!passosOcultos.includes(1) || fontes.length || antigo || !layout || !ctx.distribuidora || !ctx.entregaId || !entregaSelecionada || (abaNome && abaNome !== "ROA")) return;
+    if (abas.some(a => a.aba === "ROA") && !selecionadas.includes("ROA")) { setSelecionadas(["ROA"]); abrirAba("ROA"); }
+  }, [passosOcultos.join("|"), layout?.id, ctx.distribuidora, ctx.entregaId, entregaSelecionada?.id, fontes.length, abaNome, selecionadas.join("|")]);
+  const motivos: Record<number, string> = {};
+  if (passosOcultos.includes(1) && (!ctx.distribuidora || !ctx.entregaId || !entregaSelecionada || !destino || destino.aba !== "ROA" || !selecionadas.includes("ROA"))) motivos[1] = "O contexto precisa de empresa, entrega e ROA habilitada e selecionada. Confira o Passo 1.";
+  if (passosOcultos.includes(3) && fontes.length && !lendo && !perfis.isPending && !dominios.isPending && (motivoPerfil || motivoAutomatico || volumeLote.excede)) motivos[3] = motivoAutomatico || (volumeLote.excede ? "O volume exige Processar em partes antes de aplicar o perfil." : motivoPerfil);
+  if (passosOcultos.includes(6)) {
+    if (destino && !destino.colunas.some(c => c.codigo === "TXT_DOC")) motivos[6] = "A aba não possui TXT_DOC. Escolha as chaves no Passo 6.";
+    else if ((chavesPorAba[abaNome] ?? []).some(c => c !== "TXT_DOC")) motivos[6] = "Há chaves diferentes já escolhidas. Confira o Passo 6 antes de substituir.";
+    else if (motivoSalvar) motivos[6] = motivoSalvar;
+    else if (duplicidadeChave || conferencia) motivos[6] = duplicidadeChave || "A complementação exige sua decisão no Passo 6. Nada foi substituído automaticamente.";
+  }
+  useEffect(() => {
+    if (!passosOcultos.includes(6) || !destino?.colunas.some(c => c.codigo === "TXT_DOC") || (chavesPorAba[abaNome] ?? []).length) return;
+    setChavesPorAba(x => ({ ...x, [abaNome]: ["TXT_DOC"] }));
+  }, [passosOcultos.join("|"), abaNome, destino?.colunas, chavesPorAba]);
+  useEffect(() => { if (conferencia && avancarAposSalvar.current) setPasso(5); }, [conferencia]);
+  useEffect(() => { setMotivoSalvar(""); }, [saida]);
+  const exibidos = indicesPassosExibidos(passosOcultos, Object.keys(motivos).map(Number));
+  const permitido = passoVisivel(situacoes, passo);
+  const visivel = exibidos.includes(permitido) ? permitido : exibidos.find(i => i >= permitido) ?? exibidos[exibidos.length - 1] ?? 0;
   useEffect(() => { if (passo !== visivel) setPasso(visivel); }, [passo, visivel]);
   useEffect(() => { mudarContexto({ passo: visivel }); }, [visivel]);
-  const podeAvancar = !ocupado && visivel < PASSOS.length - 1 && passoLiberado(situacoes, visivel + 1) && !(visivel === 1 && volumeLote.excede);
+  const proximo = vizinhoExibido(exibidos, visivel, 1), anteriorExibido = vizinhoExibido(exibidos, visivel, -1);
+  const salvarAoAvancar = visivel === 4 && passosOcultos.includes(6) && !motivos[6];
+  const podeAvancar = !ocupado && !lendo && proximo !== undefined && passoLiberado(situacoes, salvarAoAvancar ? 5 : proximo) && !(visivel === 1 && volumeLote.excede);
+  async function avancar() {
+    if (!podeAvancar || proximo === undefined) return;
+    if (salvarAoAvancar) {
+      if (salvandoPorClique.current) return;
+      salvandoPorClique.current = true; avancarAposSalvar.current = true;
+      try { await aprovar(); } finally { salvandoPorClique.current = false; }
+    }
+    else setPasso(proximo);
+  }
   const titulo = (n: number, texto: string) => <div className="mb-3"><h2 className="text-sm font-semibold">Passo {n + 1} · {PASSOS[n]}</h2><p className="mt-1 text-xs text-muted-foreground">{texto}</p><p className="mt-1 text-xs">Situação: <strong>{situacoes[n]}</strong></p></div>;
 
   const pendenteSessao = fontes.length > 0 || (!!saida && !copiaPronta);
@@ -860,7 +919,8 @@ function Formatacao() {
       {layout && !abas.length && <p role="alert" className="mt-2 text-sm text-destructive">Nenhuma aba habilitada. Habilite uma aba no painel administrativo.</p>}
       <div className="sticky top-0 z-10 mt-4 rounded-md border border-border bg-card p-3 shadow-xs">
         <p className="mb-2 truncate text-xs"><span className="text-muted-foreground">Contexto: </span>{[dist, entregaSelecionada ? `${entregaSelecionada.referencia.split("-").reverse().join("/")} · ${entregaSelecionada.tipo_laudo}` : "Sem entrega", abaNome ? nomeAba(abaNome) : "Aba não escolhida"].filter(Boolean).join(" · ")}</p>
-        <PassosFormatacao situacoes={situacoes} atual={visivel} />
+        <PassosFormatacao situacoes={situacoes} atual={visivel} exibidos={exibidos} />
+        {Object.entries(motivos).map(([n, motivo]) => <p role="status" key={n} className="mt-2 text-xs text-warning">Passo {n} reexibido · {motivo}</p>)}
       </div>
       {frentes.isError && <p className="mt-3 text-sm text-destructive">Não foi possível conferir as frentes do modelo original. Reabra a Formatação em uma sessão autenticada antes de enviar extrações.</p>}
       {selecionadas.length > 0 && (
@@ -943,7 +1003,7 @@ function Formatacao() {
           <p className="text-xs text-muted-foreground">Destino: {nomeAba(destino.aba)} · modelo {layout?.nome}.</p>
           {perfis.isPending ? <Card role="status" className="my-3 border-primary/40 p-4"><p className="text-sm font-semibold text-primary">Carregando a proposta do perfil…</p><p className="mt-1 text-xs text-muted-foreground">Aguarde para conferir o padrão e usar Aplicar e continuar.</p></Card>
             : perfis.isError ? <Card role="region" aria-label="Proposta do perfil indisponível" className="my-3 border-primary/40 p-4"><p role="alert" className="text-sm">Não foi possível carregar a proposta do perfil. Suas extrações e configurações foram preservadas.</p><Button size="sm" variant="outline" className="mt-3" onClick={() => void perfis.refetch()} disabled={perfis.isFetching}>Tentar carregar perfil novamente</Button></Card>
-            : perfilReconhecido ? <CartaoPerfilReconhecido perfil={perfilReconhecido.perfil} reconhecimento={perfilReconhecido.rec} previa={perfilReconhecido.previa} onAplicar={aplicarPerfilReconhecido} desabilitado={lendo || !!ocupado || perfis.isFetching} />
+            : perfilReconhecido ? <CartaoPerfilReconhecido perfil={perfilReconhecido.perfil} reconhecimento={perfilReconhecido.rec} previa={perfilReconhecido.previa} onAplicar={() => aplicarPerfilReconhecido()} desabilitado={lendo || !!ocupado || perfis.isFetching} />
             : <Card role="region" aria-label="Proposta do perfil não reconhecida" className="my-3 border-primary/40 p-4"><p className="text-sm font-semibold text-primary">Proposta do perfil</p><p className="mt-1 text-xs text-muted-foreground">{(perfis.data ?? []).some(p => p.aba === destino.aba) ? "O arquivo base de nenhum perfil desta aba foi reconhecido. Confira os nomes das extrações abaixo; nenhum perfil foi aplicado." : "Nenhum perfil disponível para esta aba. Você pode conferir as configurações manualmente ou tentar carregar os perfis novamente."}</p>
               {(perfis.data ?? []).filter(p => p.aba === destino.aba).map(p => <p key={p.id} className="mt-2 text-xs">{p.nome} v{p.versao} · Base esperada: {p.definicao.arquivos.filter(a => a.papel === "base").map(a => a.padraoNome).join(", ")}</p>)}
               <Button size="sm" variant="outline" className="mt-3" onClick={() => void perfis.refetch()} disabled={perfis.isFetching}>Tentar carregar perfil novamente</Button>
@@ -1052,9 +1112,9 @@ function Formatacao() {
       {progresso && <div className="mt-3"><BarraProgresso p={progresso} /></div>}
       {volumeBruto.excede && (visivel === 1 || visivel === PASSOS.length - 1 || grupoAtivo != null) && <ProgressoLote plano={planoExibido} salvo={!!lote || !!planoSalvo} ativo={grupoAtivo} problemas={problemasRetomada} erroPlano={planoNovo.erro} ocupado={!!ocupado || lendo || (grupoAtivo != null && !copiaPronta && lote?.plano.grupos[grupoAtivo]?.status !== "erro")} onProcessar={processarGrupo} />}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <Button variant="outline" disabled={visivel === 0} onClick={() => setPasso(visivel - 1)}>Voltar</Button>
+        <Button variant="outline" disabled={anteriorExibido === undefined || !!ocupado} onClick={() => { if (anteriorExibido !== undefined) setPasso(anteriorExibido); }}>Voltar</Button>
         {visivel === PASSOS.length - 1 && <Button asChild><Link to="/entregas" title="Voltar ao acompanhamento sem concluir a entrega automaticamente">Finalizar formatação</Link></Button>}
-        {visivel < PASSOS.length - 1 && <Button disabled={!podeAvancar} onClick={() => { setPasso(visivel + 1); }} title={podeAvancar ? undefined : "Conclua este passo para liberar o seguinte"}>{visivel===2 ? "Continuar para a Prévia" : `Avançar: ${PASSOS[visivel + 1]}`}</Button>}
+        {proximo !== undefined && <Button disabled={!podeAvancar} onClick={() => void avancar()} title={podeAvancar ? undefined : "Conclua este passo para liberar o seguinte"}>{salvarAoAvancar ? "Aprovar, salvar e avançar" : visivel===2 && proximo===3 ? "Continuar para a Prévia" : `Avançar: ${PASSOS[proximo]}`}</Button>}
         {visivel===1 && volumeLote.excede && <p role="alert" className="max-w-xl text-xs text-destructive">{volumeLote.mensagem}{planoNovo.plano ? " Use Processar em partes abaixo." : ""}</p>}
         {visivel===2 && !resumoPasso3?.pronto && <p role="status" className="max-w-xl text-xs text-muted-foreground">{!resumoPasso3?.baseValida ? "Falta selecionar uma base com registros. " : ""}{!!resumoPasso3?.faltam.length && `Vincule ou justifique o vazio de: ${resumoPasso3.faltam.map(c=>c.codigo).join(', ')}.`}</p>}
       </div>

@@ -142,3 +142,5 @@
 
 # Screen visibility
 - Screen visibility (`exibicao-telas*`) is one team-wide CAS setting with append-only events; hiding only filters menu/Painel shortcuts and shows a notice on direct access, never disables logic or server checks; Painel and the visibility screen stay visible; applied after hydration — display-only per owner.
+
+- Formatting step visibility shares the screen CAS setting; only 1/3/4/6 may hide, effects use existing routines, complete ROA profiles auto-apply without overriding user mappings or memory confirmations, and hidden approval runs only on the Step 5 click with TXT_DOC and existing high-critique/complement guards; unresolved decisions reexpose their step — preserves output and human decisions.
