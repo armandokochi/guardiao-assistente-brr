@@ -54,6 +54,15 @@ export async function linkArquivo(path: string) {
   return data.signedUrl;
 }
 
+/** Both index generations share a bounded preview; archived indexes never enter it. */
+export async function amostraDocumento(id: string, indexacao: string | null) {
+  const { data, error } = indexacao
+    ? await supabaseAdmin.rpc('amostra_documento', { p_id: id })
+    : await supabaseAdmin.from('documento_trechos').select('conteudo').eq('documento_id', id).order('ordem').limit(50);
+  if (error) throw new Error('Não foi possível carregar a amostra do texto.');
+  return (data ?? []).map(t => t.conteudo).join('\n\n').slice(0, 100_000);
+}
+
 /** Monta o contexto documental: inteiro quando cabe, senão os trechos mais próximos da pergunta. */
 export async function contextoDocumentos(ids: string[], pergunta: string) {
   if (!ids.length) return { texto: "", modo: "nenhum" as const };

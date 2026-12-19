@@ -21,16 +21,14 @@ export const obterDocumento = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await exigirUsuario();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { linkArquivo } = await import("./documentos.server");
-    const { data: doc } = await supabaseAdmin.from("documentos").select("texto,arquivo_path").eq("id", data.id).single();
+    const { linkArquivo, amostraDocumento } = await import("./documentos.server");
+    const { data: doc } = await supabaseAdmin.from("documentos").select("texto,arquivo_path,indexacao_id").eq("id", data.id).single();
     if (!doc) throw new Error("Documento não encontrado.");
     const { data: buscas } = await supabaseAdmin.from("documento_buscas").select("*").eq("documento_id", data.id).order("created_at", { ascending: false }).limit(10);
     const { data: versoes } = await supabaseAdmin.from("documento_versoes").select("id,versao,data_publicacao,url_origem,substituido_por,created_at").eq("documento_id", data.id).order("created_at", { ascending: false });
     let amostra = doc.texto.slice(0, 100_000);
     if (!amostra) {
-      const { data: trechos, error } = await supabaseAdmin.from("documento_trechos").select("conteudo").eq("documento_id", data.id).order("ordem").limit(50);
-      if (error) throw new Error("Não foi possível carregar a amostra do texto.");
-      amostra = (trechos ?? []).map(t => t.conteudo).join("\n\n").slice(0, 100_000);
+      amostra = await amostraDocumento(data.id, doc.indexacao_id);
     }
     return {
       texto: amostra,

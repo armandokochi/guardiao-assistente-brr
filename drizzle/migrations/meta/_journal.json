@@ -260,6 +260,20 @@
       "when": 1797679960478,
       "tag": "0036_documentos_aceite_oficial_atomico",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797693359394,
+      "tag": "0037_documentos_indice_aproximado",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797693925259,
+      "tag": "0038_documentos_publicacao_por_referencia",
+      "breakpoints": true
     }
   ]
 }

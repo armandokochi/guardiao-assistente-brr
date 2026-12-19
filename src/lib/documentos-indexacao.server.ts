@@ -3,6 +3,15 @@ import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
 import { iniciarIndexacaoSchema, totalBlocosDocumento, trechosDoBloco, type IndexacaoDocumento } from './documentos';
 import { conferirArquivoDocumento } from './documentos.server';
 const bucket = () => db.storage.from('documentos');
+/** Cleanup is bounded and never turns a committed publication into a failed upload. */
+async function limparLegados(id: string) {
+  try {
+    const { error } = await db.rpc('limpar_trechos_legados', { p_documento: id });
+    if (error) console.error('Limpeza documental pendente', error.message);
+  } catch (e) {
+    console.error('Limpeza documental pendente', e instanceof Error ? e.message : 'Falha de conexão');
+  }
+}
 export async function iniciarIndexacao(usuario: string, input: unknown) {
   const d = iniciarIndexacaoSchema.parse(input);
   await conferirArquivoDocumento(usuario, d.arquivoEnviado);
@@ -56,7 +65,10 @@ export async function retomarIndexacao(usuario: string, id: string) {
 }
 export async function executarBloco(usuario: string, id: string) {
   const j = await ler(usuario, id);
-  if (j.status === 'concluido') return { id: j.documento_id, concluido: j.total, total: j.total, pronto: true };
+  if (j.status === 'concluido') {
+    await limparLegados(j.documento_id);
+    return { id: j.documento_id, concluido: j.total, total: j.total, pronto: true };
+  }
   if (j.status !== 'preparado') throw new Error(j.erro ?? 'Indexação pausada ou em execução; não repetimos chamadas automaticamente.');
   const hashes = j.partes;
   if (!Array.isArray(hashes)) throw new Error('Manifesto inválido.');
@@ -71,6 +83,7 @@ export async function executarBloco(usuario: string, id: string) {
       await db.from('documento_indexacoes').update({ status: 'pausado', erro: mensagem }).eq('id', id).eq('status', 'preparado');
       throw new Error(mensagem);
     }
+    await limparLegados(data);
     return { id: data, concluido: j.total, total: j.total, pronto: true };
   }
   const lease = crypto.randomUUID();

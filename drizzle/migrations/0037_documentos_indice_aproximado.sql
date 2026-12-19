@@ -1,0 +1,2 @@
+SET LOCAL statement_timeout='600s';
+CREATE INDEX documento_indexacao_busca_idx ON public.documento_indexacao_trechos USING hnsw ((embedding::extensions.halfvec(3072)) extensions.halfvec_cosine_ops) WITH (m=16,ef_construction=64);

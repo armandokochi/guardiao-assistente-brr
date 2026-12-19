@@ -550,6 +550,7 @@ export type Database = {
           data_publicacao: string | null
           documento_id: string
           id: string
+          indexacao_id: string | null
           substituido_por: string | null
           texto: string
           texto_path: string | null
@@ -563,6 +564,7 @@ export type Database = {
           data_publicacao?: string | null
           documento_id: string
           id?: string
+          indexacao_id?: string | null
           substituido_por?: string | null
           texto?: string
           texto_path?: string | null
@@ -575,6 +577,7 @@ export type Database = {
           data_publicacao?: string | null
           documento_id?: string
           id?: string
+          indexacao_id?: string | null
           substituido_por?: string | null
           texto?: string
           texto_path?: string | null
@@ -600,6 +603,7 @@ export type Database = {
           criado_por: string | null
           data_publicacao: string | null
           id: string
+          indexacao_id: string | null
           nome: string
           orgao: string | null
           padroes_processos: string[]
@@ -620,6 +624,7 @@ export type Database = {
           criado_por?: string | null
           data_publicacao?: string | null
           id?: string
+          indexacao_id?: string | null
           nome: string
           orgao?: string | null
           padroes_processos?: string[]
@@ -639,6 +644,7 @@ export type Database = {
           criado_por?: string | null
           data_publicacao?: string | null
           id?: string
+          indexacao_id?: string | null
           nome?: string
           orgao?: string | null
           padroes_processos?: string[]
@@ -1395,6 +1401,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      amostra_documento: {
+        Args: { p_id: string }
+        Returns: {
+          conteudo: string
+        }[]
+      }
       ativar_politica_sem_valor_roa: {
         Args: {
           p_confirmado: boolean
@@ -1455,6 +1467,7 @@ export type Database = {
         Args: { p_texto: string }
         Returns: number
       }
+      limpar_trechos_legados: { Args: { p_documento: string }; Returns: number }
       publicar_documento_indexado: {
         Args: { p_id: string; p_texto?: string; p_usuario: string }
         Returns: string

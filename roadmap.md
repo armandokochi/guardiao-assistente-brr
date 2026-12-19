@@ -1,5 +1,5 @@
 # Roadmap
-- [ ] (Aguarda aprovação) Materiais: concluir a publicação da indexação já paga (572/572) sem tempo esgotado e tornar a busca nos trechos rápida
+- [x] Materiais: publicação sem cópia e busca aproximada aplicadas; 1.024 testes passaram/1 pulado na suíte e 32 testes finais direcionados passaram. Navegador com serviços simulados; índice real usado em consulta de 409 ms. Os 572 blocos e 28.591 trechos reais permanecem intactos; publicação real aguarda o clique de Luis em Retomar, sem nova IA.
 - [x] Documento integral de materiais: 51.463.289 caracteres / 572 blocos / 28.591 trechos, cobertura local sem cortes; navegador com arquivo real e serviços simulados (envio/falha/retomada); publicação/histórico/CAS e aceite oficial testados em PostgreSQL isolado; sem envio ou indexação paga do arquivo real nesta sessão.
 - [x] Documentos contábeis: até 50 MB com envio privado direto; limites/autoria/cadastro/substituição testados; 982 testes passaram e 1 pulado; mensagens conferidas no navegador. Sem envio real ou indexação de arquivo do usuário nesta sessão.
 - [x] Entregas Aneel sempre visível, inclusive com escolhas antigas; 27 testes relacionados passaram e menu/acesso conferidos no navegador local; suíte completa interrompida pelo ambiente

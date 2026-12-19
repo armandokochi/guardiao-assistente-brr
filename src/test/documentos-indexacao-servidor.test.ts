@@ -63,9 +63,29 @@ describe('indexação com progresso durável', () => {
     expect(m.embed).not.toHaveBeenCalled();
     expect(m.rpc).toHaveBeenCalledWith('publicar_documento_indexado', { p_id: 'job', p_usuario: 'u', p_texto: 'texto' });
   });
+  it('retoma os 572 blocos pagos sem baixar texto nem chamar IA', async () => {
+    Object.assign(m.job, { status: 'pausado', concluido: 572, total: 572, caracteres: 51_463_289 });
+    await retomarIndexacao('u', 'job'); m.job['status'] = 'preparado';
+    m.rpc.mockResolvedValueOnce({ data: 'doc', error: null }).mockResolvedValueOnce({ data: 0, error: null });
+    expect(await executarBloco('u', 'job')).toMatchObject({ pronto: true });
+    expect(m.embed).not.toHaveBeenCalled(); expect(m.download).not.toHaveBeenCalled();
+    expect(m.rpc).toHaveBeenCalledWith('publicar_documento_indexado', { p_id: 'job', p_usuario: 'u', p_texto: '' });
+  });
+  it('falha de limpeza não desfaz publicação concluída', async () => {
+    m.job['concluido'] = 1;
+    m.rpc.mockResolvedValueOnce({ data: 'doc', error: null }).mockResolvedValueOnce({ data: null, error: { message: 'timeout' } });
+    expect(await executarBloco('u', 'job')).toMatchObject({ pronto: true });
+    expect(m.embed).not.toHaveBeenCalled();
+  });
   it('publicação repetida é leitura, sem repetir custo', async () => {
     m.job['status'] = 'concluido';
     expect(await executarBloco('u', 'job')).toMatchObject({ pronto: true });
-    expect(m.embed).not.toHaveBeenCalled(); expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.embed).not.toHaveBeenCalled(); expect(m.rpc).toHaveBeenCalledWith('limpar_trechos_legados', { p_documento: 'doc' });
+  });
+  it('conexão perdida na limpeza não transforma sucesso em falha', async () => {
+    m.job['concluido'] = 1;
+    m.rpc.mockResolvedValueOnce({ data: 'doc', error: null }).mockRejectedValueOnce(new Error('conexão'));
+    expect(await executarBloco('u', 'job')).toMatchObject({ pronto: true });
+    expect(m.embed).not.toHaveBeenCalled();
   });
 });
