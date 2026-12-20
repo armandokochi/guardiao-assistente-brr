@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Cartão Sua entrega em andamento retirado temporariamente do Painel; navegador confirmou ausência do cartão/atalho e indicadores/rotinas preservados, sem alterar dados.
 - [x] Risco de glosa: três blocos independentes inicialmente reduzidos com Maximizar/Reduzir; testes e navegador com dados simulados conferiram expansão e preservação de arquivo/coluna, sem gravação real.
 - [x] Pedido de duplicar e renomear o botão da Análise cancelado por Luis; restaurados botão e testes anteriores.
 - [x] Bases e avisos do Passo 5 sempre visíveis; configuração e catálogo continuam recolhíveis. 12 testes passaram (leitura privada pendente/concluída com bloco reduzido); navegador conferiu Materiais pronto e seleção preservada, com serviços simulados, sem salvamento real.

@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Route as RootRoute } from "./__root";
 import { FluxoOperacao } from "@/components/FluxoOperacao";
-import { EntregaEmAndamento } from "@/components/EntregaEmAndamento";
 import { useDistribuidoras, useRegras } from "@/lib/store";
 import { telaVisivel } from "@/lib/exibicao-telas";
 import { useExibicaoTelas } from "@/components/ExibicaoTelas";
@@ -56,7 +55,6 @@ function Painel() {
         <div><h1 className="text-xl font-semibold">{primeiroNome ? `Olá, ${primeiroNome}!` : "Guardião Auxiliar BRR"}</h1><p className="mt-1.5 text-xs text-muted-foreground">Guardião Auxiliar BRR · Contabilidade Patrimonial</p></div>
         {!semContexto(ctx) && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={verTodas} onChange={(e) => setVerTodas(e.target.checked)} />Ver todas as entregas<span className="text-muted-foreground">({verTodas ? "todas" : resumoContexto(ctx)})</span></label>}
       </header>
-      <EntregaEmAndamento />
       <h2 className="mb-3 text-sm font-medium text-muted-foreground">Indicadores do piloto</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="metric"><p className="text-xs text-muted-foreground">Distribuidoras</p><p className="mt-2 text-2xl text-primary">{distribuidoras.length}</p><p className="mt-1 text-xs text-muted-foreground">Cadastradas</p></div>
