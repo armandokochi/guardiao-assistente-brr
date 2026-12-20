@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Assistente com rolagem interna: navegador conferiu 80 mensagens em 1280×1800 e 1280×847, Novo chat/campo acessíveis e botão de última mensagem; sem IA ou gravação real. 21 testes passaram e arquivo alterado passou no lint; lint geral tem pendências de formatação fora deste pedido.
 - [x] Cartão Sua entrega em andamento retirado temporariamente do Painel; navegador confirmou ausência do cartão/atalho e indicadores/rotinas preservados, sem alterar dados.
 - [x] Risco de glosa: três blocos independentes inicialmente reduzidos com Maximizar/Reduzir; testes e navegador com dados simulados conferiram expansão e preservação de arquivo/coluna, sem gravação real.
 - [x] Pedido de duplicar e renomear o botão da Análise cancelado por Luis; restaurados botão e testes anteriores.

@@ -139,12 +139,12 @@ function Assistente() {
   }
 
   return (
-    <div className="workspace-page flex min-h-[calc(100dvh-8rem)] flex-col">
+    <div className="workspace-page flex h-[calc(100dvh-12rem)] min-h-[32rem] flex-col">
       <Cabecalho
         titulo="Assistente de dúvidas"
         subtitulo="Pergunte sobre BRR, MCPSE, obras em curso, unitização e riscos de glosa."
       />
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex shrink-0 justify-end">
         <Button
           variant="outline"
           disabled={
@@ -181,7 +181,7 @@ function Assistente() {
         </p>
       )}
       <Conversation
-        className="min-h-64 flex-1 rounded-md border bg-background"
+        className="min-h-0 flex-1 rounded-md border bg-background"
         key={conversa?.geracao}
       >
         <ConversationContent className="gap-4 p-5">
@@ -227,7 +227,7 @@ function Assistente() {
         </ConversationContent>
         <ConversationScrollButton aria-label="Ir para a última mensagem" />
       </Conversation>
-      <PromptInput className="mt-4" onSubmit={() => enviar()}>
+      <PromptInput className="mt-4 shrink-0" onSubmit={() => enviar()}>
         <PromptInputTextarea
           ref={ref}
           value={texto}
