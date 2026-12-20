@@ -1,4 +1,5 @@
 import { FileSpreadsheet } from "lucide-react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,9 +33,11 @@ export function textoCriticasFormatacao(info: CriticasFormatacaoInfo | undefined
 }
 
 /** Resumo das críticas do Passo 5 guardadas com o processamento; nada aqui decide ou altera dados. */
-export function CriticasFormatacao({ info, carregando, erro, rodadaAtual, contexto, nomeArquivo }: {
-  info: CriticasFormatacaoInfo | undefined; carregando: boolean; erro: boolean; rodadaAtual: string | undefined; contexto: "analise" | "relatorio"; nomeArquivo: string;
+export function CriticasFormatacao({ info, carregando, erro, rodadaAtual, contexto, nomeArquivo, recolhivel = false }: {
+  info: CriticasFormatacaoInfo | undefined; carregando: boolean; erro: boolean; rodadaAtual: string | undefined; contexto: "analise" | "relatorio"; nomeArquivo: string; recolhivel?: boolean;
 }) {
+  const [aberto, setAberto] = useState(false);
+  const conteudoId = useId();
   const titulo = <p className="text-sm font-medium">Críticas da Formatação (Passo 5)</p>;
   if (carregando) return <Card className="mt-6 p-4">{titulo}<p className="mt-1 text-xs text-muted-foreground">Carregando as críticas registradas na aprovação…</p></Card>;
   if (erro) return <Card className="mt-6 p-4">{titulo}<p role="alert" className="mt-1 text-xs text-destructive">Não foi possível ler as críticas da Formatação deste processamento. Nada foi alterado.</p></Card>;
@@ -43,15 +46,19 @@ export function CriticasFormatacao({ info, carregando, erro, rodadaAtual, contex
   const r = info.resolucao;
   const atual = r && rodadaAtual && r.rodada === rodadaAtual ? r : null;
   return (
-    <Card className="mt-6 p-4">
+    <Card className="mt-6 p-4" role="region" aria-label="Críticas da Formatação (Passo 5)">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
           {titulo}
           <p className="mt-1 text-xs text-muted-foreground">{n(info.celulas)} de célula · {n(info.conjunto.length)} de conjunto · {n(info.naoExecutadas.length)} não executada(s) · registradas em {new Date(info.criadoEm).toLocaleString("pt-BR")}{info.herdadoDe ? " · inclui as dos grupos anteriores da entrega" : ""}</p>
         </div>
-        {contexto === "relatorio" && <Button size="sm" variant="outline" disabled={!linhasCriticasFormatacao(info).length} onClick={() => baixarPlanilha(linhasCriticasFormatacao(info), nomeArquivo)}><FileSpreadsheet className="h-4 w-4" /> Exportar críticas da Formatação</Button>}
+        <div className="flex flex-wrap justify-end gap-2">
+          {contexto === "relatorio" && <Button size="sm" variant="outline" disabled={!linhasCriticasFormatacao(info).length} onClick={() => baixarPlanilha(linhasCriticasFormatacao(info), nomeArquivo)}><FileSpreadsheet className="h-4 w-4" /> Exportar críticas da Formatação</Button>}
+          {recolhivel && <Button size="sm" variant="outline" aria-expanded={aberto} aria-controls={conteudoId} onClick={() => setAberto(v => !v)}>{aberto ? "Reduzir" : "Maximizar"}</Button>}
+        </div>
       </div>
       {info.situacao === "acima_limite" && <p role="alert" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs">As críticas passaram do limite de registro ({n(MAX_CRITICAS_CELULA)} de célula ou {n(MAX_CRITICAS_CONJUNTO)} de conjunto). As que passaram do limite não foram registradas e não entram na Análise; consulte-as na Formatação.</p>}
+      <div id={conteudoId} hidden={recolhivel && !aberto}>
       {contexto === "analise" && info.situacao === "registrada" && info.celulas > 0 && <p className="mt-2 text-xs">{atual ? "Incluídas na última aplicação, marcadas como Formatação. Aceitar corrige a célula; recusar mantém o valor." : "As críticas de célula entram quando você clicar em Aplicar regras, marcadas como Formatação."}</p>}
       {atual && <div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline">Incluídas: {n(atual.incluidas)}</Badge><Badge variant="outline">Já apontadas pela Análise: {n(atual.repetidas)}</Badge><Badge variant="outline">Sem célula correspondente: {n(atual.naoLocalizadas)}</Badge></div>}
       {atual && atual.naoLocalizadas > 0 && <details className="mt-3 rounded-md border p-3 text-xs"><summary className="cursor-pointer font-medium">Sem célula correspondente ({n(atual.naoLocalizadas)}) · somente consulta</summary>
@@ -66,6 +73,7 @@ export function CriticasFormatacao({ info, carregando, erro, rodadaAtual, contex
       {info.naoExecutadas.length > 0 && <details className="mt-3 rounded-md border p-3 text-xs"><summary className="cursor-pointer font-medium">Não executadas ({n(info.naoExecutadas.length)})</summary>
         <ul className="mt-2 space-y-1">{info.naoExecutadas.map((x, i) => <li key={i}><b>{x.codigo}</b> — {x.motivo}</li>)}</ul>
       </details>}
+      </div>
     </Card>
   );
 }

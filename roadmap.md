@@ -1,5 +1,6 @@
 # Roadmap
-- [ ] Botão explícito para Risco de glosa no topo e após as críticas; preservar bloqueios e conferir testes e navegador.
+- [x] Risco de glosa: três blocos independentes inicialmente reduzidos com Maximizar/Reduzir; testes e navegador com dados simulados conferiram expansão e preservação de arquivo/coluna, sem gravação real.
+- [x] Pedido de duplicar e renomear o botão da Análise cancelado por Luis; restaurados botão e testes anteriores.
 - [x] Bases e avisos do Passo 5 sempre visíveis; configuração e catálogo continuam recolhíveis. 12 testes passaram (leitura privada pendente/concluída com bloco reduzido); navegador conferiu Materiais pronto e seleção preservada, com serviços simulados, sem salvamento real.
 - [x] Aceitar/recusar todas as pendentes da última aplicação na Análise, com confirmação, valores editados e bloqueio sem valor; 14 testes direcionados passaram e navegador conferiu aceitar, recusar e bloqueio com serviços simulados, sem gravação real.
 - [x] Salvamento pelo Passo 5 com Passo 6 oculto: resumo sem conflitos dispensa segunda confirmação nos fluxos normal e em partes; 52 testes direcionados passaram/1 pulado, gabarito 100%; navegador conferiu salvamento direto e conflito com serviços simulados, sem gravação real.

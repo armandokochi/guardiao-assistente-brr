@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ gerar: vi.fn(), converter: vi.fn(), baixar: vi.fn(), excel: vi.fn() }));
@@ -28,6 +28,52 @@ function abrir() {
 beforeEach(() => { vi.clearAllMocks(); mocks.gerar.mockResolvedValue({ texto }); mocks.converter.mockResolvedValue(blob); });
 afterEach(() => { cleanup(); client.clear(); });
 describe("download Word no Risco de glosa", () => {
+  it("inicia os três blocos reduzidos e permite expandir cada um independentemente", async () => {
+    abrir();
+    client.setQueryData(["criticas-formatacao", "p1"], {
+      registrada: true, situacao: "registrada", celulas: 25, conjunto: [], naoExecutadas: [], criadoEm: "2026-12-20T12:00:00Z",
+      resolucao: { rodada: "atual", incluidas: 25, repetidas: 0, naoLocalizadas: 0, exemplos: [] },
+    });
+    client.setQueryData(["processamento", "p1"], { colunas: [{ codigo: "VL_TOT" }], ultimaAplicacao: { rodada: "atual" } });
+    const criticas = await screen.findByRole("region", { name: "Críticas da Formatação (Passo 5)" });
+    const comparacao = screen.getByRole("region", { name: "Comparar com nova extração" });
+    const auditoria = screen.getByRole("region", { name: "Tabela de auditoria das críticas" });
+    for (const bloco of [criticas, comparacao, auditoria]) {
+      expect(within(bloco).getByRole("button", { name: "Maximizar" })).toHaveAttribute("aria-expanded", "false");
+    }
+    expect(within(criticas).getByText("Incluídas: 25")).not.toBeVisible();
+    fireEvent.click(within(criticas).getByRole("button", { name: "Maximizar" }));
+    expect(within(criticas).getByText("Incluídas: 25")).toBeVisible();
+    expect(within(comparacao).getByRole("button", { name: "Maximizar" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(auditoria).getByRole("button", { name: "Maximizar" })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(within(criticas).getByRole("button", { name: "Reduzir" }));
+    expect(within(criticas).getByText("Incluídas: 25")).not.toBeVisible();
+  });
+  it("preserva a coluna e o arquivo selecionados ao reduzir a comparação", () => {
+    abrir();
+    const comparacao = screen.getByRole("region", { name: "Comparar com nova extração" });
+    const auditoria = screen.getByRole("region", { name: "Tabela de auditoria das críticas" });
+    expect(within(comparacao).getByRole("button", { name: "Maximizar" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(auditoria).getByRole("button", { name: "Maximizar" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(auditoria).queryByRole("table")).not.toBeInTheDocument();
+    fireEvent.click(within(comparacao).getByRole("button", { name: "Maximizar" }));
+    const seletor = within(comparacao).getByRole("combobox");
+    const arquivo = new File(["dados"], "nova.csv", { type: "text/csv" });
+    const input = comparacao.querySelector('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [arquivo] } });
+    expect(seletor).toHaveValue("VL_TOT");
+    expect(within(comparacao).getByRole("button", { name: /^Comparar$/ })).toBeEnabled();
+    fireEvent.click(within(comparacao).getByRole("button", { name: "Reduzir" }));
+    fireEvent.click(within(auditoria).getByRole("button", { name: "Maximizar" }));
+    expect(within(auditoria).getByRole("table")).toBeVisible();
+    expect(within(auditoria).getByText("Conferir o valor")).toBeVisible();
+    fireEvent.click(within(comparacao).getByRole("button", { name: "Maximizar" }));
+    expect(seletor).toHaveValue("VL_TOT");
+    expect((input as HTMLInputElement).files?.[0]).toBe(arquivo);
+    expect(within(comparacao).getByRole("button", { name: /^Comparar$/ })).toBeEnabled();
+    expect(mocks.gerar).not.toHaveBeenCalled();
+    expect(mocks.excel).not.toHaveBeenCalled();
+  });
   it("baixa o texto exibido em Word sem chamar novamente a IA", async () => {
     abrir();
     fireEvent.click(screen.getByRole("button", { name: "Gerar relatório executivo" }));

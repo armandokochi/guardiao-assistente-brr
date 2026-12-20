@@ -2,7 +2,7 @@ import { avisarErro } from "@/lib/erros-ui";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useContextoTrabalho } from "@/lib/contexto-trabalho";
 import { filtrarPorContexto } from "@/lib/filtro-contexto";
 import { toast } from "sonner";
@@ -82,6 +82,10 @@ function Relatorios() {
   const [chave, setChave] = useState("");
   const [comparando, setComparando] = useState(false);
   const [comp, setComp] = useState<Comparacao | null>(null);
+  const [comparacaoAberta, setComparacaoAberta] = useState(false);
+  const [auditoriaAberta, setAuditoriaAberta] = useState(false);
+  const comparacaoId = useId();
+  const auditoriaId = useId();
   const detalhe = useQuery({ queryKey: ["processamento", procId], queryFn: async () => abrirProcessamento(await obter({ data: { id: procId } })), enabled: !!procId, retry: false });
   const colunasProc = detalhe.data?.colunas ?? [];
   useEffect(() => {
@@ -152,10 +156,14 @@ function Relatorios() {
         <Button variant="outline" disabled={!itens.length} onClick={() => baixarPlanilha(linhasAuditoria(), `auditoria-${proc?.nome.replace(/[^\w-]+/g, "_")}.xlsx`)}><FileSpreadsheet className="h-4 w-4" /> Exportar auditoria</Button>
         <Button onClick={executivo} disabled={(!itens.length && !criticasFormatacao.data?.registrada) || carregando || criticasFormatacao.isLoading}>{carregando && <Loader2 className="h-4 w-4 animate-spin" />} Gerar relatório executivo</Button>
       </section>
-      {proc && <CriticasFormatacao info={criticasFormatacao.data} carregando={criticasFormatacao.isLoading} erro={criticasFormatacao.isError} rodadaAtual={detalhe.data?.ultimaAplicacao?.rodada} contexto="relatorio" nomeArquivo={`criticas-formatacao-${proc.nome.replace(/[^\w-]+/g, "_")}.xlsx`} />}
+      {proc && <CriticasFormatacao info={criticasFormatacao.data} carregando={criticasFormatacao.isLoading} erro={criticasFormatacao.isError} rodadaAtual={detalhe.data?.ultimaAplicacao?.rodada} contexto="relatorio" recolhivel nomeArquivo={`criticas-formatacao-${proc.nome.replace(/[^\w-]+/g, "_")}.xlsx`} />}
       {itens.length > 0 && (
-        <Card className="mt-6 p-4">
-          <p className="text-sm font-medium">Comparar com nova extração</p>
+        <Card className="mt-6 p-4" role="region" aria-label="Comparar com nova extração">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-medium">Comparar com nova extração</p>
+            <Button size="sm" variant="outline" aria-expanded={comparacaoAberta} aria-controls={comparacaoId} onClick={() => setComparacaoAberta(v => !v)}>{comparacaoAberta ? "Reduzir" : "Maximizar"}</Button>
+          </div>
+          <div id={comparacaoId} hidden={!comparacaoAberta}>
           <p className="mb-3 text-xs text-muted-foreground">Envie as extrações reextraídas do banco. O sistema aplica a mesma junção e o mesmo mapeamento aprovados neste processamento e compara linha a linha pela coluna-chave.</p>
           <div className="flex flex-wrap items-end gap-3">
             <Input type="file" multiple accept=".xlsx,.xls,.xlsb,.csv,.txt" className="w-full sm:w-72" onChange={(e) => setArquivos([...(e.target.files ?? [])])} />
@@ -189,12 +197,18 @@ function Relatorios() {
               )}
             </div>
           )}
+          </div>
         </Card>
       )}
       {processamentos.isError && <p className="text-sm text-destructive">Não foi possível carregar os processamentos.</p>}
 
       {itens.length > 0 && (
-        <Card className="mt-6 overflow-x-auto p-2">
+        <Card className="mt-6 p-2" role="region" aria-label="Tabela de auditoria das críticas">
+          <div className="flex items-center justify-between gap-3 p-2">
+            <p className="text-sm font-medium">Tabela de auditoria das críticas · {itens.length} apontamentos</p>
+            <Button size="sm" variant="outline" aria-expanded={auditoriaAberta} aria-controls={auditoriaId} onClick={() => setAuditoriaAberta(v => !v)}>{auditoriaAberta ? "Reduzir" : "Maximizar"}</Button>
+          </div>
+          <div id={auditoriaId} hidden={!auditoriaAberta} className="overflow-x-auto">
           <Table>
             <TableHeader><TableRow><TableHead>Regra</TableHead><TableHead>Origem</TableHead><TableHead>Sev.</TableHead><TableHead>Célula</TableHead><TableHead>Original</TableHead><TableHead>Status</TableHead><TableHead>Final</TableHead><TableHead>Decisão</TableHead><TableHead>Situação na base</TableHead><TableHead>Comentário</TableHead></TableRow></TableHeader>
             <TableBody>
@@ -212,6 +226,7 @@ function Relatorios() {
             </TableBody>
           </Table>
           {itens.length > 500 && <p className="p-3 text-xs text-muted-foreground">Mostrando 500 de {itens.length}. A exportação traz todos.</p>}
+          </div>
         </Card>
       )}
 
