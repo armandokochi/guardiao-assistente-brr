@@ -10,7 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { ShieldCheck, PanelLeftClose, PanelLeftOpen, Menu, X, UserRound } from "lucide-react";
+import { ShieldCheck, PanelLeftClose, PanelLeftOpen, Menu, X } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import "../styles.css";
@@ -148,7 +148,6 @@ function RootComponent() {
             <header className="flex h-[54px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 md:px-6">
               <Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="Abrir menu" onClick={() => setMobileOpen(true)}><Menu /></Button>
               <div className="min-w-0 flex-1"><ContextoTrabalho /></div>
-              <div className="flex min-w-0 items-center gap-2.5 text-xs text-foreground"><UserRound className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="max-w-64 truncate">{user.displayName ?? user.email}</span></div>
             </header>
             <main className="min-w-0 flex-1 px-4 py-7 sm:px-6 md:px-6 md:py-8"><Migalhas /><Alertas /><PortaoTelaOculta><Outlet /></PortaoTelaOculta></main>
           </div>

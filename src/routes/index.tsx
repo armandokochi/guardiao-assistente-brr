@@ -9,7 +9,6 @@ import { listarProcessamentos } from "@/lib/formatacao.functions";
 import { nomeAba } from "@/lib/siglas-aneel";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Route as RootRoute } from "./__root";
 import { FluxoOperacao } from "@/components/FluxoOperacao";
 import { useDistribuidoras, useRegras } from "@/lib/store";
 import { telaVisivel } from "@/lib/exibicao-telas";
@@ -45,14 +44,12 @@ function Painel() {
   const analises = verTodas ? historico.data ?? [] : filtrarPorContexto(historico.data ?? [], ctx);
   const [regras] = useRegras();
   const [distribuidoras] = useDistribuidoras();
-  const user = RootRoute.useLoaderData();
   const { ocultas } = useExibicaoTelas();
   const rotinas = ROTINAS.filter((r) => telaVisivel(r, ocultas));
-  const primeiroNome = user?.displayName?.trim().split(/\s+/)[0];
   return (
     <div className="workspace-page">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div><h1 className="text-xl font-semibold">{primeiroNome ? `Olá, ${primeiroNome}!` : "Guardião Auxiliar BRR"}</h1><p className="mt-1.5 text-xs text-muted-foreground">Guardião Auxiliar BRR · Contabilidade Patrimonial</p></div>
+        <div><h1 className="text-xl font-semibold">Guardião Auxiliar BRR</h1><p className="mt-1.5 text-xs text-muted-foreground">Guardião Auxiliar BRR · Contabilidade Patrimonial</p></div>
         {!semContexto(ctx) && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={verTodas} onChange={(e) => setVerTodas(e.target.checked)} />Ver todas as entregas<span className="text-muted-foreground">({verTodas ? "todas" : resumoContexto(ctx)})</span></label>}
       </header>
       <h2 className="mb-3 text-sm font-medium text-muted-foreground">Indicadores do piloto</h2>
