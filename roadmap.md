@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Bases e avisos do Passo 5 sempre visíveis; configuração e catálogo continuam recolhíveis. 12 testes passaram (leitura privada pendente/concluída com bloco reduzido); navegador conferiu Materiais pronto e seleção preservada, com serviços simulados, sem salvamento real.
 - [x] Aceitar/recusar todas as pendentes da última aplicação na Análise, com confirmação, valores editados e bloqueio sem valor; 14 testes direcionados passaram e navegador conferiu aceitar, recusar e bloqueio com serviços simulados, sem gravação real.
 - [x] Salvamento pelo Passo 5 com Passo 6 oculto: resumo sem conflitos dispensa segunda confirmação nos fluxos normal e em partes; 52 testes direcionados passaram/1 pulado, gabarito 100%; navegador conferiu salvamento direto e conflito com serviços simulados, sem gravação real.
 - [x] Críticas do Passo 5 guardadas na aprovação e levadas à Análise (origem Formatação, decisão por célula) e ao Risco de glosa (origem, seção, exportação e relatório); Finalizar formatação → Análise e Finalizar análise → Risco de glosa. Testes e navegador com serviços simulados; sem salvamento real.

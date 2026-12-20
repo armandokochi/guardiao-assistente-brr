@@ -113,7 +113,6 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
           {aberto ? "Reduzir" : "Maximizar"}
         </Button>
       </div>
-      <div id={conteudoId} hidden={!aberto} className="space-y-4">
       {tabelas.isError && <p className="text-xs text-destructive">Não foi possível carregar as tabelas de domínio. As bases comparativas não estão disponíveis.</p>}
       {erroReferencia && <p role="status" className="text-xs text-destructive">{erroReferencia}</p>}
       <p className="text-xs text-muted-foreground">Selecione bases salvas compatíveis. Natureza e Unidade de Medida não substituem Origem-65 ou Materiais.</p>
@@ -151,6 +150,7 @@ export function CriticasRoa({ layoutId, aba, colunas, onChange, resultado, mostr
         </label>
       </div>
 
+      <div id={conteudoId} hidden={!aberto} className="space-y-4">
       {config && (
         <div className="space-y-2 rounded border p-3">
           <p className="text-xs font-medium">Configuração desta aba {cfg.data?.salva ? "(salva no layout)" : "(padrão do ROA)"}</p>

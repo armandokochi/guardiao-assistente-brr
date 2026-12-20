@@ -73,7 +73,11 @@ it("começa reduzido, mantém efeitos e preserva edições ao reduzir e maximiza
   const conteudo = document.getElementById(maximizar.getAttribute("aria-controls")!);
   expect(conteudo).not.toBeVisible();
   await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ movimento: fonte }));
-  expect(screen.queryByRole("region", { name: "Arquivos DE recebidos (C10)" })).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Arquivos DE recebidos (C10)" })).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Origem-65 (conciliação C1)" })).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Cadastro de materiais (C5)" })).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Tabela de natureza" })).toBeVisible();
+  expect(screen.getByText("Catálogo das críticas do ROA")).not.toBeVisible();
   fireEvent.click(maximizar);
   const seletor = await screen.findByRole("combobox", { name: "Complemento do movimento (C7)" });
   fireEvent.change(seletor, { target: { value: "outro" } });
@@ -99,7 +103,7 @@ it("carrega somente a base escolhida e bloqueia críticas até conferir sua part
   let liberar!: (r: { referencia: typeof referencia; urls: string[] }) => void;
   vi.mocked(obterPartesTabelaDominio).mockImplementationOnce(() => new Promise(resolve => { liberar = resolve; }));
   vi.stubGlobal("fetch", vi.fn(async () => new Response(bytes as BodyInit)));
-  const cb = tela();
+  const cb = tela([fonte], false);
   const materiais = screen.getByRole("combobox", { name: "Cadastro de materiais (C5)" });
   await waitFor(() => expect(materiais).toHaveTextContent("Cadastro de materiais (v1) · 1 linhas"));
   expect(obterPartesTabelaDominio).not.toHaveBeenCalled();
@@ -113,6 +117,10 @@ it("carrega somente a base escolhida e bloqueia críticas até conferir sua part
   await waitFor(() => expect(cb.mock.calls.at(-1)?.[0]).toMatchObject({ materiais: { linhas: [{ COD_ITEM: "001" }] } }));
   expect(cb.mock.calls.at(-1)?.[0]).not.toHaveProperty("erroReferencia");
   expect(screen.queryByText("Carregando Materiais… Aguarde a leitura completa.")).not.toBeInTheDocument();
+  expect(screen.getByText("Cadastro de materiais (v1): 1 linhas")).toBeVisible();
+  expect(materiais).toBeVisible();
+  expect(screen.getByRole("button", { name: "Maximizar" })).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByText("Catálogo das críticas do ROA")).not.toBeVisible();
   expect(obterPartesTabelaDominio).toHaveBeenCalledOnce();
   expect(obterPartesTabelaDominio).toHaveBeenCalledWith({ data: { id: "materiais", versao: 1 } });
   expect(salvarConfigCriticas).not.toHaveBeenCalled();
