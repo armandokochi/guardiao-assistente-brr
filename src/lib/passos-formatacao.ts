@@ -74,6 +74,10 @@ export function indicesPassosExibidos(ocultos: readonly number[], reexibidos: re
 export function vizinhoExibido(indices: readonly number[], atual: number, direcao: -1 | 1): number | undefined {
   return direcao === 1 ? indices.find(i => i > atual) : [...indices].reverse().find(i => i < atual);
 }
+/** Só dispensa o resumo após o clique de aprovação, com Passo 6 oculto e conferência sem conflito/bloqueio. */
+export function confirmarSalvamentoOculto(e: { oculto: boolean; porClique: boolean; bloqueio: string | null | undefined; conflitos: number }): boolean {
+  return e.oculto && e.porClique && !e.bloqueio && e.conflitos === 0;
+}
 export function motivoPerfilAutomatico(e: { roa: boolean; reconhecido: boolean; configurados: number; total: number; faltas: number; substitui: boolean; memoria: boolean }): string {
   if (!e.roa) return "A aplicação automática é exclusiva do padrão ROA. Escolha a configuração desta aba.";
   if (!e.reconhecido || e.configurados !== 32 || e.total !== 32 || e.faltas) return "O padrão ROA não foi reconhecido completo (32 de 32). Confira arquivos, colunas e domínios no Passo 3.";

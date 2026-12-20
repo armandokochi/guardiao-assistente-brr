@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import { indicesPassosExibidos, vizinhoExibido, motivoPerfilAutomatico, passoAtual, passoVisivel, passoLiberado, situacoesPassos, type EntradaPassos } from "@/lib/passos-formatacao";
+import { confirmarSalvamentoOculto, indicesPassosExibidos, vizinhoExibido, motivoPerfilAutomatico, passoAtual, passoVisivel, passoLiberado, situacoesPassos, type EntradaPassos } from "@/lib/passos-formatacao";
 import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA, MENSAGEM_IA } from "@/components/ConfirmarIA";
 import { coberturaRoa } from "@/components/EntregaEmAndamento";
@@ -131,6 +131,15 @@ describe("Cobertura da aba ROA no Painel", () => {
 
 
 describe("Navegação com passos ocultos", () => {
+  it("dispensa a segunda confirmação somente por clique, com Passo 6 oculto e sem conflitos ou bloqueios", () => {
+    const e = { oculto: true, porClique: true, bloqueio: "", conflitos: 0 };
+    expect(confirmarSalvamentoOculto(e)).toBe(true);
+    expect(confirmarSalvamentoOculto({ ...e, porClique: false })).toBe(false);
+    expect(confirmarSalvamentoOculto({ ...e, oculto: false })).toBe(false);
+    expect(confirmarSalvamentoOculto({ ...e, conflitos: 1 })).toBe(false);
+    expect(confirmarSalvamentoOculto({ ...e, bloqueio: "Chave duplicada" })).toBe(false);
+    expect(confirmarSalvamentoOculto({ ...e, bloqueio: "A entrega mudou" })).toBe(false);
+  });
   it("mantém números e requisitos: 2 → 5 → 7 e retorno", () => {
     const indices=indicesPassosExibidos([1,3,4,6]); expect(indices).toEqual([1,4,6]);
     expect(vizinhoExibido(indices,1,1)).toBe(4); expect(vizinhoExibido(indices,4,1)).toBe(6); expect(vizinhoExibido(indices,6,-1)).toBe(4); expect(vizinhoExibido(indices,1,-1)).toBeUndefined();

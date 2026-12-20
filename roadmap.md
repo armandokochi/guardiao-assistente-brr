@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Salvamento pelo Passo 5 com Passo 6 oculto: resumo sem conflitos dispensa segunda confirmação nos fluxos normal e em partes; 52 testes direcionados passaram/1 pulado, gabarito 100%; navegador conferiu salvamento direto e conflito com serviços simulados, sem gravação real.
 - [x] Críticas do Passo 5 guardadas na aprovação e levadas à Análise (origem Formatação, decisão por célula) e ao Risco de glosa (origem, seção, exportação e relatório); Finalizar formatação → Análise e Finalizar análise → Risco de glosa. Testes e navegador com serviços simulados; sem salvamento real.
 - [x] Avisos de Origem-65/Materiais: carregamento, falha e tabela removida distintos; 28 testes passaram e navegador conferiu estados com serviços simulados, sem alterar bases reais ou bloqueio de leitura incompleta.
 - [x] Seleção inicial de Origem-65 e Cadastro de materiais no Passo 5: única base compatível, escolhas manuais e Nenhuma preservadas; 26 testes passaram, incluindo pacote oficial (gabarito 100%, 32/32). Sem cadastro ou salvamento real.

@@ -28,7 +28,7 @@ import { carregarFontes } from "@/lib/carregar-fontes";
 import { listarPerfis } from "@/lib/perfis.functions";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { lerFontes } from "@/lib/formatacao";
+import { analisarComplemento, lerFontes } from "@/lib/formatacao";
 import { lerLayoutArquivo } from "@/lib/layout-aneel";
 import { definicaoPerfilSchema } from "@/lib/perfis";
 import { acrescentarPoliticaSemValor } from "@/lib/sem-valor-roa";
@@ -331,7 +331,7 @@ describe("ROA com passos ocultos", () => {
   await waitFor(()=>expect(screen.getByRole("heading",{name:"Passo 6 · Aprovar e salvar"})).toBeVisible());
   expect(sugerirMapeamentoIA).not.toHaveBeenCalled();
  });
- it("salvamento bem-sucedido avança uma vez ao Passo 7 usando a mesma rotina", async () => {
+ it.each([false, true])("salvamento sem conflitos avança ao Passo 7 sem segunda confirmação (complementação: %s)", async (complementacao) => {
   await preparar([1,3,4,6]);
   await waitFor(()=>expect(screen.getByRole("button",{name:"Avançar: Críticas"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Avançar: Críticas"}));
@@ -339,7 +339,8 @@ describe("ROA com passos ocultos", () => {
   await waitFor(()=>expect(screen.getByText("Validação concluída. Nenhum processamento foi salvo.")).toBeVisible());
   const confirmar=screen.queryByLabelText("Revisei as críticas de severidade alta e quero prosseguir para a aprovação"); if(confirmar) fireEvent.click(confirmar);
   expect(salvarProcessamento).not.toHaveBeenCalled();
-  vi.mocked(salvarProcessamento).mockResolvedValueOnce({id:null,bloqueio:null,resumo:null} as never).mockResolvedValueOnce({id:"novo-processamento"} as never);
+  const resumo = analisarComplemento([{ TXT_DOC: "APROVADO", IDE_RO_ANALITICO: 9 }], [{ TXT_DOC: "NOVO" }], ["TXT_DOC"], ["IDE_RO_ANALITICO"]).resumo;
+  vi.mocked(salvarProcessamento).mockResolvedValueOnce({id:null,bloqueio:null,resumo:complementacao ? resumo : null} as never).mockResolvedValueOnce({id:"novo-processamento"} as never);
   vi.mocked(prepararCopiaEntrega).mockResolvedValue({url:"http://modelo.local/teste.xlsx",layout:[],fontes:[]} as never);
   vi.spyOn(globalThis,"fetch").mockResolvedValue(new Response(new Uint8Array([1])));
   fireEvent.click(screen.getByRole("button",{name:"Aprovar, salvar e avançar"}));
@@ -347,6 +348,8 @@ describe("ROA com passos ocultos", () => {
   expect(salvarProcessamento).toHaveBeenCalledTimes(2); // simulação + gravação, não duas aprovações
   expect(vi.mocked(salvarProcessamento).mock.calls[1]?.[0]?.data).toMatchObject({chaves:["TXT_DOC"],aba:"ROA",entregaId:"entrega"});
   expect(screen.getByRole("button",{name:"Baixar cópia do layout"})).toBeVisible();
+  expect(screen.queryByText(/Passo 6 reexibido/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", {name:"Confirmar e salvar"})).not.toBeInTheDocument();
  });
  it("reexibe configuração revisada em vez de substituir", async () => {
   const client=await preparar([1,3,4,6],true);

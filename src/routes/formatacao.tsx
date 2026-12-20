@@ -19,7 +19,7 @@ import { mesclarProposta, resumoCustoIA } from "@/lib/validacao-proposta-ia";
 import { definirGuardaTroca, lerContexto, mudarContexto, useContextoTrabalho, useEspelharContexto } from "@/lib/contexto-trabalho";
 import { filtrarPorContexto } from "@/lib/filtro-contexto";
 import { useExibicaoTelas } from "@/components/ExibicaoTelas";
-import { indicesPassosExibidos, vizinhoExibido, motivoPerfilAutomatico, PASSOS, passoVisivel, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
+import { confirmarSalvamentoOculto, indicesPassosExibidos, vizinhoExibido, motivoPerfilAutomatico, PASSOS, passoVisivel, passoLiberado, situacoesPassos } from "@/lib/passos-formatacao";
 import { PassosFormatacao } from "@/components/PassosFormatacao";
 import { useConfirmarIA } from "@/components/ConfirmarIA";
 import { ExemploPara } from "@/components/ExemploPara";
@@ -457,7 +457,7 @@ function Formatacao() {
       setProgresso({ etapa: "Conferindo a complementação", feitas: 0, total: 1, inicio: Date.now() });
       const previa = await salvar({ data: { ...dadosSalvar(nome), envio, simular: true } });
       if (previa.bloqueio) { const decidivel = !!previa.resumo && conflitosDecidiveis(previa.resumo); setConferencia({ resumo: previa.resumo, bloqueio: previa.bloqueio, envio: decidivel ? envio : null, nome, decidivel }); avisarErro(previa.bloqueio); return; }
-      if (previa.resumo) { setConferencia({ resumo: previa.resumo, bloqueio: "", envio, nome, decidivel: false }); return; }
+      if (previa.resumo && !confirmarSalvamentoOculto({ oculto: passosOcultos.includes(6), porClique: avancarAposSalvar.current, bloqueio: previa.bloqueio, conflitos: previa.resumo.conflitos })) { setConferencia({ resumo: previa.resumo, bloqueio: "", envio, nome, decidivel: false }); return; }
       await concluirSalvar(envio, nome);
     } catch (e) {
       avisarErro(e instanceof Error ? e.message : "Falha ao salvar.");
@@ -494,8 +494,8 @@ function Formatacao() {
     blocos.current = { anteriorId: local.prep.anteriorId, nome };
     const bloqueio = mensagemBloqueioComplemento(local.r.resumo);
     const decidivel = !!bloqueio && conflitosDecidiveis(local.r.resumo);
-    // 1º grupo (sem aprovado anterior): salva direto em blocos, sem conferência de complemento.
-    if (!local.prep.anteriorId && !bloqueio) { await concluirBlocos(nome, []); return true; }
+    // Primeiro grupo ou aprovação pelo Passo 5 sem conflitos: mantém a reconferência e o salvamento em blocos.
+    if ((!local.prep.anteriorId && !bloqueio) || confirmarSalvamentoOculto({ oculto: passosOcultos.includes(6), porClique: avancarAposSalvar.current, bloqueio, conflitos: local.r.resumo.conflitos })) { await concluirBlocos(nome, []); return true; }
     setConferencia({ resumo: local.r.resumo, bloqueio, envio: !bloqueio || decidivel ? { id: local.prep.anteriorId ?? "", partes: 0 } : null, nome, decidivel });
     if (bloqueio) avisarErro(bloqueio);
     return true;
