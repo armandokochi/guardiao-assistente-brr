@@ -95,7 +95,7 @@ function Analise() {
   const [sevFiltro, setSevFiltro] = useState<"" | "Alta" | "Média" | "Baixa">("");
   const [codFiltro, setCodFiltro] = useState("");
   const [aberto, setAberto] = useState<string | null>(null);
-  const [massa, setMassa] = useState<{ itens: Achado[]; aceitar: boolean } | null>(null);
+  const [massa, setMassa] = useState<{ itens: Achado[]; aceitar: boolean; todas?: boolean } | null>(null);
   const [motivoMassa, setMotivoMassa] = useState("");
   const [decidindoMassa, setDecidindoMassa] = useState(false);
   const [edicao, setEdicao] = useState<Record<string, string>>({});
@@ -129,7 +129,7 @@ function Analise() {
     });
     return checagensAutomaticas(dp.linhas, cods, config);
   }
-  useEffect(() => { setPagina(0); setCelula(null); }, [procId]);
+  useEffect(() => { setPagina(0); setCelula(null); setEdicao({}); setMassa(null); }, [procId]);
 
   // Só a rodada mais recente vale para a tela; as anteriores ficam na auditoria.
   const aplicacao = proc.data?.ultimaAplicacao;
@@ -206,16 +206,24 @@ function Analise() {
   const resumo = resumoSeveridade(atuais);
   const codigos = codigosCriticas(atuais);
   const padroes = padroesRepetidos(atuais);
+  const pendentes = atuais.filter((a) => a.status === "pendente");
+  const ocupado = rodando || !!decidindo || decidindoMassa || proc.isFetching || achados.isFetching || proc.isError || achados.isError || aplicacao?.status !== "concluida";
+  const valorEmMassa = (a: Achado) => {
+    const txt = edicao[a.id];
+    if (txt === undefined) return a.valor_sugerido;
+    return txt.trim() === "" ? null : Number.isFinite(Number(txt.replace(",", "."))) && /^-?[\d.,]+$/.test(txt) ? Number(txt.replace(",", ".")) : txt;
+  };
+  const semValorMassa = massa?.aceitar ? massa.itens.filter(a => { const v = valorEmMassa(a); return v === null || v === undefined || (typeof v === "string" && !v.trim()); }).length ?? 0 : 0;
   async function decidirMassa() {
-    if (!massa) return;
+    if (!massa || ocupado || (massa.todas && semValorMassa > 0)) return;
     setDecidindoMassa(true);
     let ok = 0;
     try {
       // Cada achado é decidido e registrado individualmente, como na decisão unitária.
-      for (const a of massa.itens) { await decidir({ data: { id: a.id, aceitar: massa.aceitar } }); ok++; }
+      for (const a of massa.itens) { await decidir({ data: { id: a.id, aceitar: massa.aceitar, ...(massa.aceitar ? { valor: valorEmMassa(a) } : {}) } }); ok++; }
       toast.success(`${ok} achado(s) ${massa.aceitar ? "aceitos" : "recusados"} e registrados na auditoria. Próximo: revise os pendentes restantes.`);
       setMassa(null); setMotivoMassa("");
-    } catch (e) { avisarErro(e, `${ok} de ${massa.itens.length} foram decididos; repita para os restantes.`); }
+    } catch (e) { setMassa(null); avisarErro(e, `${ok} de ${massa.itens.length} foram decididos; confira os pendentes antes de tentar novamente.`); }
     finally { await Promise.all([qc.invalidateQueries({ queryKey: ["achados", procId] }), qc.invalidateQueries({ queryKey: ["processamento", procId] })]); setDecidindoMassa(false); }
   }
 
@@ -238,7 +246,7 @@ function Analise() {
         <div className="flex w-full flex-wrap items-start gap-4">
         <label className="w-full space-y-1.5 sm:w-80">
           <span className="block text-xs font-medium text-muted-foreground">Processamento</span>
-          <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={procId} onChange={(e) => setProcId(e.target.value)}>
+          <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={procId} disabled={decidindoMassa || !!decidindo} onChange={(e) => setProcId(e.target.value)}>
             {visiveis?.map((p) => <option key={p.id} value={p.id}>{p.nome} ({p.linhas} linhas)</option>)}
           </select>
         </label>
@@ -246,8 +254,8 @@ function Analise() {
         </div>
         <div className="flex w-full flex-wrap items-center gap-4">
         <SeletorDocumentos processo="analise" selecionados={documentos} onChange={setDocumentos} />
-        <Button onClick={rodar} disabled={!d || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
-        {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
+        <Button onClick={rodar} disabled={!d || !!massa || !!decidindo || decidindoMassa || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
+        {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={!!massa || !!decidindo || decidindoMassa || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
         <Button variant="outline" onClick={() => { setArquivoPronto(null); download.mutate(procId); }} disabled={!podeBaixar} title={podeBaixar ? "Preparar uma cópia do layout com a aba selecionada e as correções gravadas." : motivoDownload}>{download.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar parcial</Button>
         {podeFinalizar ? <Button asChild><Link to="/relatorios" search={{ processamento: procId }} title="Abrir o Risco de glosa deste processamento, sem concluir a entrega">Finalizar análise</Link></Button> : <Button disabled title={motivoFinalizar}>Finalizar análise</Button>}
         {arquivoPronto?.id === procId && podeBaixar && <Button variant="outline" onClick={() => { for (const a of arquivoPronto.arquivos) baixarBytesLayout(a.bytes, a.nome); }}><Download className="h-4 w-4" />{arquivoPronto.arquivos.length > 1 ? `Baixar ${arquivoPronto.arquivos.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
@@ -312,16 +320,23 @@ function Analise() {
             <button type="button" aria-pressed={!codFiltro} onClick={() => setCodFiltro("")} className={`rounded-full border px-2 py-0.5 text-xs ${!codFiltro ? "border-primary bg-primary/10 font-semibold" : ""}`}>Todas</button>
             {codigos.map((c) => <button key={c} type="button" aria-pressed={codFiltro === c} onClick={() => setCodFiltro(codFiltro === c ? "" : c)} className={`rounded-full border px-2 py-0.5 text-xs ${codFiltro === c ? "border-primary bg-primary/10 font-semibold" : ""}`}>{c} ({atuais.filter((a) => a.regra_codigo === c).length})</button>)}
           </div>}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Button variant="outline" disabled={!pendentes.length || ocupado} onClick={() => setMassa({ itens: pendentes, aceitar: true, todas: true })}>Aceitar todas as pendentes</Button>
+            <Button variant="outline" disabled={!pendentes.length || ocupado} onClick={() => setMassa({ itens: pendentes, aceitar: false, todas: true })}>Recusar todas as pendentes</Button>
+            <span className="text-xs text-muted-foreground">Inclui pendentes ocultas pelos filtros; preserva decisões anteriores e críticas somente de consulta.</span>
+          </div>
           {padroes.size > 0 && <details className="mb-3 rounded-md border p-3 text-xs"><summary className="cursor-pointer font-medium">Achados repetidos do mesmo padrão ({padroes.size})</summary>
             <ul className="mt-2 space-y-2">{[...padroes.values()].map((g) => <li key={g[0]!.id} className="flex flex-wrap items-center gap-2"><span className="min-w-0 grow">{g[0]!.regra_codigo} · {g[0]!.coluna} · sugere <b>{mostrar(g[0]!.valor_sugerido)}</b> · {g.length} pendentes</span>
-              <Button size="sm" variant="outline" onClick={() => setMassa({ itens: g, aceitar: true })}>Aceitar todos ({g.length})</Button>
-              <Button size="sm" variant="outline" onClick={() => setMassa({ itens: g, aceitar: false })}>Recusar todos ({g.length})</Button></li>)}</ul></details>}
+              <Button size="sm" variant="outline" disabled={ocupado} onClick={() => setMassa({ itens: g, aceitar: true })}>Aceitar todos ({g.length})</Button>
+              <Button size="sm" variant="outline" disabled={ocupado} onClick={() => setMassa({ itens: g, aceitar: false })}>Recusar todos ({g.length})</Button></li>)}</ul></details>}
           <Dialog open={!!massa} onOpenChange={(o) => { if (!o && !decidindoMassa) setMassa(null); }}>
-            <DialogContent><DialogHeader><DialogTitle>{massa?.aceitar ? "Aceitar" : "Recusar"} {massa?.itens.length} achados do mesmo padrão?</DialogTitle>
-              <DialogDescription>Cada achado é decidido e registrado individualmente na auditoria, com o seu nome. {massa?.aceitar ? "Aceitar aplica o valor sugerido às células." : "Recusar mantém os valores originais."}</DialogDescription></DialogHeader>
+            <DialogContent><DialogHeader><DialogTitle>{massa?.aceitar ? "Aceitar" : "Recusar"} {massa?.itens.length} {massa?.todas ? "críticas pendentes da última aplicação" : "achados do mesmo padrão"}?</DialogTitle>
+              <DialogDescription>Cada achado é decidido e registrado individualmente na auditoria, com o seu nome. {massa?.aceitar ? "Aceitar aplica os valores preenchidos ou sugeridos às células." : "Recusar mantém os valores originais."}</DialogDescription></DialogHeader>
+              {massa?.todas && <p className="text-xs">Inclui todas as pendentes, mesmo as ocultas pelos filtros. Decisões anteriores e críticas somente de consulta não serão alteradas.</p>}
+              {massa?.todas && semValorMassa > 0 && <p role="alert" className="text-sm text-destructive">{semValorMassa} crítica(s) sem valor para aplicar. Preencha os valores ou decida essas críticas individualmente antes de aceitar todas.</p>}
               <p className="text-xs">Linhas: {massa?.itens.slice(0, 20).map((a) => a.linha + 1).join(", ")}{(massa?.itens.length ?? 0) > 20 ? "…" : ""}</p>
               <label className="text-xs">Motivo (para sua referência)<Input value={motivoMassa} onChange={(e) => setMotivoMassa(e.target.value)} /></label>
-              <DialogFooter><Button variant="outline" disabled={decidindoMassa} onClick={() => setMassa(null)}>Cancelar</Button><Button disabled={decidindoMassa} onClick={decidirMassa}>{decidindoMassa ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Confirmar</Button></DialogFooter>
+              <DialogFooter><Button variant="outline" disabled={decidindoMassa} onClick={() => setMassa(null)}>Cancelar</Button><Button disabled={ocupado || (!!massa?.todas && semValorMassa > 0)} onClick={decidirMassa}>{decidindoMassa ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Confirmar</Button></DialogFooter>
             </DialogContent>
           </Dialog>
           <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -374,8 +389,8 @@ function Analise() {
                 <div className="flex items-start gap-2">
                   {a.status === "pendente" ? (
                     <>
-                      <Button size="sm" onClick={() => decidirUm(a, true)}><Check className="h-4 w-4" /> Aceitar</Button>
-                      <Button size="sm" variant="outline" onClick={() => decidirUm(a, false)}><X className="h-4 w-4" /> Recusar</Button>
+                      <Button size="sm" disabled={ocupado || !!massa} onClick={() => decidirUm(a, true)}><Check className="h-4 w-4" /> Aceitar</Button>
+                      <Button size="sm" variant="outline" disabled={ocupado || !!massa} onClick={() => decidirUm(a, false)}><X className="h-4 w-4" /> Recusar</Button>
                     </>
                   ) : <Badge variant={a.status === "aceito" ? "default" : "secondary"}>{a.status === "aceito" ? "Aceito" : "Recusado"} · {a.decidido_por}</Badge>}
                 </div>
