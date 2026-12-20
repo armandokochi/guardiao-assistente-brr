@@ -54,19 +54,24 @@ describe("Análise recebe as críticas da Formatação e leva ao Risco de glosa"
   });
   it("só libera Finalizar análise com a última aplicação concluída e nenhuma crítica pendente", () => {
     abrir([critica("1", "pendente")]);
-    expect(screen.getByRole("button", { name: "Finalizar análise" })).toBeDisabled();
-    expect(screen.queryByRole("link", { name: "Finalizar análise" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Finalizar análise e ir para Risco de glosa" })).toHaveLength(2);
+    for (const botao of screen.getAllByRole("button", { name: "Finalizar análise e ir para Risco de glosa" })) expect(botao).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Finalizar análise e ir para Risco de glosa" })).not.toBeInTheDocument();
     cleanup(); client.clear();
     abrir([], ["p1"], null);
-    expect(screen.getByRole("button", { name: "Finalizar análise" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Finalizar análise e ir para Risco de glosa" })).toHaveLength(2);
+    for (const botao of screen.getAllByRole("button", { name: "Finalizar análise e ir para Risco de glosa" })) expect(botao).toBeDisabled();
     cleanup(); client.clear();
     abrir([], ["p1"], { rodada: "atual", status: "em_andamento", total: 0 });
-    expect(screen.getByRole("button", { name: "Finalizar análise" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Finalizar análise e ir para Risco de glosa" })).toHaveLength(2);
+    for (const botao of screen.getAllByRole("button", { name: "Finalizar análise e ir para Risco de glosa" })) expect(botao).toBeDisabled();
   });
   it("Finalizar análise apenas navega para o Risco de glosa com o mesmo processamento", () => {
     abrir([critica("1", "aceito"), critica("2", "recusado")]);
-    const link = screen.getByRole("link", { name: "Finalizar análise" });
-    expect(link).toHaveAttribute("href", "/relatorios?processamento=p1");
+    const links = screen.getAllByRole("link", { name: "Finalizar análise e ir para Risco de glosa" });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link).toHaveAttribute("href", "/relatorios?processamento=p1");
+    expect(within(screen.getByRole("region", { name: "Conclusão da análise" })).getByRole("link")).toHaveAttribute("href", "/relatorios?processamento=p1");
     expect(chamadas.executar).not.toHaveBeenCalled();
   });
   it("avisa quando o processamento não tem críticas da Formatação registradas", async () => {

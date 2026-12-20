@@ -236,6 +236,8 @@ function Analise() {
   const motivoFinalizar = !d ? "Selecione um processamento." : !aplicacao ? "Aplique as regras antes de finalizar." : aplicacao.status !== "concluida" ? "A última aplicação não foi concluída. Reaplique as regras." : pend ? `Trate as ${pend} críticas pendentes antes de finalizar.` : "Aguarde a conclusão das operações.";
   const motivoDownload = !d?.proc.layout_id ? "Selecione um processamento com layout original vinculado." : !aplicacao ? "Aplique as regras e trate as críticas antes de baixar." : aplicacao.status !== "concluida" ? "A última aplicação não foi concluída. Reaplique as regras antes de baixar." : pend ? `Trate as ${pend} críticas pendentes da última aplicação, inclusive as ocultas pelos filtros.` : "Aguarde a conclusão das operações e o carregamento dos dados.";
 
+  const botaoFinalizar = podeFinalizar ? <Button asChild><Link to="/relatorios" search={{ processamento: procId }} title="Abrir o Risco de glosa deste processamento, sem concluir a entrega">Finalizar análise e ir para Risco de glosa</Link></Button> : <Button disabled title={motivoFinalizar}>Finalizar análise e ir para Risco de glosa</Button>;
+
   return (
     <div className="workspace-page">
       {ia.dialogo}
@@ -257,7 +259,7 @@ function Analise() {
         <Button onClick={rodar} disabled={!d || !!massa || !!decidindo || decidindoMassa || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>{rodando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Aplicar regras nesta aba</Button>
         {ultimaPorAba.length > 1 && <Button variant="outline" onClick={rodarEntrega} disabled={!!massa || !!decidindo || decidindoMassa || rodando || documentosDisponiveis.isPending || documentosDisponiveis.isError}>Aplicar em toda a entrega ({ultimaPorAba.length} abas)</Button>}
         <Button variant="outline" onClick={() => { setArquivoPronto(null); download.mutate(procId); }} disabled={!podeBaixar} title={podeBaixar ? "Preparar uma cópia do layout com a aba selecionada e as correções gravadas." : motivoDownload}>{download.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar parcial</Button>
-        {podeFinalizar ? <Button asChild><Link to="/relatorios" search={{ processamento: procId }} title="Abrir o Risco de glosa deste processamento, sem concluir a entrega">Finalizar análise</Link></Button> : <Button disabled title={motivoFinalizar}>Finalizar análise</Button>}
+        {botaoFinalizar}
         {arquivoPronto?.id === procId && podeBaixar && <Button variant="outline" onClick={() => { for (const a of arquivoPronto.arquivos) baixarBytesLayout(a.bytes, a.nome); }}><Download className="h-4 w-4" />{arquivoPronto.arquivos.length > 1 ? `Baixar ${arquivoPronto.arquivos.length} arquivos preparados` : "Baixar arquivo preparado"}</Button>}
         </div>
         {!podeFinalizar && d && <p className="text-xs text-muted-foreground">Finalizar análise: {motivoFinalizar}</p>}
@@ -398,6 +400,10 @@ function Analise() {
             ))}
             {lista.length > 200 && <p className="text-xs text-muted-foreground">Mostrando 200 de {lista.length}. Clique numa célula destacada para filtrar.</p>}
           </div>
+          <section aria-label="Conclusão da análise" className="mt-4 space-y-2 border-t pt-4">
+            {botaoFinalizar}
+            <p className="text-xs text-muted-foreground">{podeFinalizar ? "Todas as críticas foram tratadas. Abra o Risco de glosa deste processamento, sem concluir a entrega." : motivoFinalizar}</p>
+          </section>
         </Card>
       )}
     </div>
